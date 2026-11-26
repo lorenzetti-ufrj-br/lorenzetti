@@ -18,7 +18,7 @@ class RootStreamHITMaker( Cpp ):
                 # --- Alias da sua versao (opcional; se passado, tem precedencia) ---
                 InputCaloHitsKey : str = None,
                 # --- Aditivo: hits de muon ---
-                InputMuonHitsKey : str = None,            
+                InputMuonHitsKey : str = None,
                 OutputEventKey   : str = None,
                 OutputTruthKey   : str = None,
                 # --- Oficial ---
@@ -28,7 +28,7 @@ class RootStreamHITMaker( Cpp ):
                 # --- Aditivo: hits de muon ---
                 OutputMuonHitsKey: str = None,
                 OutputSeedsKey   : str = None,
-                OutputLevel      : int = 0, 
+                OutputLevel      : int = 0,
                 NtupleName       : str = "CollectionTree",
                 OnlyRoI          : bool = flags.OnlyRoI,
                 EtaWindow        : float = flags.EtaWindow,
@@ -39,17 +39,18 @@ class RootStreamHITMaker( Cpp ):
                 EnableMuonOutput : bool = True,
                 # --- Oficial ---
                 KeepCells        : List[int] = None,
-              ): 
-    
+              ):
+
     Cpp.__init__(self, ROOT.Gaugi.RootStreamHITMaker(name))
 
     # Resolve aliases (sua versao tem precedencia se passada)
     _in_hits  = InputCaloHitsKey  if InputCaloHitsKey  is not None else InputHitsKey
     _out_hits = OutputCaloHitsKey if OutputCaloHitsKey is not None else OutputHitsKey
-    
+
     self.setProperty( "InputEventKey"   , InputEventKey   )
     self.setProperty( "InputTruthKey"   , InputTruthKey   )
-    # Oficial: InputHitsKey (com alias InputCaloHitsKey)
+    # Oficial: InputHitsKey (com alias InputCaloHitsKey).
+    # String vazia => sem calorimetro => sem branch de CaloHits.
     self.setProperty( "InputHitsKey"    , _in_hits if _in_hits is not None else "" )
     # Aditivo: InputMuonHitsKey
     if InputMuonHitsKey:
@@ -63,7 +64,7 @@ class RootStreamHITMaker( Cpp ):
     if OutputMuonHitsKey:
       self.setProperty( "OutputMuonHitsKey", OutputMuonHitsKey )
     self.setProperty( "OutputSeedsKey"  , OutputSeedsKey if OutputSeedsKey else InputSeedsKey       )
-    self.setProperty( "OutputLevel"     , OutputLevel     ) 
+    self.setProperty( "OutputLevel"     , OutputLevel     )
     self.setProperty( "NtupleName"      , NtupleName      )
     self.setProperty( "OnlyRoI"         , OnlyRoI         )
     self.setProperty( "EtaWindow"       , EtaWindow       )
@@ -73,5 +74,5 @@ class RootStreamHITMaker( Cpp ):
     self.setProperty( "MuonPhiWindow"   , MuonPhiWindow   )
     self.setProperty( "EnableMuonOutput", EnableMuonOutput )
     # Oficial: KeepCells
-    if KeepCells: 
+    if KeepCells:
       self.setProperty( "KeepCells"     , KeepCells       )

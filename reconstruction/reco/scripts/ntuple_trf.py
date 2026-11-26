@@ -39,26 +39,30 @@ def _detect_ring_keys(input_file: str) -> tuple[list, list]:
     return ring_keys or ["Rings"], truth_ring_keys or ["TruthRings"]
 
 
-def _detect_muon_branches(input_file: str) -> tuple[bool, bool]:
+def _detect_muon_branches(input_file: str) -> tuple[bool, bool, bool]:
+    """Returns (has_muons, has_muon_clusters, has_muon_cells) for the AOD."""
     f = _ROOT.TFile.Open(input_file)
     if not f or f.IsZombie():
-        return False, False
+        return False, False, False
     tree = f.Get("CollectionTree")
     if not tree:
         f.Close()
-        return False, False
+        return False, False, False
 
     has_muons = False
     has_muon_clusters = False
+    has_muon_cells = False
     for branch in tree.GetListOfBranches():
         name = branch.GetName()
         if name.startswith("MuonContainer_"):
             has_muons = True
         elif name.startswith("MuonClusterContainer_"):
             has_muon_clusters = True
+        elif name.startswith("MuonChamberCellContainer_"):
+            has_muon_cells = True
 
     f.Close()
-    return has_muons, has_muon_clusters
+    return has_muons, has_muon_clusters, has_muon_cells
 
 
 def parse_args():
@@ -96,7 +100,7 @@ def main(events: List[int],
     outputLevel = LoggingLevel.toC(logging_level)
 
     ring_keys, truth_ring_keys = _detect_ring_keys(input_file)
-    has_muons, has_muon_clusters = _detect_muon_branches(input_file)
+    has_muons, has_muon_clusters, has_muon_cells = _detect_muon_branches(input_file)
 
     if enable_muon_system and not (has_muons or has_muon_clusters):
         print(f"⚠️  --systems {systems}: no MuonContainer_*/MuonClusterContainer_* "
@@ -129,6 +133,9 @@ def main(events: List[int],
         aod_kwargs.update(
             OutputMuonKey=recordable("Muons"),
             OutputMuonClusterKey=recordable("MuonClusters"),
+            OutputMuonCellsKey=recordable("MuonCells"),
+            OutputMuonDescriptorKey=recordable("MuonCells"),
+            EnableMuonCellsOutput=has_muon_cells,
         )
     aod = RootStreamAODReader("AODReader", **aod_kwargs)
     aod.merge(acc)
@@ -138,6 +145,7 @@ def main(events: List[int],
         OutputLevel=outputLevel,
         InputEventKey=recordable("Events"),
         InputTruthKey=recordable("Particles"),
+        InputSeedsKey=recordable("Seeds"),
         OutputNtupleName="physics",
         EnableCaloOutput=enable_calo,
         EnableMuonOutput=enable_muon_system,
@@ -148,13 +156,20 @@ def main(events: List[int],
             InputRingerKeys=[recordable(k) for k in ring_keys],
             InputRingerL0Key=recordable("RingsL0"),
             InputElectronKey=recordable("Electrons"),
-            InputSeedsKey=recordable("Seeds"),
             InputTruthClusterKey=recordable("TruthClusters"),
             InputTruthRingerKeys=[recordable(k) for k in truth_ring_keys],
             InputTruthElectronKey=recordable("TruthElectrons"),
         )
     if enable_muon_system:
-        ntuple_kwargs["InputMuonKey"] = recordable("Muons")
+        ntuple_kwargs.update(
+            InputMuonKey=recordable("Muons"),
+            # Mesma chave que o AODReader grava (antes ficava no default sem recordable)
+            InputMuonClusterKey=recordable("MuonClusters"),
+            # So despeja clusters se o AOD realmente tem MuonClusterContainer_*
+            DumpMuonClusters=has_muon_clusters,
+            InputMuonCellsKey=recordable("MuonCells"),
+            DumpMuonCells=has_muon_cells,
+        )
     ntuple = RootStreamNtupleMaker("NtupleMaker", **ntuple_kwargs)
     acc += ntuple
 
@@ -170,3 +185,4 @@ if __name__ == "__main__":
     args = update_args(args)
     pool = create_parallel_job(args)
     pool(main, logging_level=args.output_level, systems=args.systems)
+

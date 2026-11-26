@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonCellMerge.py
 # Descrição: Wrapper Python para o algoritmo C++ "MuonCellMerge". Recebe
 #            uma lista de chaves de coleções de células de muon (produzidas
 #            por cada MuonCellMaker) e as funde em uma única coleção de

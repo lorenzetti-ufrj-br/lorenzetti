@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonHitMerge.py
 # Descrição: Wrapper Python para o algoritmo C++ "MuonHitMerge". Recebe uma
 #            lista de chaves de coleções de hits de muon (produzidas por cada
 #            MuonHitMaker) e as funde em uma única coleção de hits de saída

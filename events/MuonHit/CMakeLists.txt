@@ -1,39 +1,64 @@
-# Coleta todos os arquivos fonte .cxx recursivamente
-file(GLOB_RECURSE SOURCES src/*.cxx src/helper/*.cxx )
+# ============================================================================
+# MuonHit - CMakeLists.txt
+# ============================================================================
 
-# events/MuonHit/CMakeLists.txt
-file(GLOB_RECURSE HEADERS MuonHit/*.h MuonHit/helper/*.h MuonHit/MuonDefs.h)
-# Configuração dos diretórios de inclusão
-include_directories(
-    ${CMAKE_SOURCE_DIR} 
-    ${ROOT_INCLUDE_DIRS} 
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/MuonHit  # Adiciona o subdiretório
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../core/GaugiKernel
-    ${CMAKE_CURRENT_SOURCE_DIR}/../MuonCell     
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../events/MuonDefs         # Células de múons
+file(GLOB_RECURSE MUONHIT_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cxx"
 )
 
-# Geração do dicionário ROOT para reflexão e persistência
+file(GLOB_RECURSE MUONHIT_HEADERS
+    "${CMAKE_CURRENT_SOURCE_DIR}/MuonHit/*.h"
+)
+
+# Diretórios de inclusão
+set(MUONHIT_INCLUDE_DIRS
+    "${CMAKE_SOURCE_DIR}"
+    "${ROOT_INCLUDE_DIRS}"
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/MuonHit"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../core/GaugiKernel"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../MuonCell"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../MuonDefs"
+)
+
+# ============================================================================
+# Geração do dicionário ROOT
+# MODULE = nome da biblioteca final que realmente contém o dicionário
+# (o MuonHitDict.cxx é linkado dentro da liblorenzetti.so). Sem isso, o
+# .rootmap aponta para libMuonHitDict.so, que não existe.
+# ============================================================================
+
 ROOT_GENERATE_DICTIONARY(
-    MuonHitDict              # Nome do dicionário
-    ${HEADERS}               # Headers para gerar dicionário
-    LINKDEF ${CMAKE_CURRENT_SOURCE_DIR}/src/LinkDef.h  # Arquivo de definição de link
-    MODULE MuonHit           # Nome do módulo
+    MuonHitDict
+    ${MUONHIT_HEADERS}
+    MODULE lorenzetti
+    LINKDEF "${CMAKE_CURRENT_SOURCE_DIR}/src/LinkDef.h"
+    OPTIONS
+        -I${CMAKE_SOURCE_DIR}
+        -I${CMAKE_CURRENT_SOURCE_DIR}
+        -I${CMAKE_CURRENT_SOURCE_DIR}/../MuonCell
+        -I${CMAKE_CURRENT_SOURCE_DIR}/../MuonDefs
+        -I${CMAKE_CURRENT_SOURCE_DIR}/../../core/GaugiKernel
 )
 
-# Criação da biblioteca object (para linkagem com outros componentes)
-add_library(MuonHit  
-    OBJECT                  # Biblioteca do tipo object (não shared/static)
-    ${SOURCES}             # Todos os arquivos fonte
-    MuonHitDict.cxx        # Dicionário gerado pelo ROOT
+# ============================================================================
+# Biblioteca de objetos
+# ============================================================================
+
+add_library(MuonHit OBJECT
+    ${MUONHIT_SOURCES}
+    ${CMAKE_CURRENT_BINARY_DIR}/MuonHitDict.cxx
 )
 
-# Instalação dos headers para uso por outros pacotes
+target_include_directories(MuonHit PRIVATE
+    ${MUONHIT_INCLUDE_DIRS}
+)
+
+# ============================================================================
+# Instalação
+# ============================================================================
+
 install(
-    FILES ${HEADERS}       # Todos os headers coletados
-    DESTINATION MuonHit    # Diretório de instalação
+    FILES ${MUONHIT_HEADERS}
+    DESTINATION MuonHit
 )
-
-# Instalação de módulos Python (se aplicável)
-#gaugi_install_python_modules(${CMAKE_CURRENT_SOURCE_DIR}/python MuonHit)

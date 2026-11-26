@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: src/MuonChamberDescriptorConverter.cxx
 // Descrição: Implementação da classe xAOD::MuonChamberDescriptorConverter,
 //            responsável por converter entre:
 //              - MuonChamberDescriptor* → MuonChamberDescriptor_t

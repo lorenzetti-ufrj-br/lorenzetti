@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonHit/src/MuonHitConverter.cxx
 // Descrição: Implementação da classe xAOD::MuonHitConverter.
 //            - convert(const MuonHit*, MuonHit_t&): serializa todos os
 //              campos básicos e itera sobre o range de BCIDs para preencher
@@ -34,6 +33,7 @@ bool MuonHitConverter::convert(const MuonHit *hit, MuonHit_t &hit_t)
   hit_t.z           = hit->z();
   hit_t.dx          = hit->dx();
   hit_t.dy          = hit->dy();
+  hit_t.dz          = hit->dz();
   hit_t.bcid_start  = hit->bcid_start();
   hit_t.bcid_end    = hit->bcid_end();
   hit_t.bc_duration = hit->bc_duration();
@@ -103,7 +103,8 @@ bool MuonHitConverter::convert(const MuonHit_t &hit_t, MuonHit *&hit)
     hit_t.bc_duration,
     hit_t.bcid_start,
     hit_t.bcid_end,
-    hit_t.energy
+    hit_t.energy,
+    hit_t.dz
   );
 
   hit->setTime(hit_t.time);

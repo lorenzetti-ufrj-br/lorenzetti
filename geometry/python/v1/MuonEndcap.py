@@ -1,6 +1,5 @@
 
 # ============================================================================
-# Arquivo: MuonEndcap.py
 # Descrição: Configuração da construção do Espectrômetro de Múons do ATLAS
 #            na região dos Endcaps (A e C). Define as classes auxiliares
 #            (Detector, MuonSampling, MuonChamberBuilder) e a função
@@ -204,9 +203,9 @@ def getMuonEndcapCfg(left_side=False):
     # Posições das rodas
     # ------------------------------------------------------------
 
-    z_wheel_inner = sign * 700 * cm
-    z_wheel_middle = sign * 1050 * cm
-    z_wheel_outer = sign * 1400 * cm
+    z_wheel_inner = sign * 1260 * cm
+    z_wheel_middle = sign * 1400 * cm
+    z_wheel_outer = sign * 2150 * cm
 
     tgc_offset = sign * 15 * cm
 
@@ -222,8 +221,8 @@ def getMuonEndcapCfg(left_side=False):
         NofLayers=MDT_N_LAYERS,
         StructureThickness=0.5 * cm,
         GasGapThickness=3 * cm,
-        RMin=50 * cm,
-        RMax=850 * cm,
+        RMin=100 * cm,
+        RMax=630 * cm,
         ZSize=4 * (0.5 * cm + 3 * cm),
         X=0,
         Y=0,
@@ -247,8 +246,8 @@ def getMuonEndcapCfg(left_side=False):
         NofLayers=4,
         StructureThickness=0.1 * cm,
         GasGapThickness=0.28 * cm,
-        RMin=100 * cm,
-        RMax=850 * cm,
+        RMin=140 * cm,
+        RMax=600 * cm,
         ZSize=4 * (0.1 * cm + 0.28 * cm),
         X=0,
         Y=0,
@@ -274,8 +273,8 @@ def getMuonEndcapCfg(left_side=False):
         NofLayers=MDT_N_LAYERS,
         StructureThickness=0.5 * cm,
         GasGapThickness=3 * cm,
-        RMin=50 * cm,
-        RMax=850 * cm,
+        RMin=200 * cm,
+        RMax=1200 * cm,
         ZSize=3 * (0.5 * cm + 3 * cm),
         X=0,
         Y=0,
@@ -299,12 +298,12 @@ def getMuonEndcapCfg(left_side=False):
         NofLayers=3,
         StructureThickness=0.1 * cm,
         GasGapThickness=0.28 * cm,
-        RMin=100 * cm,
-        RMax=850 * cm,
+        RMin=240 * cm,
+        RMax=1040 * cm,
         ZSize=3 * (0.1 * cm + 0.28 * cm),
         X=0,
         Y=0,
-        Z=z_wheel_middle + tgc_offset,
+        Z=sign * 1300 * cm,
         Visualization=True,
         Color='cornflowerblue',
         IsMuonChamber=True,
@@ -326,8 +325,8 @@ def getMuonEndcapCfg(left_side=False):
         NofLayers=MDT_N_LAYERS,
         StructureThickness=0.5 * cm,
         GasGapThickness=3 * cm,
-        RMin=50 * cm,
-        RMax=850 * cm,
+        RMin=300 * cm,
+        RMax=1200 * cm,
         ZSize=3 * (0.5 * cm + 3 * cm),
         X=0,
         Y=0,

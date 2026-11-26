@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCrossTalkMaker.cxx
 // Descrição: Implementação do algoritmo MuonCrossTalkMaker. Aplica o efeito
 //            de cross-talk (capacitivo + indutivo) nos pulsos de hits de
 //            muon. Para cada hit com energia acima de MinEnergy, considera

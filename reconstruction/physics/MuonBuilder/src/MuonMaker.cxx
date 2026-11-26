@@ -1,22 +1,13 @@
 // ============================================================================
-// Arquivo: MuonMaker.cxx
-// Descrição: Implementação do algoritmo MuonMaker. Recebe a coleção de
-//            clusters de múons (InputMuonClusterKey) e produz a coleção de
-//            múons reconstruídos (OutputMuonKey). Aplica cortes de qualidade
-//            baseados no ATLAS 2016 (arXiv:1603.05598) para quatro categorias
-//            de múons MS-only (sem informação do Inner Detector):
-//              - Very Loose (aprox. CT muons em |η|<0.1): aceita 1 camada,
-//                sem corte eficaz em chi2, fracMax > 0.5;
-//              - Loose (MS track padrão): ≥2 camadas, chi2 < 30,
-//                fracMax > 0.6;
-//              - Medium (MS-only de boa qualidade): ≥2 camadas,
-//                chi2 < 15, fracMax > 0.7;
-//              - Tight-like (aproximação MS-only, NÃO é o Tight oficial do
-//                ATLAS): ≥3 camadas, chi2 < 8, fracMax > 0.8.
-//            Para cada cluster que passa em pelo menos uma categoria, cria um
-//            xAOD::Muon com η, φ, pT, E, flags de qualidade e variáveis
-//            associadas (fracMax, chi2). Também preenche histogramas de
-//            controle (1D e 2D).
+// MuonMaker.cxx
+//
+// Recebe clusters de muon (MuonClusterContainer) e produz múons MS-only
+// (MuonContainer) aplicando cortes de qualidade do ATLAS 2016
+// (arXiv:1603.05598): VeryLoose, Loose, Medium e Tight-like (aproximação
+// MS-only, NÃO o Tight oficial que exige ID+MS).
+//
+// A saída é consumida pelo MuonClusterBuilder (Python) e usada nos
+// histogramas de validação (quality, pt, eta, phi, chi2, fracMax).
 // ============================================================================
 
 #include "MuonMaker.h"

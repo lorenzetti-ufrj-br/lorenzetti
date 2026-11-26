@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: Muon.h
 // Descrição: Declaração da classe xAOD::Muon, que representa um múon
 //            reconstruído no EDM do ATLAS. Herda de Gaugi::EDM e expõe
 //            getters/setters para as variáveis cinemáticas (η, φ, E, ET, pT,
@@ -98,7 +97,7 @@ namespace xAOD{
       float m_sigmaD0{0};
       float m_sigmaZ0{0};
 
-      /*! NOVAS VARIÁVEIS - Qualidade do cluster */
+      /*Qualidade do cluster */
       float m_fracMax{0};
       float m_chi2{0};
       float m_qOverPSignificance{0};

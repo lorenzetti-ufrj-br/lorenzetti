@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: src/MuonChamberDetDescriptor.cxx
 // Descrição: Implementação da classe xAOD::MuonChamberDescriptor, que
 //            representa o "descriptor" geométrico/físico de uma célula de
 //            múon. Armazena posição/dimensões, identificação (hash,

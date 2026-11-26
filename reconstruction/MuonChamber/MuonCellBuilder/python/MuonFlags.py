@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonFlags.py
 # Descrição: Define as flags globais de configuração para a simulação e
 #            reconstrução de muon. Herda de EnumStringification do GaugiKernel
 #            e expõe valores default de ruído, cross-talk (energia mínima e

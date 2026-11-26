@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCell/MuonChamberDescriptorConverter.h
 // Descrição: Define a struct POD xAOD::MuonChamberDescriptor_t,
 //            usada para persistir descriptors de câmara de múon em arquivos
 //            ROOT, e a classe MuonChamberDescriptorConverter, responsável
@@ -41,7 +40,6 @@ struct MuonChamberDescriptor_t {
     int region;
     int side;
 
-    // ---------- ADICIONAR ESTES CAMPOS! ----------
     // Coordenadas
     float eta;
     float phi;

@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonHitMaker.cxx
 // Descrição: Implementação do algoritmo MuonHitMaker. Cria a coleção de
 //            hits de muon (MuonHitCollection) numa grade cartesiana X/Y/Z
 //            configurada, restrita a uma faixa radial (RMin/RMax) e a uma
@@ -25,12 +24,23 @@
 #include "TH2Poly.h"
 #include "TGraph.h"
 #include <cstdlib>
+#include <cmath>
 #include <algorithm>
 #include <fstream>
 #include <ctime>
 
 using namespace Gaugi;
 using namespace SG;
+
+// Menor e maior |valor| dentro do intervalo [lo, hi]
+static inline float minAbsInterval(float lo, float hi)
+{
+  return (lo <= 0.0f && hi >= 0.0f) ? 0.0f : std::min(std::abs(lo), std::abs(hi));
+}
+static inline float maxAbsInterval(float lo, float hi)
+{
+  return std::max(std::abs(lo), std::abs(hi));
+}
 
 MuonHitMaker::MuonHitMaker( std::string name ) :
   IMsgService(name),
@@ -56,6 +66,9 @@ MuonHitMaker::MuonHitMaker( std::string name ) :
   declareProperty( "HistogramPath"            , m_histPath="/MuonHitMaker"             );
   declareProperty( "SamplingNoiseStd"         , m_noiseStd=0                           );
   declareProperty( "UseCartesianGrid"         , m_useCartesianGrid=true                );
+  // Corte de energia para considerar um hit REAL (soma de todos os steps na
+  // celula). Unidade interna do Geant4 (MeV): 5*keV = 0.005 MeV.
+  declareProperty( "EnergyThreshold"          , m_energyThreshold=5*keV                );
 }
 
 //!=====================================================================
@@ -67,6 +80,7 @@ StatusCode MuonHitMaker::initialize()
   MSG_INFO("Detector: " << m_detector << ", Sampling: " << m_sampling << ", Region: " << m_region);
   MSG_INFO("R range: [" << m_rMin << ", " << m_rMax << "] mm");
   MSG_INFO("Z range: [" << m_zMin << ", " << m_zMax << "] mm");
+  MSG_INFO("Hit energy threshold: " << m_energyThreshold / keV << " keV");
   MSG_INFO("Grid: " << m_xBins.size()-1 << " x-bins, "
            << m_yBins.size()-1 << " y-bins, "
            << m_zBins.size()-1 << " z-bins");
@@ -138,10 +152,6 @@ StatusCode MuonHitMaker::pre_execute( EventContext &ctx ) const
   // Cria um hit para cada célula da grade (grid cartesiano)
   if (m_useCartesianGrid && m_nXBins > 0 && m_nYBins > 0) {
 
-    float deltaX = std::abs(m_xBins[1] - m_xBins[0]);
-    float deltaY = std::abs(m_yBins[1] - m_yBins[0]);
-    float deltaZ = (m_zBins.size() > 1) ? std::abs(m_zBins[1] - m_zBins[0]) : 1.0;
-
     unsigned int nZ = std::max(1u, (unsigned int)m_nZBins);
 
     // Converte os inteiros para os enums do xAOD
@@ -154,9 +164,32 @@ StatusCode MuonHitMaker::pre_execute( EventContext &ctx ) const
       for ( unsigned yBin = 0; yBin < m_nYBins; ++yBin) {
         for ( unsigned zBin = 0; zBin < nZ; ++zBin) {
 
-          float xCenter = m_xBins[xBin] + deltaX / 2;
-          float yCenter = m_yBins[yBin] + deltaY / 2;
-          float zCenter = (zBin < m_zBins.size() - 1) ? (m_zBins[zBin] + deltaZ / 2) : 0.0f;
+          // ----------------------------------------------------------
+          // Filtro radial: só cria a célula se ela intersecta o anel
+          // RMin <= r <= RMax (evita criar células do quadrado inteiro).
+          // ----------------------------------------------------------
+          {
+            const float xlo = m_xBins[xBin], xhi = m_xBins[xBin + 1];
+            const float ylo = m_yBins[yBin], yhi = m_yBins[yBin + 1];
+            const float rCellMin = std::hypot(minAbsInterval(xlo, xhi),
+                                              minAbsInterval(ylo, yhi));
+            const float rCellMax = std::hypot(maxAbsInterval(xlo, xhi),
+                                              maxAbsInterval(ylo, yhi));
+            if (rCellMax < m_rMin || rCellMin > m_rMax)
+              continue;
+          }
+
+          float deltaX = std::abs(m_xBins[xBin + 1] - m_xBins[xBin]);
+          float deltaY = std::abs(m_yBins[yBin + 1] - m_yBins[yBin]);
+          float deltaZ = (zBin < m_zBins.size() - 1)
+                        ? std::abs(m_zBins[zBin + 1] - m_zBins[zBin])
+                        : 0.0f;
+
+          float xCenter = m_xBins[xBin] + deltaX / 2.0f;
+          float yCenter = m_yBins[yBin] + deltaY / 2.0f;
+          float zCenter = (zBin < m_zBins.size() - 1)
+                        ? (m_zBins[zBin] + deltaZ / 2.0f)
+                        : 0.0f;
 
           unsigned bin = zBin + nZ * (yBin + m_nYBins * xBin);
 
@@ -166,7 +199,8 @@ StatusCode MuonHitMaker::pre_execute( EventContext &ctx ) const
                                          sampling_enum,
                                          detector_enum,
                                          region_enum,
-                                         m_bc_duration, m_bcid_start, m_bcid_end, 0.0f );
+                                         m_bc_duration, m_bcid_start, m_bcid_end, 0.0f,
+                                         deltaZ );
 
           // Insere no container; fatal se hash já existir
           if( !collection->insert( hit->hash(), hit) )
@@ -193,21 +227,18 @@ int MuonHitMaker::find( const std::vector<float> &vec, float value) const
   if (value < vec.front() - 1e-6) return -1;
   if (value > vec.back() + 1e-6) return -1;
 
-  // Primeiro bin com borda >= value
-  auto it = std::lower_bound(vec.begin(), vec.end(), value);
-
-  if (it == vec.end()) return -1;
-
-  int index = std::distance(vec.begin(), it);
-
-  // Caso de borda: value exatamente no último bin → penúltimo
-  if (index > 0 && index == (int)vec.size() - 1 && value >= vec.back()) {
-    index = vec.size() - 2;
+  // O bin correto é aquele cujo intervalo contém value:
+  // [edge_i, edge_{i+1}). upper_bound evita deslocar valores
+  // que estejam dentro de um bin para o bin seguinte.
+  // O último edge é tratado como pertencente ao último bin.
+  if (value >= vec.back()) {
+    return static_cast<int>(vec.size()) - 2;
   }
 
-  if (index >= (int)vec.size() - 1) return -1;
+  auto it = std::upper_bound(vec.begin(), vec.end(), value);
+  if (it == vec.begin() || it == vec.end()) return -1;
 
-  return index;
+  return static_cast<int>(std::distance(vec.begin(), it)) - 1;
 }
 
 //!=====================================================================
@@ -304,12 +335,17 @@ StatusCode MuonHitMaker::execute( EventContext &ctx , const G4Step *step ) const
   if(!collection->retrieve(hashBin, hit)){
     MSG_DEBUG("Hit not found for bin index " << bin << ". Creating on-the-fly.");
 
-    float deltaX = std::abs(m_xBins[1] - m_xBins[0]);
-    float deltaY = std::abs(m_yBins[1] - m_yBins[0]);
-    float xCenter = m_xBins[xBin] + deltaX / 2;
-    float yCenter = m_yBins[yBin] + deltaY / 2;
-    float zCenter = (zBin < (int)m_zBins.size() - 1) ?
-                    (m_zBins[zBin] + std::abs(m_zBins[1] - m_zBins[0]) / 2) : z;
+    float deltaX = std::abs(m_xBins[xBin + 1] - m_xBins[xBin]);
+    float deltaY = std::abs(m_yBins[yBin + 1] - m_yBins[yBin]);
+    float deltaZ = (zBin < (int)m_zBins.size() - 1)
+                    ? std::abs(m_zBins[zBin + 1] - m_zBins[zBin])
+                    : 0.0f;
+
+    float xCenter = m_xBins[xBin] + deltaX / 2.0f;
+    float yCenter = m_yBins[yBin] + deltaY / 2.0f;
+    float zCenter = (zBin < (int)m_zBins.size() - 1)
+                    ? (m_zBins[zBin] + deltaZ / 2.0f)
+                    : z;
 
     xAOD::MuonSampling sampling_enum = static_cast<xAOD::MuonSampling>(m_sampling);
     xAOD::MuonChamberType detector_enum = static_cast<xAOD::MuonChamberType>(m_detector);
@@ -322,7 +358,7 @@ StatusCode MuonHitMaker::execute( EventContext &ctx , const G4Step *step ) const
                              detector_enum,
                              region_enum,
                              m_bc_duration, m_bcid_start, m_bcid_end,
-                             0.0f );
+                             0.0f, deltaZ );
 
     SG::WriteHandle<xAOD::MuonHitCollection> writeCollection(m_collectionKey, ctx);
     if( !writeCollection->insert( hit->hash(), hit) ) {
@@ -369,6 +405,10 @@ StatusCode MuonHitMaker::fillHistograms( EventContext &ctx ) const
   for ( const auto& p : **collection.ptr() ){
     const auto *hit = p.second;
 
+    // Hit abaixo do corte de energia = ruido: fora dos histogramas
+    if (hit->energyDeposit() < m_energyThreshold)
+      continue;
+
     // Acumula energia no histograma (X,Y)
     if (m_nXBins > 0 && m_nYBins > 0) {
       int x = store->hist2("hits_xy_edep")->GetXaxis()->FindBin(hit->x());
@@ -394,6 +434,10 @@ StatusCode MuonHitMaker::fillHistograms( EventContext &ctx ) const
 
 unsigned long int MuonHitMaker::hash(unsigned bin) const
 {
-  // Hash único: (detector, region, sampling, bin)
-  return (m_detector * 1000000UL + m_region * 100000UL + m_sampling * 10000UL + bin);
+  // Hash único com campos de largura fixa (sem colisão entre estações):
+  //   [ detector (2 bits) | region (2 bits) | sampling (4 bits) | bin (32 bits) ]
+  const unsigned long det = static_cast<unsigned long>(m_detector) & 0x3UL;
+  const unsigned long reg = static_cast<unsigned long>(m_region)   & 0x3UL;
+  const unsigned long sam = static_cast<unsigned long>(m_sampling) & 0xFUL;
+  return (((det << 2 | reg) << 4 | sam) << 32) | static_cast<unsigned long>(bin);
 }

@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonHit/src/MuonHit.cxx
 // Descrição: Implementação da classe xAOD::MuonHit.
 //
 //            THRESHOLDS POR DETECTOR (baseados na física de cada câmara):
@@ -75,6 +74,7 @@ MuonHit::MuonHit()
     m_z(0),
     m_dx(0),
     m_dy(0),
+    m_dz(0),
     m_hash(0),
     m_bcid_start(0),
     m_bcid_end(0),
@@ -113,7 +113,8 @@ MuonHit::MuonHit(
     float bc_duration,
     int bcid_start,
     int bcid_end,
-    float energy)
+    float energy,
+    float dz)
   : EDM(),
     m_sampling(sampling),
     m_detector(detector),
@@ -123,6 +124,7 @@ MuonHit::MuonHit(
     m_z(z),
     m_dx(dx),
     m_dy(dy),
+    m_dz(dz),
     m_hash(hash),
     m_bcid_start(bcid_start),
     m_bcid_end(bcid_end),

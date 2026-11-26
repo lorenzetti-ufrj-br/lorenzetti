@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCell/MuonChamberDescriptorContainer.h
 // Descrição: Define o container padrão de descriptors de câmara de múon
 //            (xAOD::MuonChamberDescriptorContainer), que herda de
 //            SG::DataVector<xAOD::MuonChamberDescriptor>. Esse container é

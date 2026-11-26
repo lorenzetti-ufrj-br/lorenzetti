@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonDefs/MuonDefs.h
 // Descrição: Definições auxiliares para o subsistema de múons no EDM.
 //            Este header fornece:
 //              - A enumeração MuonSampling (Inner/Middle/Outer), que

@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonShapes.cxx
 // Descrição: Implementação do MuonShapes (AlgTool). Recebe um MuonCluster
 //            e calcula:
 //              - variáveis de tracking (charge, pT, p, d0, z0, chi2 de
@@ -54,7 +53,7 @@ StatusCode MuonShapes::finalize()
 }
 
 // ============================================================
-// TRACKING METHODS - NOVOS
+// TRACKING METHODS
 // ============================================================
 
 void MuonShapes::performTracking(xAOD::MuonCluster* clus) const
@@ -141,7 +140,6 @@ float MuonShapes::estimatePt(const xAOD::MuonCluster* clus) const
     }
   }
 
-  // CORREÇÃO AQUI: garantir que todos os argumentos são float
   float min_pt = 0.1f * GeV;      // explícitamente float
   float max_pt = 1000.0f * GeV;   // explícitamente float
 
@@ -361,7 +359,7 @@ bool MuonShapes::evaluateTight(float fracMax, float chi2, float qOverPSig,
 }
 
 // ============================================================
-// MÉTODOS EXISTENTES ATUALIZADOS
+// MÉTODOS EXISTENTES 
 // ============================================================
 
 StatusCode MuonShapes::execute( SG::EventContext &/*ctx*/, Gaugi::EDM *edm ) const
@@ -380,7 +378,7 @@ StatusCode MuonShapes::execute( SG::EventContext &/*ctx*/, Gaugi::EDM *edm ) con
   int nCells = cells.size();
 
   // ============================================================
-  // TRACKING - NOVO: Calcula charge, pt, d0, z0
+  // TRACKING: Calcula charge, pt, d0, z0
   // ============================================================
   performTracking(clus);
 
@@ -452,7 +450,7 @@ StatusCode MuonShapes::execute( SG::EventContext &/*ctx*/, Gaugi::EDM *edm ) con
 }
 
 // ============================================================
-// MÉTODOS EXISTENTES (mantidos iguais)
+// MÉTODOS EXISTENTES 
 // ============================================================
 
 float MuonShapes::calculateChi2(const xAOD::MuonCluster* clus) const

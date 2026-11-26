@@ -1,6 +1,4 @@
 # ============================================================================
-# Arquivo: MuonClusterMaker.py
-# Autora: Julya Pacheco Ferreira
 # Descrição: Wrapper Python para o algoritmo C++ "MuonClusterMaker".
 #            Responsável por agrupar ("clusterizar") células de muon em
 #            torno de sementes (seeds) com base em janelas de proximidade:
@@ -46,7 +44,7 @@ class MuonClusterMaker( Cpp ):
                   DoForwardMoments : bool = flags.DoForwardMoments,     
                   HistPath         : str = "MuonClusterMaker",          # caminho dos histogramas
                   OutputLevel      : int = 0,                           # nível de log
-                  ShapesTool       = None,                              # <-- NOVO PARÂMETRO
+                  ShapesTool       = None,                              
                 ):
 
         # Instancia o objeto C++ subjacente

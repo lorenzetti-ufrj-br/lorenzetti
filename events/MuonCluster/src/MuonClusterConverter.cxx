@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCluster/src/MuonClusterConverter.cxx
 // Descrição: Implementação da classe xAOD::MuonClusterConverter.
 //            - convert(const MuonCluster*, MuonCluster_t&): serializa as
 //              propriedades básicas, qualidade da track e energia para a

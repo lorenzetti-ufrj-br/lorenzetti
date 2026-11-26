@@ -21,7 +21,7 @@
 #include "GaugiKernel/Algorithm.h"
 #include "GaugiKernel/DataHandle.h"
 
-// --- Aditivo: headers de muon  ---
+// --- Aditivo: headers de muon ---
 #include "Muon/Muon.h"
 #include "Muon/MuonContainer.h"
 #include "Muon/MuonConverter.h"
@@ -39,10 +39,18 @@
  *
  * Serializes high-level reconstructed objects (Clusters, Electrons, Rings)
  * into a ROOT TTree for permanent storage.
+ *
+ * --- Muon (todas as branches da versão antiga) ---
+ * As branches de muon são SEMPRE criadas quando EnableMuonOutput=true:
+ *   - MuonContainer_<key>
+ *   - MuonClusterContainer_<key>
+ *   - MuonChamberCellContainer_<key>
+ *   - MuonChamberDetDescriptorContainer_<key>
+ * As flags DumpMuonCells / DumpMuonClusters controlam apenas o CONTEÚDO
+ * (se preenche ou deixa vazio), mantendo o schema fixo do TTree.
  */
 class RootStreamAODMaker : public Gaugi::Algorithm
 {
-
 public:
   /** Constructor **/
   RootStreamAODMaker(std::string);
@@ -166,8 +174,8 @@ private:
   bool m_dumpCells;             // oficial
   bool m_enableCaloOutput;      // aditivo (default true)
   bool m_enableMuonOutput;      // aditivo (default true)
-  bool m_dumpMuonCells;         // aditivo (default false)
-  bool m_dumpMuonClusters;      // aditivo (default false)
+  bool m_dumpMuonCells;         // aditivo (default false) — controla só conteúdo
+  bool m_dumpMuonClusters;      // aditivo (default false) — controla só conteúdo
   int m_outputLevel;            // oficial
 };
 

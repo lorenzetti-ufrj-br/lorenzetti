@@ -14,7 +14,7 @@
 #include "TruthParticle/TruthParticleConverter.h"
 #include "Egamma/ElectronConverter.h"
 
-// --- Aditivo: headers de muon (todos existem no oficial, confirmado por `find`) ---
+// --- Aditivo: headers de muon ---
 #include "Muon/MuonContainer.h"
 #include "MuonCell/MuonChamberCellContainer.h"
 #include "MuonCluster/MuonClusterContainer.h"
@@ -30,27 +30,6 @@
 using namespace SG;
 using namespace Gaugi;
 
-/**
- * @class RootStreamAODMaker
- * @brief Serializes reconstruction objects to a ROOT file (AOD format).
- *
- * This algorithm gathers various EDM objects (EventInfo, TruthParticles,
- * CaloClusters, CaloRings, Electrons, etc.) from StoreGate and writes them
- * into a TTree. It uses "Converter" helper classes to translate transient
- * xAOD objects into persistent struct-based representations.
- *
- * Properties:
- * - Input*Key: Keys for objects in StoreGate.
- * - Output*Key: Branch names in the output TTree.
- * - NtupleName: Name of the TTree.
- * - DumpCells: If true, also dumps detailed cell information (heavy).
- *
- * --- Aditivo: muon ---
- * - InputMuonKey, InputMuonCellsKey, InputMuonClusterKey: Keys for muon objects.
- * - OutputMuonKey, OutputMuonCellsKey, OutputMuonClusterKey: Branch names.
- * - EnableMuonOutput: If true, writes the muon branches (default true).
- * - DumpMuonCells, DumpMuonClusters: If true, dumps muon cells/clusters.
- */
 RootStreamAODMaker::RootStreamAODMaker(std::string name) : IMsgService(name),
                                                            Algorithm()
 {
@@ -190,15 +169,14 @@ StatusCode RootStreamAODMaker::bookHistograms(SG::EventContext &ctx) const
   }
 
   // --- Aditivo: branches de muon ---
+  // IMPORTANTE: TODAS as branches de muon da versão antiga são SEMPRE criadas
+  // quando EnableMuonOutput=true. As flags DumpMuonCells/DumpMuonClusters
+  // controlam apenas se o CONTEÚDO é preenchido (schema fixo, sem branch sumindo).
   if (m_enableMuonOutput) {
     tree->Branch(("MuonContainer_" + m_outputMuonKey).c_str(), &container_muon);
-    if (m_dumpMuonCells) {
-      tree->Branch(("MuonChamberCellContainer_" + m_outputMuonCellsKey).c_str(), &container_muon_cells);
-      tree->Branch(("MuonChamberDetDescriptorContainer_" + m_outputMuonCellsKey).c_str(), &container_muon_descriptor);
-    }
-    if (m_dumpMuonClusters) {
-      tree->Branch(("MuonClusterContainer_" + m_outputMuonClusterKey).c_str(), &container_muon_clusters);
-    }
+    tree->Branch(("MuonChamberCellContainer_" + m_outputMuonCellsKey).c_str(), &container_muon_cells);
+    tree->Branch(("MuonChamberDetDescriptorContainer_" + m_outputMuonCellsKey).c_str(), &container_muon_descriptor);
+    tree->Branch(("MuonClusterContainer_" + m_outputMuonClusterKey).c_str(), &container_muon_clusters);
   }
 
   store->add(tree);
@@ -432,7 +410,7 @@ void RootStreamAODMaker::serializeElectrons(EventContext &ctx,
 }
 
 //!=====================================================================
-// Metodos aditivos de muon
+// Metodos aditivos de muon (TODAS as branches da versão antiga)
 //!=====================================================================
 
 void RootStreamAODMaker::serializeMuonCells(EventContext &ctx,
@@ -578,15 +556,13 @@ StatusCode RootStreamAODMaker::serialize(EventContext &ctx) const
   }
 
   // --- Branches aditivas de muon ---
+  // Todas as 4 branches SEMPRE linkadas quando EnableMuonOutput=true.
+  // As flags DumpMuonCells/DumpMuonClusters controlam apenas o conteúdo.
   if (m_enableMuonOutput) {
     InitBranch(tree, ("MuonContainer_" + m_outputMuonKey).c_str(), &container_muon);
-    if (m_dumpMuonCells) {
-      InitBranch(tree, ("MuonChamberCellContainer_" + m_outputMuonCellsKey).c_str(), &container_muon_cells);
-      InitBranch(tree, ("MuonChamberDetDescriptorContainer_" + m_outputMuonCellsKey).c_str(), &container_muon_descriptor);
-    }
-    if (m_dumpMuonClusters) {
-      InitBranch(tree, ("MuonClusterContainer_" + m_outputMuonClusterKey).c_str(), &container_muon_clusters);
-    }
+    InitBranch(tree, ("MuonChamberCellContainer_" + m_outputMuonCellsKey).c_str(), &container_muon_cells);
+    InitBranch(tree, ("MuonChamberDetDescriptorContainer_" + m_outputMuonCellsKey).c_str(), &container_muon_descriptor);
+    InitBranch(tree, ("MuonClusterContainer_" + m_outputMuonClusterKey).c_str(), &container_muon_clusters);
   }
 
   // --- Ringer keys (OFICIAL, PRESERVADO) ---
@@ -634,16 +610,19 @@ StatusCode RootStreamAODMaker::serialize(EventContext &ctx) const
     serializeElectrons(ctx, m_inputTruthElectronKey, container_electron_truth);
   }
 
-  // --- Aditivo: serialize muon ---
+  // --- Aditivo: serialize muon (TODAS as branches da versão antiga) ---
   if (m_enableMuonOutput) {
+    // Cells: branch sempre existe; preenche só se DumpMuonCells=true
     if (m_dumpMuonCells && container_muon_cells && container_muon_descriptor) {
       if (ctx.exist(m_inputMuonCellsKey))
         serializeMuonCells(ctx, m_inputMuonCellsKey, container_muon_cells, container_muon_descriptor);
     }
+    // Clusters: branch sempre existe; preenche só se DumpMuonClusters=true
     if (m_dumpMuonClusters && container_muon_clusters) {
       if (ctx.exist(m_inputMuonClusterKey))
         serializeMuonClusters(ctx, m_inputMuonClusterKey, container_muon_clusters);
     }
+    // Muons: branch sempre existe; preenche se container existe
     if (container_muon) {
       if (ctx.exist(m_inputMuonKey))
         serializeMuons(ctx, m_inputMuonKey, container_muon);

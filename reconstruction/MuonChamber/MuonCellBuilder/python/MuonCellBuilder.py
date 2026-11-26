@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonCellBuilder.py
 # Descrição: Builder responsável por montar toda a cadeia de reconstrução
 #            de células de muon. Ele percorre as "samplings" do detector,
 #            identifica quais são de muon (MDT/RPC/TGC), extrai as
@@ -10,6 +9,14 @@
 #            MuonOptimalFilter acoplados). Ao final, cria um MuonCellMerge
 #            para juntar todas as coleções produzidas em uma única coleção
 #            de células (MuonCells) e de células de verdade (TruthMuonCells).
+#
+#            NOTA: os makers NÃO são mais criados a partir de
+#            `Detector.samplings` (tabela de samplings do calorímetro:
+#            LAr_*, TILE_*, FCal_*). Aquela tabela usa o enum `Detector` do
+#            calorímetro (LAR=0, TILE=1, TTEM=2, TTHEC=3), que colide com os
+#            códigos de câmara de múon (0=MDT, 1=RPC, 2=TGC, 3=CSC). Agora os
+#            makers saem da tabela explícita MUON_CHAMBERS abaixo, que é a
+#            mesma combinação (detector, sampling, região) dos MuonHitMaker.
 # ============================================================================
 
 __all__ = ["MuonCellBuilder"]
@@ -25,6 +32,30 @@ from MuonCellMerge        import MuonCellMerge
 from MuonPulseGenerator   import MuonPulseGenerator
 from MuonOptimalFilter    import MuonOptimalFilter
 from MuonFlags            import MuonFlags
+
+
+# Mapeamento canônico código → nome da câmara (0=MDT, 1=RPC, 2=TGC, 3=CSC)
+_DETECTOR_CODE_TO_NAME = {0: 'MDT', 1: 'RPC', 2: 'TGC', 3: 'CSC'}
+_VALID_MUON_CODES     = frozenset(_DETECTOR_CODE_TO_NAME.keys())
+_VALID_MUON_NAMES     = ('MDT', 'RPC', 'TGC', 'CSC', 'MUON')
+
+# Câmaras de múon que existem nos hits (mesmos valores dos MuonHitMaker):
+#   MDT: sampling 1=Inner, 2=Middle, 3=Outer  (Barrel, EndcapA, EndcapC)
+#   RPC: sampling 4=Middle, 5=Outer           (Barrel)
+#   TGC: sampling 6=Inner,  7=Outer           (EndcapA, EndcapC)
+# Região: 0=Barrel, 1=EndcapA, 2=EndcapC
+MUON_CHAMBERS = (
+    [('MDT', s, r) for r in (0, 1, 2) for s in (1, 2, 3)] +
+    [('RPC', s, 0) for s in (4, 5)] +
+    [('TGC', s, r) for r in (1, 2) for s in (6, 7)]
+)
+
+# sampling -> MuonLayer (InnerLayer=0, MiddleLayer=1, OuterLayer=2)
+_SAMPLING_TO_LAYER = {1: 0, 2: 1, 3: 2, 4: 1, 5: 2, 6: 0, 7: 2}
+
+# Janela de BCIDs igual à dos MuonHitMaker ("BCID: [-21, 21]")
+_BCID_START = -21
+_BCID_END   = 21
 
 
 class MuonCellBuilder(Logger):
@@ -73,9 +104,15 @@ class MuonCellBuilder(Logger):
         # Dicionário com propriedades padrão por tipo de câmara.
         # Serve de fallback quando a sampling não define explicitamente
         # algum parâmetro (shaper, ruído, número de amostras, bins, raio...).
+        # Pasta com pulseMDT.dat / pulseRPC.dat / pulseTGC.dat
+        # (passe ShaperDir=... no construtor se o caminho for outro)
+        self.shaper_dir = kwargs.get(
+            'ShaperDir',
+            "geometry/data")
+
         self.chamber_properties = {
             'MDT': {
-                'shaper_file': "/home/administrador/apptainer-1.3.0/lorenzetti/geometry/ATLAS/data/pulseMDT.dat",
+                'shaper_file': f"{self.shaper_dir}/pulseMDT.dat",
                 'default_noise': 0.005,
                 'default_samples': 10,
                 'efficiency': 0.98,
@@ -86,7 +123,7 @@ class MuonCellBuilder(Logger):
                 'r_endcap': 5500.0,
             },
             'RPC': {
-                'shaper_file': "/home/administrador/apptainer-1.3.0/lorenzetti/geometry/ATLAS/data/pulseRPC.dat",
+                'shaper_file': f"{self.shaper_dir}/pulseRPC.dat",
                 'default_noise':  0.0005,
                 'default_samples': 3,
                 'efficiency': 0.99,
@@ -96,7 +133,7 @@ class MuonCellBuilder(Logger):
                 'r_endcap': None,
             },
             'TGC': {
-                'shaper_file': "/home/administrador/apptainer-1.3.0/lorenzetti/geometry/ATLAS/data/pulseTGC.dat",
+                'shaper_file': f"{self.shaper_dir}/pulseTGC.dat",
                 'default_noise':  0.0005,
                 'default_samples': 3,
                 'efficiency': 0.97,
@@ -147,9 +184,9 @@ class MuonCellBuilder(Logger):
             elif sampling_id == 5:
                 return "OuterTrigger"
         elif chamber_type == 'TGC':
-            if sampling_id == 5:
+            if sampling_id == 6:
                 return "InnerTrigger"
-            elif sampling_id == 6:
+            elif sampling_id == 7:
                 return "OuterTrigger"
         return f"Station{sampling_id}"
 
@@ -177,32 +214,6 @@ class MuonCellBuilder(Logger):
             self.collection_counter[key] += 1
             return f"{base_name}_{self.collection_counter[key]}"
 
-    def _is_valid_muon_sampling(self, samp):
-        """Verifica se a sampling pertence a um detector de muon
-        (MDT/RPC/TGC/CSC/MUON)."""
-        if hasattr(samp, 'Detector'):
-            det_str = str(samp.Detector).upper()
-            if any(x in det_str for x in ['MDT', 'RPC', 'TGC', 'CSC', 'MUON']):
-                return True
-        return False
-
-    def _get_sampling_name_safe(self, samp):
-        """Obtém o nome da sampling de forma robusta, cobrindo diferentes
-        formas de atributo (callable, string, Detector+Sampling, etc.)."""
-        try:
-            if hasattr(samp, 'name') and callable(samp.name):
-                return samp.name()
-            elif hasattr(samp, 'name'):
-                return str(samp.name)
-            elif hasattr(samp, 'Detector'):
-                detector = str(samp.Detector)
-                sampling = getattr(samp, 'Sampling', '0')
-                return f"{detector}_Sampling_{sampling}"
-            else:
-                return samp.__class__.__name__
-        except:
-            return "UnknownMuonSampling"
-
     def _get_eta_bins(self, chamber_type, sampling_id, region):
         """Define os limites dos bins em eta para o tipo de câmara/região.
         Cada elemento é uma borda (n_bins + 1 elementos no total)."""
@@ -226,7 +237,7 @@ class MuonCellBuilder(Logger):
             return [eta_min + i * step for i in range(n_bins + 1)]
 
         elif chamber_type == 'TGC':
-            if sampling_id == 5:
+            if sampling_id == 6:
                 n_bins = 64
             else:
                 n_bins = 48
@@ -278,7 +289,7 @@ class MuonCellBuilder(Logger):
             else:
                 return 10300.0
         elif chamber_type == 'TGC':
-            if sampling_id == 5:
+            if sampling_id == 6:
                 return 5000.0
             else:
                 return 6500.0
@@ -289,88 +300,40 @@ class MuonCellBuilder(Logger):
         mapping = {'MDT': 0, 'RPC': 1, 'TGC': 2, 'CSC': 3}
         return mapping.get(chamber_type.upper(), 0)
 
-    def _extract_sampling_properties(self, samp):
-        """Extrai todas as propriedades relevantes de uma sampling:
-        tipo de câmara, região, station, layer, shaper, samples, ruído,
-        range de BCID, pesos do filtro ótimo, raio, bins de eta/phi e
-        chave de coleção única."""
-        # --- Tipo de câmara (default MDT) ---------------------------------
-        chamber_type = "MDT"
-        if hasattr(samp, 'Detector'):
-            det_str = str(samp.Detector).upper()
-            for chamber in ['MDT', 'RPC', 'TGC', 'CSC']:
-                if chamber in det_str:
-                    chamber_type = chamber
-                    break
+    def _build_properties(self, chamber_type, sampling_id, region):
+        """Monta as propriedades de uma câmara a partir de
+        (tipo, sampling, região), sem consultar a tabela do calorímetro."""
+        chamber_config = self.chamber_properties[chamber_type]
 
-        # Configuração padrão do tipo de câmara (fallback)
-        chamber_config = self.chamber_properties.get(chamber_type, self.chamber_properties['MDT'])
-
-        # --- Região (0=Barrel, 1=EndcapA, 2=EndcapC) ----------------------
-        region = 0
-        if hasattr(samp, 'Region'):
-            region_val = samp.Region
-            if isinstance(region_val, str):
-                region_str = region_val.upper()
-                if "A" in region_str or "POS" in region_str:
-                    region = 1
-                elif "C" in region_str or "NEG" in region_str:
-                    region = 2
-                else:
-                    region = 0
-            else:
-                region = int(region_val)
-
-        # Sanity checks: TGC só existe em endcap, RPC só em barrel
-        if chamber_type == 'TGC' and region == 0:
-            MSG_WARNING(self, f"TGC found with region=0! Forcing to EndcapA.")
-            region = 1
-
-        if chamber_type == 'RPC' and region != 0:
-            MSG_WARNING(self, f"RPC found with region={region}! Forcing to Barrel.")
-            region = 0
-
-        # --- Sampling ID --------------------------------------------------
-        sampling_id = 1
-        if hasattr(samp, 'Sampling'):
-            sampling_id = int(samp.Sampling)
-        elif hasattr(samp, 'DetectorElementId'):
-            sampling_id = int(samp.DetectorElementId)
-
-        # Nomes legíveis para região e station
         region_name  = self._get_region_name(region)
         station_name = self._get_station_name(chamber_type, sampling_id, region_name)
 
-        # --- Propriedades extraídas da sampling ---------------------------
+        # Ruído: fator global só se doNoise estiver ligado; senão, sem ruído
+        noise = chamber_config['default_noise'] * self.noiseFactor if self.doNoise else 0.0
+
         properties = {
             'chamber_type':   chamber_type,
             'sampling_id':    sampling_id,
             'station_name':   station_name,
-            'layer':          getattr(samp, 'Layer', 1),
+            'layer':          _SAMPLING_TO_LAYER.get(sampling_id, 0),
             'region':         region,
             'region_name':    region_name,
-            'shaper_file':    getattr(samp, 'Shaper', chamber_config['shaper_file']),
-            'n_samples':      getattr(samp, 'Samples', chamber_config['default_samples']),
-            'noise':          getattr(samp, 'Noise', chamber_config['default_noise']),
-            'start_bc':       getattr(samp, 'StartSamplingBC', 0),
-            'energy_weights': getattr(samp, 'OFWeightsEnergy', []),
-            'time_weights':   getattr(samp, 'OFWeightsTime', []),
-            'bunch_start':    getattr(samp, 'BunchIdStart', -20),
-            'bunch_end':      getattr(samp, 'BunchIdEnd', 20),
+            'shaper_file':    chamber_config['shaper_file'],
+            'n_samples':      chamber_config['default_samples'],
+            'noise':          noise,
+            'start_bc':       0,
+            'energy_weights': [],
+            'time_weights':   [],
+            'bunch_start':    _BCID_START,
+            'bunch_end':      _BCID_END,
             'r':              self._get_r_value(chamber_type, sampling_id, region),
             'eta_bins':       self._get_eta_bins(chamber_type, sampling_id, region),
             'phi_bins':       self._get_phi_bins(chamber_type),
         }
 
-        # Aplica o fator de ruído global, se ruído estiver habilitado
-        if self.doNoise:
-            properties['noise'] *= self.noiseFactor
-
-        # Gera uma chave única para a coleção desta sampling
         properties['collection_key'] = self._get_unique_collection_name(
             chamber_type, station_name, region_name
         )
-
         return properties
 
     def _create_muon_alg(self, samp_name, properties, samp_obj):
@@ -443,6 +406,10 @@ class MuonCellBuilder(Logger):
                 HistogramPath=hist_path,
                 OutputLevel=self.OutputLevel,
                 DetailedHistograms=self.doDetailedHistograms,
+                detector_type=chamber_type,
+                sampling=sampling_id,
+                region=properties['region'],
+                layer=properties['layer'],
             )
 
             # Define os bins de eta e phi (arrays de bordas)
@@ -484,32 +451,19 @@ class MuonCellBuilder(Logger):
             return None, None
 
     def configure(self):
-        """Percorre todas as samplings do detector, cria a cadeia de
-        reconstrução para cada sampling de muon válida e, ao final, cria
-        o MuonCellMerge para unificar tudo."""
+        """Cria a cadeia de reconstrução para cada combinação
+        (detector, sampling, região) de MUON_CHAMBERS e, ao final, o
+        MuonCellMerge que unifica tudo."""
         MSG_INFO(self, "Configure MuonCellBuilder.")
-
-        # Sanity check: o detector precisa expor 'samplings'
-        if not hasattr(self.Detector, 'samplings'):
-            MSG_ERROR(self, "Detector object has no 'samplings' attribute!")
-            return
-
-        MSG_INFO(self, f"Found {len(self.Detector.samplings)} total samplings")
+        MSG_INFO(self, f"Muon chambers to build: {len(MUON_CHAMBERS)}")
 
         processed_count = 0
 
-        # --- Loop principal sobre todas as samplings ---------------------
-        for i, samp in enumerate(self.Detector.samplings):
+        for chamber_type, sampling_id, region in MUON_CHAMBERS:
+            samp_name = f"{chamber_type}_samp{sampling_id}_reg{region}"
             try:
-                # Ignora samplings que não são de muon
-                if not self._is_valid_muon_sampling(samp):
-                    continue
+                properties = self._build_properties(chamber_type, sampling_id, region)
 
-                # Extrai nome e propriedades
-                samp_name  = self._get_sampling_name_safe(samp)
-                properties = self._extract_sampling_properties(samp)
-
-                # Log detalhado da sampling em processamento
                 MSG_INFO(self, f"Processing: {samp_name}")
                 MSG_INFO(self, f"  Chamber type: {properties['chamber_type']}")
                 MSG_INFO(self, f"  Sampling ID: {properties['sampling_id']}")
@@ -517,11 +471,10 @@ class MuonCellBuilder(Logger):
                 MSG_INFO(self, f"  R: {properties['r'] / 1000.0:.1f} m")
                 MSG_INFO(self, f"  Eta bins: {len(properties['eta_bins']) - 1}")
                 MSG_INFO(self, f"  Phi bins: {len(properties['phi_bins']) - 1}")
-                MSG_INFO(self, f"  Samples: {properties['n_samples']}, Noise: {properties['noise']:.3f}")
+                MSG_INFO(self, f"  Samples: {properties['n_samples']}, Noise: {properties['noise']:.4f}")
                 MSG_INFO(self, f"  Shaper: {properties['shaper_file']}")
 
-                # Cria a cadeia de algoritmos para esta sampling
-                cell_maker, collection_key = self._create_muon_alg(samp_name, properties, samp)
+                cell_maker, collection_key = self._create_muon_alg(samp_name, properties, None)
 
                 if cell_maker is not None:
                     self.__recoAlgs.append(cell_maker)
@@ -530,8 +483,7 @@ class MuonCellBuilder(Logger):
                     MSG_INFO(self, f"  Created collection: {collection_key}")
 
             except Exception as e:
-                # Erros em uma sampling não devem abortar as demais
-                MSG_ERROR(self, f"Error processing sampling {i}: {str(e)[:200]}")
+                MSG_ERROR(self, f"Error processing {samp_name}: {str(e)[:200]}")
                 continue
 
         # --- Merge final (se alguma coleção foi criada) ------------------

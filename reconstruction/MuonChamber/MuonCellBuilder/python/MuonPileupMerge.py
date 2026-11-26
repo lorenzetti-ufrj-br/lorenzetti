@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonPileupMerge.py
 # Descrição: Wrapper Python para o algoritmo C++ "MuonPileupMerge". Recebe
 #            um arquivo de entrada (InputFile) com uma coleção de hits de
 #            muon e mistura ("merge") essa coleção com a coleção atual do

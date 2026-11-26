@@ -6,6 +6,7 @@ from . import MuonMaker
 __all__.extend(MuonMaker.__all__)
 from .MuonMaker import *
 
-from . import MuonBuilder
-__all__.extend(MuonBuilder.__all__)
-from .MuonBuilder import *
+# Antes: from . import MuonBuilder
+from . import MuonBuilderCfg
+__all__.extend(MuonBuilderCfg.__all__)
+from .MuonBuilderCfg import *

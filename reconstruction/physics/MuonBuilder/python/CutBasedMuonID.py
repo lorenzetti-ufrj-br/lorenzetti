@@ -1,6 +1,4 @@
 # ============================================================================
-# Arquivo: CutBasedMuonID.py
-# Autora: Julya Pacheco Ferreira
 # Descrição: Define os cortes de identificação de múons baseados em critérios
 #            de qualidade (cut-based), inspirados na performance de
 #            reconstrução de múons do ATLAS em colisões pp a sqrt(s)=13 TeV

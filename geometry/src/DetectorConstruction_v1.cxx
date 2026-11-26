@@ -3,6 +3,7 @@
 #include "G4NistManager.hh"
 #include "G4Box.hh"
 #include "G4Tubs.hh"
+#include <cmath>
 #include "G4LogicalVolume.hh"
 #include "G4PVPlacement.hh"
 #include "G4PVReplica.hh"
@@ -173,8 +174,8 @@ G4VPhysicalVolume* DetectorConstruction_v1::Construct()
 
   G4VSolid* worldS = new G4Tubs( "World",
                                  0,
-                                 11*m,
                                  15*m,
+                                 25*m,
                                  0*deg,
                                  (!m_cutOnPhi)?(360*deg):(235*deg) );
 
@@ -610,6 +611,33 @@ void DetectorConstruction_v1::ConstructMuonChamber( G4LogicalVolume *worldLV,
   const double rMax  = volume.rMax;
   const double zSize = volume.zSize;
 
+  // ----------------------------------------------------------------
+  // Barrel: estrutura e gas sao cascas cilindricas empilhadas em R
+  //         (camadas em R, comprimento total em z).
+  // Endcap: estrutura e gas sao discos anulares [rMin,rMax] empilhados
+  //         em z (camadas em z, espessura structureT / gapT).
+  // O envelope (volume.z != 0) identifica roda de endcap.
+  // ----------------------------------------------------------------
+  const bool isEndcap = std::abs(volume.z) > 1.0*mm;
+
+  if ( isEndcap && (structureT + gapT) > zSize ) {
+    G4ExceptionDescription msg;
+    msg << "Endcap chamber " << volume.name << ": structure+gas ("
+        << (structureT + gapT) << " mm) does not fit in ZSize (" << zSize << " mm).";
+    G4Exception("DetectorConstruction_v1::ConstructMuonChamber()",
+                "MuonChamber0002", FatalException, msg);
+  }
+
+  const double structRIn  = rMin;
+  const double structROut = isEndcap ? rMax : rMin + structureT;
+  const double structHalfZ= isEndcap ? structureT/2 : zSize/2;
+  const double structPosZ = isEndcap ? -(gapT + structureT)/2 : 0.0;
+
+  const double gasRIn     = isEndcap ? rMin : rMin + structureT;
+  const double gasROut    = isEndcap ? rMax : rMin + structureT + gapT;
+  const double gasHalfZ   = isEndcap ? gapT/2 : zSize/2;
+  const double gasPosZ    = 0.0;
+
   // Envelope (Vacuum)
   G4VSolid* chamberS = new G4Tubs( volume.name,
                                     rMin, rMax,
@@ -634,8 +662,8 @@ void DetectorConstruction_v1::ConstructMuonChamber( G4LogicalVolume *worldLV,
 
   // Estrutura (parede)
   G4VSolid* structureS = new G4Tubs( volume.name + "_Structure",
-                                      rMin, rMin + structureT,
-                                      zSize/2,
+                                      structRIn, structROut,
+                                      structHalfZ,
                                       0*deg,
                                       (!m_cutOnPhi)?(360*deg):(235*deg) );
 
@@ -644,7 +672,7 @@ void DetectorConstruction_v1::ConstructMuonChamber( G4LogicalVolume *worldLV,
                                                        volume.name + "_Structure" );
 
   new G4PVPlacement( 0,
-                     G4ThreeVector(0,0,0),
+                     G4ThreeVector(0,0,structPosZ),
                      structureLV,
                      volume.name + "_Structure",
                      chamberLV,
@@ -654,8 +682,8 @@ void DetectorConstruction_v1::ConstructMuonChamber( G4LogicalVolume *worldLV,
 
   // Gap de gas
   G4VSolid* gasS = new G4Tubs( volume.name + "_Gas",
-                                rMin + structureT, rMin + structureT + gapT,
-                                zSize/2,
+                                gasRIn, gasROut,
+                                gasHalfZ,
                                 0*deg,
                                 (!m_cutOnPhi)?(360*deg):(235*deg) );
 
@@ -664,7 +692,7 @@ void DetectorConstruction_v1::ConstructMuonChamber( G4LogicalVolume *worldLV,
                                                  volume.name + "_Gas" );
 
   new G4PVPlacement( 0,
-                     G4ThreeVector(0,0,0),
+                     G4ThreeVector(0,0,gasPosZ),
                      gasLV,
                      volume.name + "_Gas",
                      chamberLV,

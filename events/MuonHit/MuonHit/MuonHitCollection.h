@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonHit/MuonHit/MuonHitCollection.h
 // Descrição: Define o typedef xAOD::MuonHitCollection como um
 //            SG::Collection<xAOD::MuonHit>, ou seja, uma coleção
 //            especializada de hits de múon que armazena apenas objetos

@@ -1,139 +1,98 @@
-# Câmara de Múons — Guia de Uso
+# Como rodar com `--systems muon` ou `--systems atlas`
 
-## O que é
-
-O Lorenzetti foi estendido para suportar uma câmara de múons em paralelo ao
-calorímetro. A escolha de quais detectores processar é controlada por um único
-argumento em todos os scripts de transformação:
+Todos os scripts de transformação (`simu`, `digit`, `merge`, `reco`, `ntuple`)
+aceitam o argumento:
 
 ```bash
 --systems {calorimeter,muon,atlas}    # default: calorimeter
 ```
 
-| `--systems` | Calorímetro | Câmara de múons |
-|---|---|---|
-| `calorimeter` (default) | ✅ | ❌ |
-| `muon` | ❌ | ✅ |
-| `atlas` | ✅ | ✅ |
+| `--systems`             | Calorímetro | Câmara de múons |
+|-------------------------|-------------|-----------------|
+| `calorimeter` (default) | sim         | não             |
+| `muon`                  | não         | sim             |
+| `atlas`                 | sim         | sim             |
 
-Sem a flag, o comportamento é **idêntico ao oficial** (só calorímetro). A flag
-**não filtra partículas** — elétrons, múons, etc. continuam sendo simulados
-conforme o arquivo de entrada. O que muda é **quais detectores produzem
-hits/células/clusters/múons**.
+A flag não filtra partículas: o que é simulado depende do arquivo de entrada.
+Ela só define quais detectores produzem hits, células, clusters e múons.
+
+## Pré-requisitos
+
+Os módulos de múons precisam estar no `PYTHONPATH` (normalmente via
+`source build/lzt_setup.sh`):
+
+| Etapa   | Módulo             | Caminho                                                |
+|---------|--------------------|--------------------------------------------------------|
+| `simu`  | `MuonHitBuilder`   | `reconstruction/MuonChamber/MuonCellBuilder/python`    |
+| `digit` | `MuonCellBuilder`  | `reconstruction/MuonChamber/MuonCellBuilder/python`    |
+| `reco`  | `MuonClusterMaker` | `reconstruction/MuonChamber/MuonClusterBuilder/python` |
+| `reco`  | `MuonBuilder`      | `reconstruction/physics/MuonBuilder/python`            |
 
 
+## Cadeia completa
 
-## Como usar
+Cada etapa pode ser chamada direto (`simu_trf.py ...`) ou pelo
+`lzt.py trf <etapa> ...` (exige `LORENZETTI_SCRIPTS_DIR`).
 
-### 1. Cadeia completa com múons
+### Calorímetro e múons (`atlas`)
 
 ```bash
-# Simulação
-simu_trf.py  -i input.EVT.root  -o output.HIT.root  -nt 8 \
-             --detector v2  --systems atlas
+simu_trf.py   -i input.EVT.root  -o output.HIT.root  -nt 8 \
+              --detector v2  --systems atlas
 
-# (opcional) Overlay de pileup
-merge_trf.py --low-pileup-files  low/  \
-             --high-pileup-files high/ \
-             --pileup-avg 40 --pileup-sigma 10 \
-             --systems atlas
-
-# Digitalização
-digit_trf.py -i output.HIT.root  -o output.ESD.root  \
-             --detector v2  --systems atlas
-
-# Reconstrução
-reco_trf.py  -i output.ESD.root  -o output.AOD.root  \
-             --systems atlas
-
-# Ntuple plano
-ntuple_trf.py -i output.AOD.root  -o output.NTUPLE.root \
+# opcional: overlay de pileup
+merge_trf.py  -i output.HIT.root -o output.merged.HIT.root \
+              --low-pileup-files  low/  \
+              --high-pileup-files high/ \
+              --pileup-avg 40 --pileup-sigma 10 \
               --systems atlas
+
+digit_trf.py  -i output.HIT.root  -o output.ESD.root  \
+              --detector v2  --systems atlas
+
+reco_trf.py   -i output.ESD.root  -o output.AOD.root  --systems atlas
+
+ntuple_trf.py -i output.AOD.root  -o output.NTUPLE.root --systems atlas
 ```
 
-### 2. Apenas calorímetro (comportamento oficial)
+### Só múons (`muon`)
 
 ```bash
-simu_trf.py  -i input.EVT.root  -o output.HIT.root  -nt 8 --detector v2
-digit_trf.py -i output.HIT.root  -o output.ESD.root  --detector v2
-reco_trf.py  -i output.ESD.root  -o output.AOD.root
-ntuple_trf.py -i output.AOD.root  -o output.NTUPLE.root
+simu_trf.py   -i input.EVT.root  -o output.HIT.root  -nt 8 \
+              --detector v1  --systems muon
+
+digit_trf.py  -i output.HIT.root  -o output.ESD.root  \
+              --detector v1  --systems muon
+
+reco_trf.py   -i output.ESD.root  -o output.AOD.root  --systems muon
+
+ntuple_trf.py -i output.AOD.root  -o output.NTUPLE.root --systems muon
 ```
-
-### 3. Apenas câmara de múons
-
-```bash
-simu_trf.py  -i input.EVT.root  -o output.HIT.root  -nt 8 \
-             --detector v1  --systems muon
-
-digit_trf.py -i output.HIT.root  -o output.ESD.root  \
-             --detector v1  --systems muon
-
-reco_trf.py  -i output.ESD.root  -o output.AOD.root  \
-             --systems muon
-```
-
 
 ## Regras importantes
 
-1. **Use o mesmo `--systems` em todas as etapas da cadeia.** Se simular com
-   `atlas` e digitalizar com `calorimeter`, os hits de múons serão ignorados.
+1. **Use o mesmo `--systems` em todas as etapas.** Se simular com `atlas` e
+   digitalizar com `calorimeter`, os hits de múons são ignorados.
 
-2. **`merge_trf.py` não aplica pileup em múons.** No modo `atlas`, `Hits` é
-   mesclado pelo `PileupMerge`, mas `MuonHits` passa direto do evento
-   principal (pileup no espectrômetro de múons é desprezível).
+2. **Use a mesma geometria na simulação e na digitalização.** `--detector` e as
+   opções da geometria ATLAS devem coincidir entre `simu_trf.py` e
+   `digit_trf.py`.
 
-
-
-4. **`--systems` é ortogonal a `--detector v1/v2`.** A geometria é escolhida
+3. **`--systems` é independente de `--detector v1/v2`.** A geometria é escolhida
    por `--detector`; os detectores que produzem hits, por `--systems`.
 
----
+4. **`merge_trf.py` não aplica pileup em múons.** No modo `atlas`, só `Hits`
+   passa pelo `PileupMerge`; `MuonHits` segue sem alteração. No modo `muon` o
+   `PileupMerge` é ignorado, mas os argumentos de pileup continuam obrigatórios.
 
-## Chaves de recordables por etapa
+5. **Não suportado no modo `muon`:**
+   - `simu_trf.py --free-running-hits` e `--free-running-keep-hits`
+   - `digit_trf.py --save-all-cells`
 
-| Etapa | Entrada | Saída |
-|---|---|---|
-| `simu_trf.py` | — | `Events`, `Particles`, `Seeds`, `Hits`, `MuonHits` |
-| `merge_trf.py` | `Hits`, `MuonHits`, `Events`, `Particles`, `Seeds` + pileup | `Hits` (mesclado), `MuonHits` (passthrough), `Events`, `Particles`, `Seeds` |
-| `digit_trf.py` | `Hits`, `MuonHits`, `Events`, `Particles`, `Seeds` | `Cells`, `TruthCells`, `MuonCells`, `TruthMuonCells`, `Events`, `Particles`, `Seeds` |
-| `reco_trf.py` | `Cells`, `TruthCells`, `MuonCells`, `Events`, `Particles`, `Seeds` | `Clusters`, `TruthClusters`, `Rings*`, `TruthRings*`, `Electrons`, `TruthElectrons`, `MuonClusters`, `Muons` |
-| `ntuple_trf.py` | AOD completo | `physics` (TTree plano, com branches `mu_*` no modo `atlas`) |
+6. **RoI.** Por padrão, `simu_trf.py` e `digit_trf.py` gravam só o que está na
+   região de interesse em torno das partículas verdadeiras. `--save-all-hits`
+   (simu) grava tudo, inclusive os hits de múons.
 
----
+7. **Saída do ntuple.** No modo `muon`, uma entrada por evento. No modo
+   `atlas`, uma entrada por elétron, com os branches `mu_*` preenchidos.
 
-## Reconstrução de múons (detalhes)
-
-O `MuonMaker` reconstrói múons MS-only em quatro categorias, controladas por
-três variáveis: `nCells` (número de células no cluster), `chi2` (qualidade do
-fit) e `fracMax` (concentração de energia, `emaxs2/totalEnergy`).
-
-| Categoria | `min_cells` | `max_chi2` | `min_fracMax` |
-|---|---|---|---|
-| Very Loose | 1 | 999 | 0.5 |
-| Loose | 2 | 30 | 0.6 |
-| Medium | 2 | 15 | 0.8 |
-| Tight-like | 2 | 6 | 0.9 |
-
-Os cortes podem ser sobrescritos via `TightCuts`/`MediumCuts`/`LooseCuts`/
-`VLooseCuts` no formato `[chi2_cut, min_cells, min_fracMax]`.
-
-> ⚠️ O "Tight-like" é uma **aproximação MS-only** — o Tight oficial do ATLAS
-> exige combinação ID+MS, que não é reproduzida apenas com cortes do
-> espectrômetro de múons.
-
----
-
-## Ntuple: branches de múons (modo `atlas`)
-
-Quando `--systems atlas`, o `ntuple_trf.py` adiciona ao TTree `physics`:
-
-- `mu_n` — número de múons no evento
-- `mu_pt` — lista de pT (GeV)
-- `mu_eta` — lista de η
-- `mu_phi` — lista de φ
-- `mu_e` — lista de energia (GeV)
-- `mu_charge` — lista de carga
-- `mu_author` — lista de `author` (tipo de múon)
-
-As branches de calorímetro/elétron permanecem inalteradas.

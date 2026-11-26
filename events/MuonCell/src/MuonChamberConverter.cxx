@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: src/MuonChamberConverter.cxx
 // Descrição: Implementação da classe xAOD::MuonChamberConverter, responsável
 //            por converter entre:
 //              - MuonChamberCell* ↔ MuonChamber_t (serialização/desserialização

@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCluster/src/MuonCluster.cxx
 // Descrição: Implementação dos métodos da classe xAOD::MuonCluster.
 //            - Construtores (default e parametrizado): inicializam todas as
 //              variáveis (básicas, energia, qualidade da track, flags,

@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonCellMaker.py
 # Descrição: Wrapper Python para o algoritmo C++ "MuonCellMaker" (ROOT).
 #            Configura os parâmetros geométricos e de amostragem necessários
 #            para construir as células de muon: bins de eta/phi, faixa de

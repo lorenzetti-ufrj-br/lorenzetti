@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCellMerge.cxx
 // Descrição: Implementação do algoritmo MuonCellMerge. Lê todas as coleções
 //            de descriptors de células de muon (MuonChamberDetDescriptorCollection)
 //            produzidas pelos múltiplos MuonCellMaker e as funde em:

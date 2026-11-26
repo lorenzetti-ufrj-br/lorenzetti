@@ -1,6 +1,4 @@
 # ============================================================================
-# Arquivo: generate_pulse.py
-# Autora: Julya Pacheco Ferreira
 # Descrição: Gera as formas de onda (pulse shapes) das câmaras de múon do
 #            ATLAS (MDT, CSC, TGC e RPC) e salva cada uma em um arquivo .dat
 #            no formato "time amplitude" (duas colunas), que é lido pelo

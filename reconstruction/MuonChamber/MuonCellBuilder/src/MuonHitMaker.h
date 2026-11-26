@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonHitMaker.h
 // Descrição: Declaração da classe MuonHitMaker (implementação em
 //            MuonHitMaker.cxx). Define a interface do algoritmo de criação
 //            de hits de muon a partir dos steps do Geant4 e dos métodos
@@ -58,6 +57,7 @@ class MuonHitMaker : public Gaugi::Algorithm
     std::string m_histPath;
     float m_noiseStd;
     bool m_useCartesianGrid;
+    float m_energyThreshold;   // corte de energia do hit [MeV, unidade interna do G4]
 
     unsigned int m_nXBins;
     unsigned int m_nYBins;

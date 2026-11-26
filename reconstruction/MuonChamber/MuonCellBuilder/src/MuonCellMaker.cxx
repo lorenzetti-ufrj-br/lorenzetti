@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCellMaker.cxx
 // Descrição: Implementação do algoritmo MuonCellMaker. Responsável por:
 //              - criar a coleção de "descriptors" de células de muon
 //                (MuonChamberDetDescriptorCollection) com base em uma grade

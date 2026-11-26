@@ -1,8 +1,7 @@
 // ============================================================================
-// Arquivo: MuonHit/MuonHit/MuonHit.h
 // Descrição: Declaração da classe xAOD::MuonHit, que representa um hit
 //            individual de múon no EDM. Herda de Gaugi::EDM e armazena:
-//              - Posição e dimensões: x, y, z, dx, dy;
+//              - Posição e dimensões: x, y, z, dx, dy, dz;
 //              - Identificação: hash, sampling, detector, region;
 //              - Configuração BCID: bcid_start, bcid_end, bc_duration;
 //              - Energia: energyDeposit (acumulador rápido) e mapas por BCID
@@ -45,7 +44,8 @@ namespace xAOD {
         float bc_duration,
         int bcid_start,
         int bcid_end,
-        float energy
+        float energy,
+        float dz = 0.0f      // espessura da célula em z (mm); default mantém compatibilidade
       );
 
       /** Destrutor **/
@@ -62,6 +62,7 @@ namespace xAOD {
       PRIMITIVE_SETTER_AND_GETTER(float, m_z, setZ, z);
       PRIMITIVE_SETTER_AND_GETTER(float, m_dx, setDeltaX, dx);
       PRIMITIVE_SETTER_AND_GETTER(float, m_dy, setDeltaY, dy);
+      PRIMITIVE_SETTER_AND_GETTER(float, m_dz, setDeltaZ, dz);
       PRIMITIVE_SETTER_AND_GETTER(unsigned long int, m_hash, setHash, hash);
       PRIMITIVE_SETTER_AND_GETTER(MuonSampling, m_sampling, setSampling, sampling);
       PRIMITIVE_SETTER_AND_GETTER(MuonChamberType, m_detector, setDetector, detector);
@@ -117,7 +118,7 @@ namespace xAOD {
 
       // --- Atributos geométricos e de identificação ------------------
       float m_x, m_y, m_z;
-      float m_dx, m_dy;
+      float m_dx, m_dy, m_dz;
       unsigned long int m_hash;
       MuonSampling m_sampling;
       MuonChamberType m_detector;

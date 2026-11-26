@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonCrossTalkMaker.py
 # Descrição: Wrapper Python para o algoritmo C++ "MuonCrossTalkMaker".
 #            Simula o efeito de cross-talk (capacitivo, indutivo e resistivo)
 #            entre hits de muon, aplicando amplitudes de cross-talk sobre a

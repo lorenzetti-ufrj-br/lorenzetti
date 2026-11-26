@@ -1,6 +1,4 @@
 # ============================================================================
-# Arquivo: MuonDefs.py
-# Autora: Julya Pacheco Ferreira
 # Descrição: Define as enumerações (EnumStringification) usadas para
 #            identificar os tipos de câmara, estações, camadas e regiões do
 #            Espectrômetro de Múons do ATLAS. Essas enumerações são usadas

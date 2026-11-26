@@ -1,10 +1,13 @@
-
 __all__ = ["PhysicalVolume", "ProductionCuts", "Plates"]
 
 from GaugiKernel import Logger
 from GaugiKernel.macros import MSG_FATAL
 from GaugiKernel.constants import um
 from GaugiKernel import EnumStringification
+
+# Corte de energia dos hits de múons, em MeV (mesma unidade do branch "energy").
+# 0.5 keV = 0.0005 MeV
+DEFAULT_MUON_CUT = 0.5e-3
 
 
 class Plates(EnumStringification):
@@ -73,6 +76,10 @@ class PhysicalVolume(Logger):
                     self.__class__.__name__
                 )
 
+        # MDT, RPC e TGC: 0.5 keV, a menos que o usuário passe outro valor
+        if self.MuonCut is None and self.IsMuonChamber:
+            self.MuonCut = DEFAULT_MUON_CUT
+
         self.ZMin = self.Z - self.ZSize / 2
         self.ZMax = self.Z + self.ZSize / 2
 
@@ -107,4 +114,3 @@ class ProductionCuts(Logger):
         self.PositronCut = PositronCut
         self.PhotonCut = PhotonCut
         self.MuonCut = MuonCut
-

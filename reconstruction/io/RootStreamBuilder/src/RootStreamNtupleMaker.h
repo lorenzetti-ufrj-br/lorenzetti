@@ -14,17 +14,10 @@
 
 /**
  * @class RootStreamNtupleMaker
- * @brief Algorithm to dump analysis-level variables into a flat Ntuple (TTree).
- *
- * --- Aditivo: muon ---
- * - EnableCaloOutput=false skips all calorimeter/electron reads and the
- *   per-electron loop, allowing standalone muon-only ntuples.
- * - EnableMuonOutput=true adds flat muon branches (mu_n, mu_pt, mu_eta, ...).
- * - In standalone muon mode, one tree entry is written per event.
+ * @brief Flat ntuple maker (TTree) — calo/electron + FULL muon set.
  */
 class RootStreamNtupleMaker : public Gaugi::Algorithm
 {
-
 public:
   RootStreamNtupleMaker(std::string);
   virtual ~RootStreamNtupleMaker();
@@ -58,11 +51,14 @@ private:
   std::vector<std::string> m_ringerKeys;
   std::vector<std::string> m_truthRingerKeys;
 
-  // --- Aditivo: muon ---
+  // --- Muon ---
   std::string m_muonKey;
-  std::string m_muonClusterKey;       // (reservado; usado pelo ModeMuonCells se habilitado)
-  bool m_enableCaloOutput;            // default true
-  bool m_enableMuonOutput;            // default true
+  std::string m_muonClusterKey;
+  std::string m_muonCellsKey;
+  bool m_enableCaloOutput;
+  bool m_enableMuonOutput;
+  bool m_dumpMuonClusters;
+  bool m_dumpMuonCells;
 
   int m_outputLevel;
 };

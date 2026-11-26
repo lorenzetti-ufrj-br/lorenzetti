@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonPulseGenerator.py
 # Descrição: Wrapper Python para o algoritmo C++ "MuonPulseGenerator".
 #            Responsável por gerar a forma de onda (pulso) das amostras do
 #            sinal de uma câmara de muon a partir de um arquivo de shaper

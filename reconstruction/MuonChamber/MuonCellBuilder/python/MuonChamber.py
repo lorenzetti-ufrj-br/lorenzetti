@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonChamber.py
 # Descrição: Classe leve que representa uma câmara de muon (uma "sensitive
 #            volume" já existente na geometria). Armazena propriedades
 #            relevantes para a simulação/reconstrução (chave de coleção,

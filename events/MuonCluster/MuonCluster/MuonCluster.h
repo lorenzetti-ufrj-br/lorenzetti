@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCluster/MuonCluster/MuonCluster.h
 // Descrição: Declaração da classe xAOD::MuonCluster, que representa um
 //            cluster de células de múon no EDM do ATLAS. Herda de
 //            Gaugi::EDM e armazena:
@@ -135,7 +134,6 @@ public:
     int nLayers() const { return m_nLayers; }
     void setNLayers(int n) { m_nLayers = n; }
 
-    // NOVO: Identificação da região
     // --- Identificação de região ----------------------------------
     bool isForward() const { return std::abs(m_eta) > 2.5; }
     bool isBarrel() const { return std::abs(m_eta) < 1.05; }

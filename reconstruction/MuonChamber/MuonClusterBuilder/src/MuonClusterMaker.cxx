@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonClusterMaker.cxx
 // Descrição: Implementação do algoritmo MuonClusterMaker. Responsável por
 //            agrupar ("clusterizar") células de muon em torno de sementes
 //            (seeds) com base em janelas de proximidade:
@@ -241,7 +240,7 @@ StatusCode MuonClusterMaker::post_execute( SG::EventContext &ctx ) const
     // --- Validação final do cluster -------------------------------
     if(nCellsInCluster >= m_minCellsPerCluster && etot >= m_minCenterEnergy){
 
-      // Atualiza o centroide ponderado por energia (se configurado)
+      // Atualiza o centroide ponderado por energia 
       if(sumEnergy > 0 && m_useEnergyCentroid){
         float clusterEta = sumWeightedEta / sumEnergy;
         float clusterPhi = sumWeightedPhi / sumEnergy;

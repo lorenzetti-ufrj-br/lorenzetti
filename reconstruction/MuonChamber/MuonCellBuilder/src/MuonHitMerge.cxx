@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonHitMerge.cxx
 // Descrição: Implementação do algoritmo MuonHitMerge. Lê todas as coleções
 //            de hits de muon (MuonHitCollection) produzidas pelos múltiplos
 //            MuonHitMaker e as funde em uma única coleção de hits
@@ -121,10 +120,6 @@ StatusCode MuonHitMerge::post_execute( EventContext &ctx ) const
     {
       const xAOD::MuonHit* const_hit = pair.second;
 
-      // ============================================================
-      // CORREÇÃO PRINCIPAL: Usar a energia que já está correta!
-      // O const_hit já tem a energia acumulada durante o fill
-      // ============================================================
       float energy = const_hit->energyDeposit();
 
       // Criar novo hit com a energia correta
@@ -137,7 +132,7 @@ StatusCode MuonHitMerge::post_execute( EventContext &ctx ) const
         const_hit->bc_duration(),
         const_hit->bcid_start(),
         const_hit->bcid_end(),
-        energy  // ← Energia correta!
+        energy 
       );
 
       // Copiar o tempo e o pulso
@@ -148,7 +143,7 @@ StatusCode MuonHitMerge::post_execute( EventContext &ctx ) const
       }
 
       // ============================================================
-      // COPIAR OS MAPAS DE ENERGIA POR BCID (CRUCIAL!)
+      // COPIAR OS MAPAS DE ENERGIA POR BCID
       // ============================================================
       // Copiar o mapa de edep (energia por BCID)
       for (int bcid = const_hit->bcid_start(); bcid <= const_hit->bcid_end(); ++bcid) {
@@ -223,9 +218,6 @@ StatusCode MuonHitMerge::post_execute( EventContext &ctx ) const
     }
   }
 
-  // ============================================================
-  // RELATÓRIO FINAL
-  // ============================================================
   MSG_INFO( "===========================================" );
   MSG_INFO( "MUON HIT MERGE - ESTATÍSTICAS DETALHADAS" );
   MSG_INFO( "===========================================" );

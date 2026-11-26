@@ -1,250 +1,528 @@
+
 # ============================================================================
-# Arquivo: MuonHitMaker.py
-# Descrição: Wrapper Python para o algoritmo C++ "MuonHitMaker". Encapsula
-#            a configuração do detector e da geometria (faixa em R/Z, grade
-#            cartesiana em X/Y/Z, sampling, região, duração do bunch, etc.)
-#            e converte o nome do detector (string) para o código inteiro
-#            esperado pelo C++ (0=MDT, 1=RPC, 2=TGC).
 #
-#            IMPORTANTE:
-#              - Este arquivo NÃO sobrescreve RMin/RMax/ZMin/ZMax. Todos os
-#                valores vêm do MuonHitBuilder (em mm), que por sua vez está
-#                alinhado com a geometria em ATLAS/MuonChamber.py e
-#                ATLAS/MuonEndcap.py.
-#              - Os bins em X/Y são gerados com _make_bins(), que remove
-#                duplicatas, ordena e garante bins ESTRITAMENTE CRESCENTES,
-#                evitando o erro do ROOT:
-#                  "TAxis::Set: bins must be in increasing order"
+# Wrapper Python para o algoritmo C++ MuonHitMaker.
+#
+# Geometria:
+#   - Todas as dimensões são expressas em mm.
+#   - Barrel: região cilíndrica, limitada por RMin/RMax e ZMin/ZMax.
+#   - Endcaps: regiões circulares no plano XY, limitadas por RMin/RMax
+#     e pela posição longitudinal Z.
+#
+# A geometria física de cada estação é recebida do MuonHitBuilder.
+# A grade cartesiana é construída separadamente, sem depender dos hits.
+#
+# Códigos:
+#   Detector: 0=MDT, 1=RPC, 2=TGC
+#   Region:   0=Barrel, 1=Endcap A, 2=Endcap C
+#   Sampling: 1=MDT Inner, 2=MDT Middle, 3=MDT Outer
+#             4=RPC Middle, 5=RPC Outer
+#             6=TGC Inner, 7=TGC Outer
 # ============================================================================
 
 __all__ = ["MuonHitMaker"]
 
-# --- Imports do framework e utilitários ------------------------------------
-from GaugiKernel        import Cpp, LoggingLevel
+from GaugiKernel import Cpp, LoggingLevel
 from GaugiKernel.macros import *
+
 import ROOT
 import numpy as np
 
 
-# ---------------------------------------------------------------------------
-# Helper: bins estritamente crescentes e sem duplicatas
-# ---------------------------------------------------------------------------
-def _make_bins(values, decimals=2):
-    """
-    Recebe uma lista de valores (possivelmente com duplicatas e fora de
-    ordem), arredonda para 'decimals' casas, remove duplicatas, ordena e
-    garante que cada bin seja estritamente maior que o anterior.
+class MuonHitMaker(Cpp):
 
-    Isso evita o erro do ROOT:
-        Error in <TAxis::TAxis::Set>: bins must be in increasing order
+    def __init__(
+        self,
+        name,
+        OutputCollectionKey=None,
+        OutputLevel=LoggingLevel.toC('INFO'),
+        HistogramPath="/MuonHitMaker",
+        SamplingNoiseStd=0.0,
+        UseCartesianGrid=True,
 
-    Retorna uma lista Python de floats.
-    """
-    if values is None:
-        return None
-    s = sorted(set(round(float(v), decimals) for v in values))
-    out = []
-    for v in s:
-        if not out or v > out[-1]:
-            out.append(v)
-    return out
+        # Corte de energia para considerar um hit real (soma dos steps na
+        # celula), em MeV (unidade interna do Geant4). 0.005 MeV = 5 keV.
+        EnergyThreshold=0.005,
 
+        # Geometria recebida do MuonHitBuilder (mm)
+        XBins=None,
+        YBins=None,
+        ZBins=None,
 
-class MuonHitMaker( Cpp ):
-    """
-    Encapsula o algoritmo C++ MuonHitMaker, configurando-o a partir dos
-    parâmetros Python (geometria, detector, região, sampling, etc.).
-    """
+        RMin=0.0,
+        RMax=8500.0,
+        ZMin=-3500.0,
+        ZMax=3500.0,
 
-    def __init__( self, name,
-                  OutputCollectionKey  : str    = None,
-                  OutputLevel          : int    = LoggingLevel.toC('INFO'),
-                  HistogramPath        : str    = "/MuonHitMaker",
-                  SamplingNoiseStd     : float  = 0.0,
-                  UseCartesianGrid     : bool   = True,
-                  # Geometry parameters (R e Z em mm)
-                  XBins                : list   = None,
-                  YBins                : list   = None,
-                  ZBins                : list   = None,
-                  RMin                 : float  = 5000.0,
-                  RMax                 : float  = 5500.0,
-                  ZMin                 : float  = -3500.0,
-                  ZMax                 : float  = +3500.0,
-                  # Identificação do detector (ALINHADO COM O C++)
-                  Detector             : str or int = None,  # "MDT"/"RPC"/"TGC" ou 0/1/2
-                  Region               : int    = 0,     # 0=Barrel, 1=Endcap+, 2=Endcap-
-                  Sampling             : int    = 1,     # 1..7 (ver layer_names)
-                  # Parâmetros de segmentação
-                  BunchIdStart         : int    = -20,
-                  BunchIdEnd           : int    = 20,
-                  BunchDuration        : float  = 25.0,
-                  DetailedHistograms   : bool   = False,
-                  # Parâmetros auxiliares
-                  Station              : int    = None,
-                  NPhiSegments         : int    = 16,
-                  NEtaSegments         : int    = 1,
-                  ):
+        # Identificação do detector
+        Detector=None,
+        Region=0,
+        Sampling=1,
 
-        # Instancia o objeto C++ subjacente
-        Cpp.__init__(self, ROOT.MuonHitMaker(name) )
+        # Bunch crossing
+        BunchIdStart=-21,
+        BunchIdEnd=21,
+        BunchDuration=25.0,
 
-        # Lista de ferramentas acopláveis
+        DetailedHistograms=False,
+
+        # Compatibilidade com configurações anteriores
+        Station=None,
+        NPhiSegments=16,
+        NEtaSegments=1,
+
+        # Granularidade numérica da grade cartesiana (mm)
+        GridStepXY=50.0,
+        GridStepZ=50.0,
+    ):
+
+        # ------------------------------------------------------------
+        # Inicialização do algoritmo C++
+        # ------------------------------------------------------------
+
+        Cpp.__init__(self, ROOT.MuonHitMaker(name))
+
         self.Tools = []
 
-        # ============================================================
-        # CONVERTER DETECTOR STRING PARA INT
-        # ============================================================
+        # ------------------------------------------------------------
+        # Identificação dos detectores
+        # ------------------------------------------------------------
+
         detector_map = {
             "MDT": 0,
             "RPC": 1,
-            "TGC": 2
+            "TGC": 2,
         }
 
-        if isinstance(Detector, str):
-            if Detector in detector_map:
-                detector_int = detector_map[Detector]
-                print(f"DEBUG [MuonHitMaker]: Convertendo Detector='{Detector}' para int={detector_int}")
-            else:
-                detector_int = 0
-                print(f"WARNING [MuonHitMaker]: Detector desconhecido '{Detector}', usando MDT (0)")
-        else:
-            detector_int = Detector if Detector is not None else 0
+        detector_names = {
+            0: "MDT",
+            1: "RPC",
+            2: "TGC",
+        }
 
-        if detector_int == 1:  # RPC
-            print(f"🔴 RPC CONFIGURADO: Sampling={Sampling}, Region={Region}, "
-                  f"R=[{RMin},{RMax}] mm, Z=[{ZMin},{ZMax}] mm")
+        region_names = {
+            0: "Barrel",
+            1: "EndcapA",
+            2: "EndcapC",
+        }
 
-        # ============================================================
-        # MAPEAMENTO PARA DEBUG
-        # ============================================================
-        detector_names = {0: "MDT", 1: "RPC", 2: "TGC"}
-        region_names   = {0: "Barrel", 1: "Endcap+", 2: "Endcap-"}
-
-        layer_names = {
+        sampling_names = {
             1: "MDT_Inner",
             2: "MDT_Middle",
             3: "MDT_Outer",
             4: "RPC_Middle",
             5: "RPC_Outer",
             6: "TGC_Inner",
-            7: "TGC_Outer"
+            7: "TGC_Outer",
         }
 
-        detector_name = detector_names.get(detector_int, f"Detector{detector_int}")
-        region_name   = region_names.get(Region, f"Region{Region}")
-        layer_name    = layer_names.get(Sampling, f"Layer{Sampling}")
+        if isinstance(Detector, str):
 
-        # ============================================================
-        # GERAR COLLECTIONKEY ÚNICA SE NÃO FORNECIDA
-        # ============================================================
+            detector_key = Detector.upper()
+
+            if detector_key not in detector_map:
+                raise ValueError(
+                    f"Detector desconhecido: {Detector}. "
+                    "Use MDT, RPC ou TGC."
+                )
+
+            detector_int = detector_map[detector_key]
+
+        elif Detector is None:
+            detector_int = 0
+
+        else:
+            detector_int = int(Detector)
+
+        if detector_int not in detector_names:
+            raise ValueError(
+                f"Código de detector inválido: {detector_int}"
+            )
+
+        if Region not in region_names:
+            raise ValueError(
+                f"Região inválida: {Region}. "
+                "Use 0=Barrel, 1=EndcapA ou 2=EndcapC."
+            )
+
+        if Sampling not in sampling_names:
+            raise ValueError(
+                f"Sampling inválido: {Sampling}."
+            )
+
+        detector_name = detector_names[detector_int]
+        region_name = region_names[Region]
+        layer_name = sampling_names[Sampling]
+
+        # ------------------------------------------------------------
+        # Verificação da combinação detector/região/sampling
+        # ------------------------------------------------------------
+
+        # A chave externa é Detector (0=MDT, 1=RPC, 2=TGC);
+        # a chave interna é Region (0=Barrel, 1=Endcap A, 2=Endcap C).
+        # MDT existe nas três regiões; RPC somente no Barrel;
+        # TGC somente nos dois Endcaps.
+        valid_sampling = {
+            0: {  # MDT
+                0: (1, 2, 3),
+                1: (1, 2, 3),
+                2: (1, 2, 3),
+            },
+            1: {  # RPC
+                0: (4, 5),
+            },
+            2: {  # TGC
+                1: (6, 7),
+                2: (6, 7),
+            },
+        }
+
+        if Sampling not in valid_sampling.get(
+            detector_int, {}
+        ).get(Region, ()):
+
+            raise ValueError(
+                f"Combinação física inválida: "
+                f"{detector_name}, {region_name}, {layer_name}."
+            )
+
+        # ------------------------------------------------------------
+        # Collection key
+        # ------------------------------------------------------------
+
         if OutputCollectionKey is None:
-            OutputCollectionKey = f"{detector_name}_{layer_name}_{region_name}_Hits"
-            print(f"DEBUG [MuonHitMaker]: CollectionKey gerada: {OutputCollectionKey}")
 
-        # ============================================================
-        # GRID EM X,Y,Z
+            OutputCollectionKey = (
+                f"{detector_name}_{layer_name}_{region_name}_Hits"
+            )
+
+
+        RMin = float(RMin)
+        RMax = float(RMax)
+        ZMin = float(ZMin)
+        ZMax = float(ZMax)
+
+        if RMin < 0.0:
+            raise ValueError("RMin não pode ser negativo.")
+
+        if RMax <= RMin:
+            raise ValueError(
+                f"Intervalo radial inválido: RMin={RMin}, RMax={RMax}"
+            )
+
+        if ZMax <= ZMin:
+            raise ValueError(
+                f"Intervalo longitudinal inválido: ZMin={ZMin}, ZMax={ZMax}"
+            )
+
+        EnergyThreshold = float(EnergyThreshold)
+
+        if EnergyThreshold < 0.0:
+            raise ValueError("EnergyThreshold não pode ser negativo.")
+
+        GridStepXY = float(GridStepXY)
+        GridStepZ = float(GridStepZ)
+
+        if GridStepXY <= 0.0 or GridStepZ <= 0.0:
+            raise ValueError(
+                "GridStepXY e GridStepZ precisam ser positivos."
+            )
+
+        # ------------------------------------------------------------
+        # Geração da grade cartesiana XY
         #
-        # Não sobrescrevemos RMin/RMax/ZMin/ZMax: eles vêm do builder, já em
-        # mm e alinhados com a geometria. Aqui apenas geramos a grade
-        # cartesiana a partir deles, usando _make_bins() para garantir bins
-        # estritamente crescentes (evita o erro do TAxis).
-        # ============================================================
+        # A grade cobre o quadrado [-RMax,+RMax] em X e Y.
+        #
+        # A região fisicamente válida é selecionada pelo intervalo
+        # radial RMin <= sqrt(x²+y²) <= RMax.
+        #
+        # Assim:
+        #   - Barrel: superfície cilíndrica.
+        #   - Endcap: disco anular no plano XY.
+        #
+        # A grade é independente da distribuição dos hits.
+        # ------------------------------------------------------------
 
-        # -------------------- BARREL (Region == 0) --------------------
-        if Region == 0:
-            if XBins is None or YBins is None:
-                phi_bins = np.linspace(-np.pi, np.pi, NPhiSegments + 1)
-                avg_radius = 0.5 * (RMin + RMax)  # mm
+        def make_axis_bins(minimum, maximum, step):
 
-                XBins = _make_bins([avg_radius * np.cos(p) for p in phi_bins])
-                YBins = _make_bins([avg_radius * np.sin(p) for p in phi_bins])
+            number_of_bins = max(
+                1,
+                int(np.ceil((maximum - minimum) / step))
+            )
 
-            if ZBins is None:
-                ZBins = np.linspace(ZMin, ZMax, 33).tolist()
+            return np.linspace(
+                minimum,
+                maximum,
+                number_of_bins + 1
+            ).astype(float).tolist()
 
-        # -------------------- ENDCAPS (Region == 1 ou 2) --------------
-        else:
-            if XBins is None or YBins is None:
-                n_r   = 9
-                n_phi = 17
-                r_bins   = np.linspace(RMin, RMax, n_r).tolist()   # mm
-                phi_bins = np.linspace(-np.pi, np.pi, n_phi).tolist()
-
-                xs = []
-                ys = []
-                for r in r_bins:
-                    for p in phi_bins:
-                        xs.append(r * np.cos(p))
-                        ys.append(r * np.sin(p))
-
-                XBins = _make_bins(xs)
-                YBins = _make_bins(ys)
-
-            if ZBins is None:
-                ZBins = np.linspace(ZMin, ZMax, 9).tolist()
-
-        # -------------------- Sanidade final --------------------------
-        # Reaplica _make_bins por segurança (caso o usuário tenha passado
-        # XBins/YBins com duplicatas ou fora de ordem).
+        # Se o Builder forneceu XBins/YBins, eles são respeitados;
+        # caso contrário a grade regular é gerada a partir de GridStepXY.
         if XBins is None or len(XBins) < 2:
-            XBins = np.linspace(-RMax, RMax, 21).tolist()
+            XBins = make_axis_bins(-RMax, +RMax, GridStepXY)
         else:
-            XBins = _make_bins(XBins)
+            XBins = sorted(float(v) for v in XBins)
 
         if YBins is None or len(YBins) < 2:
-            YBins = np.linspace(-RMax, RMax, 21).tolist()
+            YBins = make_axis_bins(-RMax, +RMax, GridStepXY)
         else:
-            YBins = _make_bins(YBins)
+            YBins = sorted(float(v) for v in YBins)
+
+        # ------------------------------------------------------------
+        # Grade longitudinal Z
+        #
+        # Se o Builder forneceu ZBins, preservamos essa segmentação.
+        # Caso contrário, criamos uma divisão regular em mm.
+        # ------------------------------------------------------------
 
         if ZBins is None or len(ZBins) < 2:
-            ZBins = np.linspace(ZMin, ZMax, 33).tolist()
+
+            ZBins = make_axis_bins(
+                ZMin,
+                ZMax,
+                GridStepZ
+            )
+
         else:
-            # ZBins vindos do builder já são monotônicos, mas garantimos
-            ZBins = sorted(set(round(float(z), 2) for z in ZBins))
 
-        # ============================================================
-        # SET PROPERTIES - ALINHADO COM O C++
-        # ============================================================
-        self.setProperty( "OutputCollectionKey" , OutputCollectionKey )
-        self.setProperty( "OutputLevel"         , OutputLevel         )
-        self.setProperty( "HistogramPath"       , HistogramPath       )
-        self.setProperty( "SamplingNoiseStd"    , SamplingNoiseStd    )
-        self.setProperty( "UseCartesianGrid"    , UseCartesianGrid    )
+            ZBins = sorted(
+                float(value) for value in ZBins
+            )
 
-        self.setProperty( "XBins"               , XBins               )
-        self.setProperty( "YBins"               , YBins               )
-        self.setProperty( "ZBins"               , ZBins               )
-        self.setProperty( "RMin"                , RMin                )   # mm
-        self.setProperty( "RMax"                , RMax                )   # mm
-        self.setProperty( "ZMin"                , ZMin                )   # mm
-        self.setProperty( "ZMax"                , ZMax                )   # mm
+            if len(ZBins) < 2:
+                raise ValueError("ZBins precisa ter pelo menos 2 valores.")
 
-        self.setProperty( "Detector"            , detector_int        )   # INT: 0=MDT, 1=RPC, 2=TGC
-        self.setProperty( "Region"              , Region              )   # 0=Barrel, 1=Endcap+, 2=Endcap-
-        self.setProperty( "Sampling"            , Sampling            )   # 1..7
+            if not np.all(np.isfinite(ZBins)):
+                raise ValueError("ZBins contém valores não finitos.")
 
-        self.setProperty( "BunchIdStart"        , BunchIdStart        )
-        self.setProperty( "BunchIdEnd"          , BunchIdEnd          )
-        self.setProperty( "BunchDuration"       , BunchDuration       )
-        self.setProperty( "DetailedHistograms"  , DetailedHistograms  )
+            if any(
+                ZBins[i] >= ZBins[i + 1]
+                for i in range(len(ZBins) - 1)
+            ):
+                raise ValueError(
+                    "ZBins precisa ser estritamente crescente."
+                )
 
-        # DEBUG FINAL
-        print(f"DEBUG [MuonHitMaker]: Configuração final:")
-        print(f"DEBUG [MuonHitMaker]:   Detector={detector_int} ({detector_name})")
-        print(f"DEBUG [MuonHitMaker]:   Region={Region} ({region_name})")
-        print(f"DEBUG [MuonHitMaker]:   Sampling={Sampling} ({layer_name})")
-        print(f"DEBUG [MuonHitMaker]:   CollectionKey={OutputCollectionKey}")
-        print(f"DEBUG [MuonHitMaker]:   R range: [{RMin}, {RMax}] mm")
-        print(f"DEBUG [MuonHitMaker]:   Z range: [{ZMin}, {ZMax}] mm")
-        print(f"DEBUG [MuonHitMaker]:   Grid: {len(XBins)-1} x-bins, {len(YBins)-1} y-bins, {len(ZBins)-1} z-bins")
+            # ZBins deve cobrir exatamente o mesmo envelope longitudinal
+            # informado por ZMin/ZMax e usado pela geometria física.
+            tolerance = 1.0e-6
+            if not np.isclose(ZBins[0], ZMin, rtol=0.0, atol=tolerance):
+                raise ValueError(
+                    f"ZBins começa em {ZBins[0]} mm, mas ZMin={ZMin} mm."
+                )
+            if not np.isclose(ZBins[-1], ZMax, rtol=0.0, atol=tolerance):
+                raise ValueError(
+                    f"ZBins termina em {ZBins[-1]} mm, mas ZMax={ZMax} mm."
+                )
+
+        # ------------------------------------------------------------
+        # Validação final dos eixos
+        # ------------------------------------------------------------
+
+        for axis_name, bins in (
+            ("XBins", XBins),
+            ("YBins", YBins),
+            ("ZBins", ZBins),
+        ):
+
+            if len(bins) < 2:
+                raise ValueError(
+                    f"{axis_name} precisa ter pelo menos 2 valores."
+                )
+
+            if not np.all(np.isfinite(bins)):
+                raise ValueError(
+                    f"{axis_name} contém valores não finitos."
+                )
+
+            if any(
+                bins[i] >= bins[i + 1]
+                for i in range(len(bins) - 1)
+            ):
+                raise ValueError(
+                    f"{axis_name} precisa ser estritamente crescente."
+                )
+
+        # ------------------------------------------------------------
+        # Bunch crossing
+        # ------------------------------------------------------------
+
+        if BunchIdEnd < BunchIdStart:
+            raise ValueError(
+                "BunchIdEnd não pode ser menor que BunchIdStart."
+            )
+
+        if BunchDuration <= 0.0:
+            raise ValueError(
+                "BunchDuration precisa ser positivo."
+            )
+
+        # ------------------------------------------------------------
+        # Configuração das propriedades C++
+        # ------------------------------------------------------------
+
+        self.setProperty(
+            "OutputCollectionKey",
+            OutputCollectionKey
+        )
+
+        self.setProperty(
+            "OutputLevel",
+            OutputLevel
+        )
+
+        self.setProperty(
+            "HistogramPath",
+            HistogramPath
+        )
+
+        self.setProperty(
+            "SamplingNoiseStd",
+            SamplingNoiseStd
+        )
+
+        self.setProperty(
+            "UseCartesianGrid",
+            UseCartesianGrid
+        )
+
+        self.setProperty(
+            "EnergyThreshold",
+            EnergyThreshold
+        )
+
+        self.setProperty(
+            "XBins",
+            XBins
+        )
+
+        self.setProperty(
+            "YBins",
+            YBins
+        )
+
+        self.setProperty(
+            "ZBins",
+            ZBins
+        )
+
+        self.setProperty(
+            "RMin",
+            RMin
+        )
+
+        self.setProperty(
+            "RMax",
+            RMax
+        )
+
+        self.setProperty(
+            "ZMin",
+            ZMin
+        )
+
+        self.setProperty(
+            "ZMax",
+            ZMax
+        )
+
+        self.setProperty(
+            "Detector",
+            detector_int
+        )
+
+        self.setProperty(
+            "Region",
+            Region
+        )
+
+        self.setProperty(
+            "Sampling",
+            Sampling
+        )
+
+        self.setProperty(
+            "BunchIdStart",
+            BunchIdStart
+        )
+
+        self.setProperty(
+            "BunchIdEnd",
+            BunchIdEnd
+        )
+
+        self.setProperty(
+            "BunchDuration",
+            BunchDuration
+        )
+
+        self.setProperty(
+            "DetailedHistograms",
+            DetailedHistograms
+        )
+
+        # ------------------------------------------------------------
+        # Diagnóstico da configuração
+        # ------------------------------------------------------------
+
+        print("\n========== MUON HIT MAKER ==========")
+
+        print(f"Name:       {name}")
+        print(f"Detector:   {detector_name} ({detector_int})")
+        print(f"Region:     {region_name} ({Region})")
+        print(f"Sampling:   {layer_name} ({Sampling})")
+
+        print(f"Collection: {OutputCollectionKey}")
+        print(f"Hit energy threshold: {EnergyThreshold * 1000.0:.1f} keV")
+
+        print("\nGeometry [mm]:")
+
+        print(f"RMin: {RMin:.2f}")
+        print(f"RMax: {RMax:.2f}")
+        print(f"ZMin: {ZMin:.2f}")
+        print(f"ZMax: {ZMax:.2f}")
+
+        print("\nCartesian grid:")
+
+        print(
+            f"X: {len(XBins)-1} bins "
+            f"[{XBins[0]:.1f}, {XBins[-1]:.1f}] mm"
+        )
+
+        print(
+            f"Y: {len(YBins)-1} bins "
+            f"[{YBins[0]:.1f}, {YBins[-1]:.1f}] mm"
+        )
+
+        print(
+            f"Z: {len(ZBins)-1} bins "
+            f"[{ZBins[0]:.1f}, {ZBins[-1]:.1f}] mm"
+        )
+
+        print("\nBunch crossing:")
+
+        print(f"BCID: [{BunchIdStart}, {BunchIdEnd}]")
+        print(f"Bunch duration: {BunchDuration} ns")
+
+        print("====================================\n")
+
+    # ------------------------------------------------------------
+    # Tools
+    # ------------------------------------------------------------
 
     def core(self):
-        """Anexa todas as Tools ao core C++ antes de retorná-lo."""
+
         for tool in self.Tools:
             self._core.push_back(tool.core())
+
         return self._core
 
-    def __add__( self, tool ):
-        """Permite usar o operador '+' para acoplar ferramentas (Tools)."""
-        self.Tools += tool
+    def __add__(self, tool):
+
+        if isinstance(tool, list):
+            self.Tools.extend(tool)
+        else:
+            self.Tools.append(tool)
+
         return self
+

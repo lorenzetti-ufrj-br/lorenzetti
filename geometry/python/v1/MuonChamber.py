@@ -1,11 +1,10 @@
 
 # ============================================================================
-# Arquivo: MuonChamber.py
 # Descrição: Configuração da construção do Espectrômetro de Múons do ATLAS
 #            na região do Barrel. Define as classes auxiliares (Detector,
 #            MuonSampling, MuonChamberBuilder) e a função getMuonBarrelCfg(),
 #            que cria os volumes físicos e sensíveis das câmaras MDT (Inner,
-#            Middle e Outer) e RPC (Middle e Outer), com suas propriedades
+#            Middle e Outer) e RPC (Inner e Middle), com suas propriedades
 #            geométricas, de gás, de operação e de amostragem. Retorna a lista
 #            de detectores configurados para o Barrel.
 # ============================================================================
@@ -22,6 +21,7 @@ from GaugiKernel.constants import *
 from .PhysicalVolume import *
 from .SensitiveDetector import SensitiveDetector as SensitiveVolume
 
+import math
 import numpy as np
 import os
 
@@ -44,8 +44,8 @@ class MuonSampling:
     MDT_INNER = 1
     MDT_MIDDLE = 2
     MDT_OUTER = 3
-    RPC_MIDDLE = 4
-    RPC_OUTER = 5
+    RPC_INNER = 4
+    RPC_MIDDLE = 5
 
 
 # ============================================================================
@@ -172,6 +172,15 @@ def getMuonBarrelCfg():
     # Caminho dos arquivos de configuração.
     basepath = os.environ.get('LZT_PATH', '') + '/geometry/data'
 
+    BARREL_ETA_MAX = 1.0
+
+    # O barril termina em |z| ~ 12.35 m (MDT Outer). Os endcaps ficam em z
+    # DEPOIS do barril (ver MuonEndcap.py).
+
+    def barrel_zsize(rmax):
+        """Comprimento TOTAL em z (mm) para a camada com raio externo rmax."""
+        return round(2.0 * rmax * math.sinh(BARREL_ETA_MAX), -2)  # arred. 0,1 m
+
     MDT_TUBES_PER_LAYER = 308
     MDT_N_LAYERS = 4
 
@@ -189,7 +198,7 @@ def getMuonBarrelCfg():
         GasGapThickness=30*cm,
         RMin=500*cm,
         RMax=550*cm,
-        ZSize=7.0*m,
+        ZSize=barrel_zsize(550*cm),
         X=0,
         Y=0,
         Z=0,
@@ -208,9 +217,9 @@ def getMuonBarrelCfg():
         NofLayers=MDT_N_LAYERS,
         StructureThickness=0.5*cm,
         GasGapThickness=30*cm,
-        RMin=700*cm,
-        RMax=750*cm,
-        ZSize=7.0*m,
+        RMin=750*cm,
+        RMax=800*cm,
+        ZSize=barrel_zsize(800*cm),
         X=0,
         Y=0,
         Z=0,
@@ -221,17 +230,18 @@ def getMuonBarrelCfg():
         MuonCut=0.1*mm
     )
 
-    rpc_middle_pv = PhysicalVolume(
-        Name="Muon::RPC_Middle",
+    # RPC Inner: plano interno do MDT Middle (R = 7.0-7.5 m, antes do MDT).
+    rpc_inner_pv = PhysicalVolume(
+        Name="Muon::RPC_Inner",
         Plates=Plates.Horizontal,
         ChamberStructure="G4_POLYSTYRENE",
         GasMixture="G4_C2H2F4",
-        NofLayers=4,
+        NofLayers=2,
         StructureThickness=0.2*cm,
         GasGapThickness=0.2*cm,
-        RMin=600*cm,
-        RMax=650*cm,
-        ZSize=7.0*m,
+        RMin=700*cm,
+        RMax=750*cm,
+        ZSize=barrel_zsize(750*cm),
         X=0,
         Y=0,
         Z=0,
@@ -252,9 +262,9 @@ def getMuonBarrelCfg():
         NofLayers=MDT_N_LAYERS,
         StructureThickness=0.5*cm,
         GasGapThickness=30*cm,
-        RMin=900*cm,
-        RMax=1000*cm,
-        ZSize=7.0*m,
+        RMin=950*cm,
+        RMax=1050*cm,
+        ZSize=barrel_zsize(1050*cm),
         X=0,
         Y=0,
         Z=0,
@@ -265,8 +275,9 @@ def getMuonBarrelCfg():
         MuonCut=0.1*mm
     )
 
-    rpc_outer_pv = PhysicalVolume(
-        Name="Muon::RPC_Outer",
+    # RPC Middle: plano externo do MDT Middle (R = 8.0-8.5 m, depois do MDT).
+    rpc_middle_pv = PhysicalVolume(
+        Name="Muon::RPC_Middle",
         Plates=Plates.Horizontal,
         ChamberStructure="G4_POLYSTYRENE",
         GasMixture="G4_C2H2F4",
@@ -275,7 +286,7 @@ def getMuonBarrelCfg():
         GasGapThickness=0.2*cm,
         RMin=800*cm,
         RMax=850*cm,
-        ZSize=7.0*m,
+        ZSize=barrel_zsize(850*cm),
         X=0,
         Y=0,
         Z=0,
@@ -310,14 +321,14 @@ def getMuonBarrelCfg():
         DeltaPhi=pi/128
     )
 
-    rpc_middle_sv = SensitiveVolume(
-        rpc_middle_pv,
+    rpc_inner_sv = SensitiveVolume(
+        rpc_inner_pv,
         DeltaEta=0.02,
         DeltaPhi=pi/32
     )
 
-    rpc_outer_sv = SensitiveVolume(
-        rpc_outer_pv,
+    rpc_middle_sv = SensitiveVolume(
+        rpc_middle_pv,
         DeltaEta=0.02,
         DeltaPhi=pi/32
     )
@@ -390,12 +401,12 @@ def getMuonBarrelCfg():
         NofLayers=MDT_N_LAYERS
     )
 
-    rpc_middle_det = MuonChamberBuilder(
-        rpc_middle_sv,
+    rpc_inner_det = MuonChamberBuilder(
+        rpc_inner_sv,
         -21, 3, -2,
-        CollectionKey="Collection_RPC_Middle",
+        CollectionKey="Collection_RPC_Inner",
         Detector=Detector.RPC,
-        Sampling=MuonSampling.RPC_MIDDLE,
+        Sampling=MuonSampling.RPC_INNER,
         Shaper=basepath + "/pulseRPC.dat",
         Noise=0.001*MeV,
         Samples=3,
@@ -446,12 +457,12 @@ def getMuonBarrelCfg():
         NofLayers=MDT_N_LAYERS
     )
 
-    rpc_outer_det = MuonChamberBuilder(
-        rpc_outer_sv,
+    rpc_middle_det = MuonChamberBuilder(
+        rpc_middle_sv,
         -21, 3, -2,
-        CollectionKey="Collection_RPC_Outer",
+        CollectionKey="Collection_RPC_Middle",
         Detector=Detector.RPC,
-        Sampling=MuonSampling.RPC_OUTER,
+        Sampling=MuonSampling.RPC_MIDDLE,
         Shaper=basepath + "/pulseRPC.dat",
         Noise=0.001*MeV,
         Samples=3,
@@ -477,8 +488,8 @@ def getMuonBarrelCfg():
     return [
         mdt_inner_det,
         mdt_middle_det,
+        rpc_inner_det,
         rpc_middle_det,
-        mdt_outer_det,
-        rpc_outer_det
+        mdt_outer_det
     ]
 

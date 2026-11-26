@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonHit/MuonHit/MuonHitConverter.h
 // Descrição: Define a struct POD xAOD::MuonHit_t (usada para persistência
 //            em ROOT) e a classe MuonHitConverter, responsável por converter
 //            entre xAOD::MuonHit* e MuonHit_t.
@@ -33,6 +32,7 @@ namespace xAOD{
         float z;
         float dx;
         float dy;
+        float dz;   // espessura da célula em z (mm)
         int bcid_start;
         int bcid_end;
         float bc_duration;

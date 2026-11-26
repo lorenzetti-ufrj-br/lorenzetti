@@ -13,7 +13,7 @@ class RootStreamNtupleMaker(Cpp):
         InputEventKey: str,
         InputTruthKey: str,
         InputSeedsKey: str,
-        # --- Oficial: calorimetro ---
+        # --- Calorimetro ---
         InputClusterKey: str = None,
         InputRingerKeys: str = None,
         InputRingerKey: str = None,          # alias
@@ -22,15 +22,18 @@ class RootStreamNtupleMaker(Cpp):
         InputTruthRingerKeys: str = None,
         InputTruthElectronKey: str = None,
         InputElectronKey: str = None,
-        # --- Aditivo: muon ---
+        # --- Muon ---
         InputMuonKey: str = None,
         InputMuonClusterKey: str = None,
-        # --- Oficial ---
+        InputMuonCellsKey: str = None,
+        # --- Output ---
         OutputLevel: int = 0,
         OutputNtupleName: str = "events",
-        # --- Aditivo: flags (default preservam o comportamento oficial) ---
+        # --- Flags ---
         EnableCaloOutput: bool = True,
         EnableMuonOutput: bool = True,
+        DumpMuonClusters: bool = True,
+        DumpMuonCells: bool = True,
     ):
 
         try:
@@ -40,12 +43,12 @@ class RootStreamNtupleMaker(Cpp):
 
         _ringer = InputRingerKey if InputRingerKey is not None else InputRingerKeys
 
-        # Comuns (sempre presentes)
+        # Comuns
         self.setProperty("InputEventKey", InputEventKey)
         self.setProperty("InputTruthKey", InputTruthKey)
         self.setProperty("InputSeedsKey", InputSeedsKey)
 
-        # Calorimeter (oficial)
+        # Calorimeter
         if InputClusterKey:
             self.setProperty("InputClusterKey", InputClusterKey)
         if _ringer:
@@ -61,17 +64,21 @@ class RootStreamNtupleMaker(Cpp):
         if InputElectronKey:
             self.setProperty("InputElectronKey", InputElectronKey)
 
-        # Muon (aditivo)
+        # Muon
         if EnableMuonOutput:
             if InputMuonKey:
                 self.setProperty("InputMuonKey", InputMuonKey)
             if InputMuonClusterKey:
                 self.setProperty("InputMuonClusterKey", InputMuonClusterKey)
+            if InputMuonCellsKey:
+                self.setProperty("InputMuonCellsKey", InputMuonCellsKey)
+            self.setProperty("DumpMuonClusters", DumpMuonClusters)
+            self.setProperty("DumpMuonCells", DumpMuonCells)
 
-        # Output (oficial)
+        # Output
         self.setProperty("OutputNtupleName", OutputNtupleName)
         self.setProperty("OutputLevel", OutputLevel)
 
-        # Flags (aditivo)
+        # Flags
         self.setProperty("EnableCaloOutput", EnableCaloOutput)
         self.setProperty("EnableMuonOutput", EnableMuonOutput)

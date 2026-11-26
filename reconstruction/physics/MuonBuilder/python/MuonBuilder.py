@@ -1,6 +1,4 @@
 # ============================================================================
-# Arquivo: MuonBuilder.py
-# Autora: Julya Pacheco Ferreira
 # Descrição: Função de configuração MuonBuilderCfg para reconstrução de
 #            múons MS-ONLY (baseada no ATLAS 2016, arXiv:1603.05598).
 #
@@ -24,7 +22,7 @@ __all__ = ['MuonBuilderCfg']
 
 # --- Imports do framework e do projeto -------------------------------------
 from GaugiKernel.macros import *
-from . import MuonMaker
+from MuonMaker import MuonMaker
 
 
 def MuonBuilderCfg( name              : str,
@@ -86,10 +84,10 @@ def MuonBuilderCfg( name              : str,
     loose_cuts = [30.0, 2.0, 0.6]       # chi2 < 30, >=2 cells, fracMax >= 0.6
 
     # Medium: good quality MS-only
-    medium_cuts = [15.0, 2.0, 0.8]      # chi2 < 15, >=2 cells, fracMax >= 0.7
+    medium_cuts = [15.0, 2.0, 0.7]      # chi2 < 15, >=2 cells, fracMax >= 0.7
 
     # Tight-like: approximation for MS-only (forward region)
-    tight_cuts = [6.0, 2.0, 0.9]        # chi2 < 8, >=3 cells, fracMax >= 0.8
+    tight_cuts = [6.0, 3.0, 0.8]        # chi2 < 8, >=3 cells, fracMax >= 0.8
 
     # ============================================================
     # INFO MESSAGE

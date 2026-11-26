@@ -4,6 +4,8 @@
 #include <iostream>
 #include <set>
 #include <tuple>
+#include <map>
+#include <vector>
 
 #include "CaloHit/CaloHitConverter.h"
 #include "MuonHit/MuonHitConverter.h"
@@ -35,7 +37,7 @@ bool Gaugi::RootStreamHITMaker::isHadron(int pdgId) {
   return (absPdgId > 100 && absPdgId < 1000) || (absPdgId > 1000 && absPdgId < 10000);
 }
 
-bool Gaugi::RootStreamHITMaker::isHitInRoI(float hit_eta, float hit_phi, 
+bool Gaugi::RootStreamHITMaker::isHitInRoI(float hit_eta, float hit_phi,
                                     const std::vector<float>& particle_etas,
                                     const std::vector<float>& particle_phis,
                                     float etaWindow, float phiWindow) const {
@@ -51,7 +53,7 @@ bool Gaugi::RootStreamHITMaker::isHitInRoI(float hit_eta, float hit_phi,
 // =====================================================================
 // Construtor (oficial + muon aditivo)
 // =====================================================================
-Gaugi::RootStreamHITMaker::RootStreamHITMaker(std::string name) : 
+Gaugi::RootStreamHITMaker::RootStreamHITMaker(std::string name) :
   IMsgService(name),
   Algorithm()
 {
@@ -118,26 +120,39 @@ StatusCode Gaugi::RootStreamHITMaker::bookHistograms(SG::EventContext &ctx) cons
 {
   auto store = ctx.getStoreGateSvc();
 
-  // --- Containers oficiais ---
-  std::vector<xAOD::CaloHit_t> *container_calo_hits = new std::vector<xAOD::CaloHit_t>();
+  // --- Containers oficiais (sempre existem) ---
   std::vector<xAOD::EventInfo_t> *container_event = new std::vector<xAOD::EventInfo_t>();
   std::vector<xAOD::TruthParticle_t> *container_truth = new std::vector<xAOD::TruthParticle_t>();
   std::vector<xAOD::Seed_t> *container_seeds = new std::vector<xAOD::Seed_t>();
 
+  // --- Container do calorímetro (só criado se houver hits de calo) ---
+  const std::string in_calo_hits  = m_inputCaloHitsKey.empty()  ? m_inputHitsKey  : m_inputCaloHitsKey;
+  const std::string out_calo_hits = m_outputCaloHitsKey.empty() ? m_outputHitsKey : m_outputCaloHitsKey;
+  const bool enable_calo_output = !in_calo_hits.empty();
+
+  std::vector<xAOD::CaloHit_t> *container_calo_hits = nullptr;
+  if (enable_calo_output) {
+    container_calo_hits = new std::vector<xAOD::CaloHit_t>();
+  }
+
   // --- Container aditivo de muon ---
-  std::vector<xAOD::MuonHit_t> *container_muon_hits = new std::vector<xAOD::MuonHit_t>();
+  std::vector<xAOD::MuonHit_t> *container_muon_hits = nullptr;
+  if (m_enableMuonOutput) {
+    container_muon_hits = new std::vector<xAOD::MuonHit_t>();
+  }
 
   store->cd();
   TTree *tree = new TTree(m_ntupleName.c_str(), "");
-  
+
   // --- Branches oficiais ---
   tree->Branch(("EventInfoContainer_" + m_outputEventKey).c_str(), &container_event);
   tree->Branch(("SeedContainer_" + m_outputSeedsKey).c_str(), &container_seeds);
   tree->Branch(("TruthParticleContainer_" + m_outputTruthKey).c_str(), &container_truth);
 
-  // CaloHits: usa o alias se passado, senao o nome oficial
-  const std::string out_calo_hits = m_outputCaloHitsKey.empty() ? m_outputHitsKey : m_outputCaloHitsKey;
-  tree->Branch(("CaloHitContainer_" + out_calo_hits).c_str(), &container_calo_hits);
+  // CaloHits: apenas se o calorímetro estiver ativo
+  if (enable_calo_output) {
+    tree->Branch(("CaloHitContainer_" + out_calo_hits).c_str(), &container_calo_hits);
+  }
 
   // --- Aditivo: muon ---
   if (m_enableMuonOutput) {
@@ -193,12 +208,17 @@ StatusCode Gaugi::RootStreamHITMaker::serialize(SG::EventContext &ctx) const
 
   const std::string in_calo_hits  = m_inputCaloHitsKey.empty()  ? m_inputHitsKey  : m_inputCaloHitsKey;
   const std::string out_calo_hits = m_outputCaloHitsKey.empty() ? m_outputHitsKey : m_outputCaloHitsKey;
+  const bool enable_calo_output = !in_calo_hits.empty();
 
-  // --- Branches oficiais ---
+  // --- Branches oficiais (sempre existem) ---
   InitBranch(tree, ("EventInfoContainer_" + m_outputEventKey).c_str(), &container_event);
   InitBranch(tree, ("SeedContainer_" + m_outputSeedsKey).c_str(), &container_seeds);
   InitBranch(tree, ("TruthParticleContainer_" + m_outputTruthKey).c_str(), &container_truth);
-  InitBranch(tree, ("CaloHitContainer_" + out_calo_hits).c_str(), &container_calo_hits);
+
+  // CaloHits: só linka se o branch foi criado
+  if (enable_calo_output) {
+    InitBranch(tree, ("CaloHitContainer_" + out_calo_hits).c_str(), &container_calo_hits);
+  }
 
   // --- Branch aditiva de muon ---
   if (m_enableMuonOutput) {
@@ -236,27 +256,13 @@ StatusCode Gaugi::RootStreamHITMaker::serialize(SG::EventContext &ctx) const
   }
 
   // --- Truth Particles + cálculo de par (ADITIVO) ---
-  bool hasCaloParticles = false;
-  bool hasMuons = false;
-  std::vector<float> muon_etas, muon_phis, calo_etas, calo_phis;
-  
   {
     SG::ReadHandle<xAOD::TruthParticleContainer> container(m_inputTruthKey, ctx);
     if (container.isValid()) {
       for (const auto par : **container.ptr()) {
         if (!par) continue;
         int pdgId = par->pdgid();
-        
-        if (isMuon(pdgId)) {
-          hasMuons = true;
-          muon_etas.push_back(par->eta());
-          muon_phis.push_back(par->phi());
-        } else if (isElectron(pdgId) || isPhoton(pdgId) || isHadron(pdgId)) {
-          hasCaloParticles = true;
-          calo_etas.push_back(par->eta());
-          calo_phis.push_back(par->phi());
-        }
-        
+
         xAOD::TruthParticle_t par_t;
         xAOD::TruthParticleConverter cnv;
         cnv.convert(par, par_t);
@@ -272,36 +278,36 @@ StatusCode Gaugi::RootStreamHITMaker::serialize(SG::EventContext &ctx) const
       int seed = (*container_truth)[i].seedid;
       seed_particles[seed].push_back(i);
     }
-    
+
     for (const auto& seed_pair : seed_particles) {
       int seed_id = seed_pair.first;
       const std::vector<int>& indices = seed_pair.second;
-      
+
       if (indices.size() >= 2) {
         int idx1 = indices[0];
         int idx2 = indices[1];
         auto& p1 = (*container_truth)[idx1];
         auto& p2 = (*container_truth)[idx2];
-        
+
         float delta_eta = p1.eta - p2.eta;
         float delta_phi = p1.phi - p2.phi;
         while (delta_phi > M_PI) delta_phi -= 2 * M_PI;
         while (delta_phi < -M_PI) delta_phi += 2 * M_PI;
         float delta_R = std::sqrt(delta_eta * delta_eta + delta_phi * delta_phi);
-        
+
         float px_total = p1.px + p2.px;
         float py_total = p1.py + p2.py;
         float pz_total = p1.pz + p2.pz;
         float E_total = p1.e + p2.e;
-        
-        float mass = std::sqrt(std::max(0.0f, E_total * E_total - 
-                                        px_total * px_total - 
-                                        py_total * py_total - 
+
+        float mass = std::sqrt(std::max(0.0f, E_total * E_total -
+                                        px_total * px_total -
+                                        py_total * py_total -
                                         pz_total * pz_total));
         float pt_pair = std::sqrt(px_total * px_total + py_total * py_total);
         float eta_pair = std::atanh(pz_total / std::sqrt(px_total*px_total + py_total*py_total + pz_total*pz_total));
         float phi_pair = std::atan2(py_total, px_total);
-        
+
         // Salvar no p1
         p1.pair_pdg1 = p1.pdgid;   p1.pair_pdg2 = p2.pdgid;
         p1.pair_pt1 = p1.et;       p1.pair_pt2 = p2.et;
@@ -311,7 +317,7 @@ StatusCode Gaugi::RootStreamHITMaker::serialize(SG::EventContext &ctx) const
         p1.pair_delta_R = delta_R; p1.pair_mass = mass;
         p1.pair_pt = pt_pair;      p1.pair_eta = eta_pair;
         p1.pair_phi = phi_pair;    p1.pair_seedid = seed_id;
-        
+
         // Salvar no p2
         p2.pair_pdg1 = p1.pdgid;   p2.pair_pdg2 = p2.pdgid;
         p2.pair_pt1 = p1.et;       p2.pair_pt2 = p2.et;
@@ -325,16 +331,17 @@ StatusCode Gaugi::RootStreamHITMaker::serialize(SG::EventContext &ctx) const
     }
   }
 
-  // --- CaloHits (OFICIAL) ---
-  {
+  // --- CaloHits (OFICIAL) — só se o calorímetro estiver ativo ---
+  if (enable_calo_output) {
     MSG_DEBUG("Serialize CaloHits...");
     bool keepCells = !m_cellHashes.empty();
     MSG_INFO("Keep Cells? " << (keepCells ? "Yes" : "No"));
 
     SG::ReadHandle<xAOD::TruthParticleContainer> particles(m_inputTruthKey, ctx);
     SG::ReadHandle<xAOD::CaloHitContainer> container(in_calo_hits, ctx);
+
     if (!container.isValid()) {
-      MSG_FATAL("It's not possible to read the xAOD::CaloHitContainer from this Contaxt using this key " << in_calo_hits);
+      MSG_FATAL("It's not possible to read the xAOD::CaloHitContainer from this Context using this key " << in_calo_hits);
     }
 
     float etot = 0;
@@ -363,7 +370,7 @@ StatusCode Gaugi::RootStreamHITMaker::serialize(SG::EventContext &ctx) const
       if (hit->hash() != hit_t.hash) {
         MSG_FATAL("Hit missmatch " << hit->hash() << " != " << hit_t.hash);
       }
-      
+
       container_calo_hits->push_back(hit_t);
       etot += hit->edep();
     }
@@ -373,19 +380,14 @@ StatusCode Gaugi::RootStreamHITMaker::serialize(SG::EventContext &ctx) const
   // --- MuonHits (ADITIVO) ---
   if (m_enableMuonOutput && container_muon_hits) {
     SG::ReadHandle<xAOD::MuonHitContainer> muon_container(m_inputMuonHitsKey, ctx);
-    
+
     if (muon_container.isValid()) {
       for (const auto hit : **muon_container.ptr()) {
         if (!hit) continue;
-        
+
         try {
-          if (m_onlyRoI && (m_muonEtaWindow > 0 || m_muonPhiWindow > 0) && hasMuons) {
-            float hit_eta = -std::log(std::tan(std::acos(hit->z() / std::sqrt(hit->x()*hit->x() + hit->y()*hit->y() + hit->z()*hit->z()))/2.0));
-            float hit_phi = std::atan2(hit->y(), hit->x());
-            if (!isHitInRoI(hit_eta, hit_phi, muon_etas, muon_phis, m_muonEtaWindow, m_muonPhiWindow))
-              continue;
-          }
-          
+          // MuonHits are written without any RoI filtering.
+          // m_onlyRoI remains applicable only to calorimeter hits.
           xAOD::MuonHit_t hit_t;
           xAOD::MuonHitConverter cnv;
           if (cnv.convert(hit, hit_t)) {

@@ -1,6 +1,4 @@
 # ============================================================================
-# Arquivo: MuonClusterFlags.py
-# Autora: Julya Pacheco Ferreira
 # Descrição: Define as flags globais de configuração para o agrupamento
 #            (clustering) de células de muon. Herda de EnumStringification
 #            do GaugiKernel e expõe valores default para:

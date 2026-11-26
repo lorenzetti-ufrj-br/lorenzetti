@@ -17,20 +17,44 @@ from RootStreamBuilder.RootStreamFlags import RootStreamAODFlags as flags
 from reco.reco_job import merge_args, update_args, create_parallel_job
 
 
-
+# ============================================================================
+# Imports opcionais: guardamos a exceção original para reportar a causa raiz.
+# Caminhos canônicos dos pacotes de múon:
+#   - reconstruction/MuonChamber/MuonClusterBuilder/python
+#   - reconstruction/physics/MuonBuilder/python
+# (ambos devem estar no PYTHONPATH via lzt_setup.sh)
+# ============================================================================
 try:
     from MuonClusterMaker import MuonClusterMaker
     HAS_MUON_CLUSTER_MAKER = True
-except ImportError:
+    MUON_CLUSTER_IMPORT_ERROR = None
+except ImportError as e:
     MuonClusterMaker = None
     HAS_MUON_CLUSTER_MAKER = False
+    MUON_CLUSTER_IMPORT_ERROR = e
 
 try:
     from MuonBuilder import MuonBuilderCfg
     HAS_MUON_BUILDER = True
-except ImportError:
+    MUON_BUILDER_IMPORT_ERROR = None
+except ImportError as e:
     MuonBuilderCfg = None
     HAS_MUON_BUILDER = False
+    MUON_BUILDER_IMPORT_ERROR = e
+
+
+MUON_CLUSTER_PY_PATH = "reconstruction/MuonChamber/MuonClusterBuilder/python"
+MUON_BUILDER_PY_PATH = "reconstruction/physics/MuonBuilder/python"
+
+# ----------------------------------------------------------------------------
+# Nome REAL do branch de células de múon no ESD.
+# No ESD gerado pelo MuonCellBuilder, a branch aparece como:
+#   MuonChamberCellContainer_MuonCells
+# O reader precisa desse nome para localizar a coleção no TTree.
+# ----------------------------------------------------------------------------
+ESD_MUON_CELLS_BRANCH = "MuonChamberCellContainer_MuonCells"
+# Chave interna no StoreGate (o que o MuonClusterMaker consome)
+MUON_CELLS_KEY = "MuonCells"
 
 
 """
@@ -52,6 +76,26 @@ TOPOLOGY_MAP = {
 }
 
 
+def _muon_import_error_message(systems: str) -> str:
+    """Monta uma mensagem de erro detalhada com a causa raiz do ImportError."""
+    parts = [f"--systems '{systems}' requested, but the muon modules could not be imported."]
+    if not HAS_MUON_CLUSTER_MAKER:
+        parts.append(
+            f"  - MuonClusterMaker: {MUON_CLUSTER_IMPORT_ERROR!r}\n"
+            f"    expected on PYTHONPATH: {MUON_CLUSTER_PY_PATH}"
+        )
+    if not HAS_MUON_BUILDER:
+        parts.append(
+            f"  - MuonBuilder: {MUON_BUILDER_IMPORT_ERROR!r}\n"
+            f"    expected on PYTHONPATH: {MUON_BUILDER_PY_PATH}"
+        )
+    parts.append(
+        "  Hint: source build/lzt_setup.sh and check "
+        "`python -c 'from MuonBuilder import MuonBuilderCfg'`."
+    )
+    return "\n".join(parts)
+
+
 def parse_args():
     """
     Parses command-line arguments for the reconstruction job.
@@ -59,7 +103,6 @@ def parse_args():
     Returns:
         argparse.Namespace: Arguments for reconstruction configuration.
     """
-    # create the top-level parser
     parser = argparse.ArgumentParser(
         description="", formatter_class=get_argparser_formatter(), add_help=False
     )
@@ -94,7 +137,8 @@ def parse_args():
                              "(the official behavior). 'muon': only the muon chain. "
                              "'atlas': both. The 'muon' and 'atlas' modes require the "
                              "MuonClusterMaker and MuonBuilder modules to be importable "
-                             "(reconstruction/MuonChamber/.../python on PYTHONPATH). "
+                             "(reconstruction/MuonChamber/MuonClusterBuilder/python and "
+                             "reconstruction/physics/MuonBuilder/python on PYTHONPATH). "
                              "This flag is orthogonal to the detector geometry options "
                              "and to the ring topology flags (RootStreamAODFlags). "
                              "It does NOT filter particles: the same ESD events are processed.")
@@ -114,7 +158,7 @@ def main(
     Main function for the reconstruction workflow.
 
     Orchestrates the reconstruction sequence:
-    1. Reads ESD file (Cells, Particles, Seeds).
+    1. Reads ESD file (Cells, Particles, Seeds, MuonCells).
     2. Runs CaloClusterMaker to group cells into clusters.
     3. Runs CaloRingsBuilder to extract concentric ring energy sums.
     4. Runs ElectronBuilder to create electron candidates.
@@ -139,11 +183,7 @@ def main(
     enable_calo = systems in ('calorimeter', 'atlas')
     enable_muon_system = systems in ('muon', 'atlas')
     if enable_muon_system and not (HAS_MUON_CLUSTER_MAKER and HAS_MUON_BUILDER):
-        raise ImportError(
-            "--systems '%s' requested, but MuonClusterMaker and/or MuonBuilder "
-            "could not be imported. Make sure the corresponding Python modules "
-            "are on PYTHONPATH (reconstruction/MuonChamber/...)." % systems
-        )
+        raise ImportError(_muon_import_error_message(systems))
 
     outputLevel = LoggingLevel.toC(logging_level)
 
@@ -167,10 +207,12 @@ def main(
         reader_kwargs["OutputCaloCellsKey"] = recordable("Cells")
         reader_kwargs["OutputCaloCellsTruthKey"] = recordable("TruthCells")
     if enable_muon_system:
-        reader_kwargs["OutputMuonCellsKey"] = recordable("MuonCells")
-        # Lista de chaves: só passa se o MuonCellBuilder tiver produzido
-        # múltiplas coleções; por padrão usa a chave única acima.
-        reader_kwargs["OutputMuonCellKeys"] = [recordable("MuonCells")]
+        # Chave interna no StoreGate (o que o MuonClusterMaker consome)
+        reader_kwargs["OutputMuonCellsKey"] = recordable(MUON_CELLS_KEY)
+        # Nome REAL do branch no ESD — o reader usa essa lista para localizar
+        # a coleção de células no TTree. Sem isso, ele procura "MuonCells"
+        # literal e retorna 0 células.
+        reader_kwargs["MuonCellKeys"] = [ESD_MUON_CELLS_BRANCH]
 
     ESD = RootStreamESDReader("ESDReader", **reader_kwargs)
     ESD.merge(acc)
@@ -285,7 +327,7 @@ def main(
     if enable_muon_system:
         muon_cluster = MuonClusterMaker(
             name="MuonClusterMaker",
-            InputCellsKey=recordable("MuonCells"),
+            InputCellsKey=recordable(MUON_CELLS_KEY),   # = "MuonCells" no StoreGate
             InputSeedsKey=recordable("Seeds"),
             OutputClusterKey=recordable("MuonClusters"),
             EtaWindow=0.3,
@@ -311,19 +353,27 @@ def main(
     # ============================================
     # AOD Writer
     # ============================================
+    
+    # ============================================
+    # AOD Writer
+    # ============================================
     aod_kwargs = dict(
         InputEventKey=recordable("Events"),
         InputSeedsKey=recordable("Seeds"),
         InputTruthKey=recordable("Particles"),
+
         OutputEventKey=recordable("Events"),
         OutputSeedsKey=recordable("Seeds"),
         OutputTruthKey=recordable("Particles"),
+
         OutputLevel=outputLevel,
+
         EnableCaloOutput=enable_calo,
         EnableMuonOutput=enable_muon_system,
+
         DumpCells=False,
-        DumpMuonCells=False,
-        DumpMuonClusters=False,
+        DumpMuonCells=True,
+        DumpMuonClusters=True,
     )
 
     if enable_calo:
@@ -341,18 +391,24 @@ def main(
 
     if enable_muon_system:
         aod_kwargs.update(
-            InputMuonCellsKey=recordable("MuonCells"),
+            InputMuonCellsKey=recordable(MUON_CELLS_KEY),
             InputMuonClusterKey=recordable("MuonClusters"),
             InputMuonKey=recordable("Muons"),
-            OutputMuonCellsKey=recordable("MuonCells"),
+
+            OutputMuonCellsKey=recordable(MUON_CELLS_KEY),
             OutputMuonClusterKey=recordable("MuonClusters"),
             OutputMuonKey=recordable("Muons"),
         )
 
-    AOD = RootStreamAODMaker("RootStreamAODMaker", **aod_kwargs)
+    AOD = RootStreamAODMaker(
+        "RootStreamAODMaker",
+        **aod_kwargs
+    )
+
     acc += AOD
 
     acc.run(events)
+
 
 
 if __name__ == "__main__":
@@ -362,14 +418,10 @@ if __name__ == "__main__":
         sys.exit(1)
     args = parser.parse_args()
 
-    # ===== SISTEMAS: validação cruzada =====
+    # ===== SISTEMAS: validação cruzada (uma única checagem, com causa raiz) =====
     if args.systems in ('muon', 'atlas'):
-        if not HAS_MUON_CLUSTER_MAKER:
-            parser.error("--systems %s requires the MuonClusterMaker module "
-                         "(reconstruction/MuonChamber/MuonClusterBuilder/python on PYTHONPATH)" % args.systems)
-        if not HAS_MUON_BUILDER:
-            parser.error("--systems %s requires the MuonBuilder module "
-                         "(reconstruction/MuonChamber/MuonBuilder/python on PYTHONPATH)" % args.systems)
+        if not HAS_MUON_CLUSTER_MAKER or not HAS_MUON_BUILDER:
+            parser.error(_muon_import_error_message(args.systems))
 
     args = update_args(args)
     pool = create_parallel_job(args)

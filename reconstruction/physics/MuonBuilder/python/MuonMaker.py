@@ -1,6 +1,4 @@
 # ============================================================================
-# Arquivo: MuonMaker.py
-# Autora: Julya Pacheco Ferreira
 # Descrição: Wrapper Python para o algoritmo C++ "MuonMaker". Recebe a
 #            coleção de clusters de múons (InputMuonClusterKey) e produz a
 #            coleção de múons reconstruídos (OutputMuonKey), aplicando

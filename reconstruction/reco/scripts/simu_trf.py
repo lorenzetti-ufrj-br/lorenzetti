@@ -288,7 +288,7 @@ def parse_args():
                              "vessel; LAr calorimeter TDR, CERN/LHCC 96-41, fig. 3-2. Needs --tile-atlas-itc. "
                              "Simulation only (the cells do not change). On by default with --detector v2 (--no-atlas-barrel-cryostat switches it off), off with v1.")
     parser.add_argument('-t', '--timeout', action='store',
-                        dest='timeout', required=False, type=int, default=240,
+                        dest='timeout', required=False, type=int, default=10,
                         help="Event timeout in minutes")
     parser.add_argument('-l', '--output-level', action='store',
                         dest='output_level', required=False,
@@ -305,7 +305,7 @@ def parse_args():
                         help="The postexec command")
     parser.add_argument('--save-all-hits', action='store_true',
                         dest='save_all_hits', required=False,
-                        help="Save all hits into the output file.")
+                        help="Save hits without the RootStreamHITMaker RoI restriction (including muon hits when --systems muon/atlas is selected).")
     parser.add_argument('--free-running-hits', action='store_true',
                         dest='free_running_hits', required=False,
                         help="Write the tile and LAr hits in the layout of the ATLAS HITS ntuple (tree CollectionTree: "
@@ -509,7 +509,7 @@ def main(logging_level: str,
                                 if detector == 'v2' else DetectorConstruction_v1( "ATLAS", UseMagneticField=enable_magnetic_field)),
                                NumberOfThreads=number_of_threads,
                                OutputFile=output_file,
-                               Timeout=timeout * MINUTES,
+                               Timeout=int(timeout * MINUTES) if isinstance(MINUTES, int) else int(timeout * 60),
                                NeutronTimeCut=neutron_time_cut,
                                FastSimulation=(atlas_fcal_frozen_showers or atlas_run4),
                                AtlasG4=atlas_g4)
@@ -555,24 +555,31 @@ def main(logging_level: str,
         muon_builder.merge(acc)
 
     # ===== WRITER DE HITS =====
-    # O RootStreamHITMaker oficial lê a coleção de calorímetro ("Hits").
-    # Sem o calorímetro (systems='muon'), ele não tem nada para ler e é omitido.
-    # Se o RootStreamHITMaker tiver sido estendido para aceitar InputMuonHitsKey,
-    # passamos a coleção de múons também em systems='atlas'.
-    if not enable_calorimeter or (free_running_hits and not free_running_keep_hits):
+    # O RootStreamHITMaker deve ser criado sempre que houver qualquer sistema
+    # que produza hits (calorímetro e/ou múon). Ele é omitido apenas quando
+    # --free-running-hits é usado sem --free-running-keep-hits (o stream
+    # padrão HIT é substituído pelo formato ATLAS).
+    if free_running_hits and not free_running_keep_hits:
         HIT = None
-    else:
+    elif enable_calorimeter or enable_muon_system:
         hit_kwargs = dict(
             OutputLevel=outputLevel,
             OnlyRoI=not save_all_hits,
-            InputHitsKey=recordable("Hits"),
             InputEventKey=recordable("Events"),
             InputTruthKey=recordable("Particles"),
             InputSeedsKey=recordable("Seeds"),
         )
+        if enable_calorimeter:
+            hit_kwargs["InputHitsKey"] = recordable("Hits")
         if enable_muon_system:
             hit_kwargs["InputMuonHitsKey"] = recordable("MuonHits")
+            hit_kwargs["OutputMuonHitsKey"] = recordable("MuonHits")
+            hit_kwargs["EnableMuonOutput"] = True
+        else:
+            hit_kwargs["EnableMuonOutput"] = False
         HIT = RootStreamHITMaker("RootStreamHITMaker", **hit_kwargs)
+    else:
+        HIT = None
 
     if HIT is not None:
         acc += HIT
@@ -732,8 +739,6 @@ if __name__ == "__main__":
         if args.free_running_hits:
             parser.error("--systems muon cannot be combined with --free-running-hits "
                          "(the free-running writer is a calorimeter writer)")
-        if args.save_all_hits:
-            parser.error("--systems muon does not support --save-all-hits (no calorimeter hits)")
         if args.free_running_keep_hits:
             parser.error("--systems muon does not support --free-running-keep-hits (no calorimeter hits)")
 

@@ -7,7 +7,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 #----------------------------------------------------------------------------
-# Set by hand pythia and fastjet
+# Pythia, FastJet and HepMC
 set(FASTJET_INCLUDE_DIRS $ENV{FASTJET_INCLUDE})
 set(PYTHIA8_INCLUDE_DIRS $ENV{PYTHIA8_INCLUDE})
 set(HEPMC_INCLUDE_DIRS $ENV{HEPMC_INCLUDE})
@@ -25,20 +25,21 @@ file(GLOB PYTHIA8_LIBRARIES
 #----------------------------------------------------------------------------
 # OpenMP
 find_package(OpenMP)
+
 if(OpenMP_FOUND)
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
 endif()
 
 #----------------------------------------------------------------------------
-# Find Geant4
+# Geant4
 option(WITH_GEANT4_UIVIS
        "Build example with Geant4 UI and Vis drivers" ON)
 
 if(WITH_GEANT4_UIVIS)
-  find_package(Geant4 REQUIRED ui_all vis_all)
+    find_package(Geant4 REQUIRED ui_all vis_all)
 else()
-  find_package(Geant4 REQUIRED)
+    find_package(Geant4 REQUIRED)
 endif()
 
 include(${Geant4_USE_FILE})
@@ -52,32 +53,34 @@ set(GEOMODEL_LIBRARIES "")
 
 if(GEOMODEL_DIR AND EXISTS "${GEOMODEL_DIR}/lib/libGeoModel2G4.so")
 
-  message(STATUS "GeoModel found in ${GEOMODEL_DIR}")
+    message(STATUS "GeoModel found in ${GEOMODEL_DIR}")
 
-  add_definitions(-DLORENZETTI_WITH_GEOMODEL)
+    add_definitions(-DLORENZETTI_WITH_GEOMODEL)
 
-  foreach(lib
-      GeoModelRead
-      GeoModelDBManager
-      GeoModelKernel
-      GeoModel2G4
-      GeoMaterial2G4
-      GeoModelHelpers
-      GeoGenericFunctions
-      GeoModelIOHelpers
-      TFPersistification
-  )
-    list(APPEND GEOMODEL_LIBRARIES
-         ${GEOMODEL_DIR}/lib/lib${lib}.so)
-  endforeach()
+    foreach(lib
+        GeoModelRead
+        GeoModelDBManager
+        GeoModelKernel
+        GeoModel2G4
+        GeoMaterial2G4
+        GeoModelHelpers
+        GeoGenericFunctions
+        GeoModelIOHelpers
+        TFPersistification
+    )
+        list(APPEND GEOMODEL_LIBRARIES
+             ${GEOMODEL_DIR}/lib/lib${lib}.so)
+    endforeach()
 
-  find_library(SQLITE3_LIBRARY NAMES sqlite3 libsqlite3.so.0)
-  list(APPEND GEOMODEL_LIBRARIES ${SQLITE3_LIBRARY})
+    find_library(SQLITE3_LIBRARY NAMES sqlite3 libsqlite3.so.0)
+    list(APPEND GEOMODEL_LIBRARIES ${SQLITE3_LIBRARY})
 
 else()
-  message(STATUS "GeoModel not found: --atlas-run4 disabled")
+    message(STATUS "GeoModel not found: --atlas-run4 disabled")
 endif()
 
+#----------------------------------------------------------------------------
+# Include directories
 include_directories(
     ${CMAKE_SOURCE_DIR}
     ${Geant4_INCLUDE_DIRS}
@@ -85,7 +88,7 @@ include_directories(
 )
 
 #----------------------------------------------------------------------------
-# Find ROOT
+# ROOT
 find_package(ROOT COMPONENTS
     EG Eve Geom Gui GuiHtml GenVector Hist Physics
     Matrix Graf RIO Tree Gpad RGL MathCore
@@ -94,7 +97,7 @@ find_package(ROOT COMPONENTS
 include(${ROOT_USE_FILE})
 
 #----------------------------------------------------------------------------
-# Gaugi initialization
+# Gaugi
 include(core/GaugiKernel/cmake/InstallGaugiFunctions.cmake)
 gaugi_initialize()
 
@@ -153,9 +156,11 @@ add_subdirectory(reconstruction/io/RootStreamBuilder)
 # Physics reconstruction
 add_subdirectory(reconstruction/physics/EgammaBuilder)
 
+#----------------------------------------------------------------------------
 # Muon reconstruction
 add_subdirectory(reconstruction/physics/MuonBuilder)
 
+#----------------------------------------------------------------------------
 # Muon chamber reconstruction
 add_subdirectory(reconstruction/MuonChamber/MuonCellBuilder)
 add_subdirectory(reconstruction/MuonChamber/MuonClusterBuilder)
@@ -174,54 +179,59 @@ add_subdirectory(generator/evtgen)
 # Main library
 add_library(lorenzetti SHARED
 
-  $<TARGET_OBJECTS:GaugiKernel>
-  $<TARGET_OBJECTS:G4Kernel>
+    $<TARGET_OBJECTS:GaugiKernel>
+    $<TARGET_OBJECTS:G4Kernel>
 
-  # Calorimeter events
-  $<TARGET_OBJECTS:CaloHit>
-  $<TARGET_OBJECTS:CaloCell>
-  $<TARGET_OBJECTS:CaloCluster>
-  $<TARGET_OBJECTS:EventInfo>
-  $<TARGET_OBJECTS:TruthParticle>
-  $<TARGET_OBJECTS:CaloRings>
-  $<TARGET_OBJECTS:Egamma>
-  $<TARGET_OBJECTS:SpacePoint>
+    # Calorimeter events
+    $<TARGET_OBJECTS:CaloCell>
+    $<TARGET_OBJECTS:CaloCluster>
+    $<TARGET_OBJECTS:EventInfo>
+    $<TARGET_OBJECTS:TruthParticle>
+    $<TARGET_OBJECTS:CaloRings>
+    $<TARGET_OBJECTS:Egamma>
+    $<TARGET_OBJECTS:SpacePoint>
 
-  # Muon events
-  $<TARGET_OBJECTS:Muon>
-  $<TARGET_OBJECTS:MuonHit>
-  $<TARGET_OBJECTS:MuonCluster>
-  $<TARGET_OBJECTS:MuonCell>
+    # Muon events
+    $<TARGET_OBJECTS:Muon>
+    $<TARGET_OBJECTS:MuonCluster>
+    $<TARGET_OBJECTS:MuonCell>
 
-  # Detector geometry
-  $<TARGET_OBJECTS:geometry>
+    # Detector geometry
+    $<TARGET_OBJECTS:geometry>
 
-  # Calorimeter reconstruction
-  $<TARGET_OBJECTS:CaloHitBuilder>
-  $<TARGET_OBJECTS:CaloCellBuilder>
-  $<TARGET_OBJECTS:CaloClusterBuilder>
-  $<TARGET_OBJECTS:CaloRingsBuilder>
+    # Calorimeter reconstruction
+    $<TARGET_OBJECTS:CaloHitBuilder>
+    $<TARGET_OBJECTS:CaloCellBuilder>
+    $<TARGET_OBJECTS:CaloClusterBuilder>
+    $<TARGET_OBJECTS:CaloRingsBuilder>
 
-  # IO
-  $<TARGET_OBJECTS:RootStreamBuilder>
+    # IO
+    $<TARGET_OBJECTS:RootStreamBuilder>
 
-  # Physics reconstruction
-  $<TARGET_OBJECTS:EgammaBuilder>
-  $<TARGET_OBJECTS:MuonBuilder>
+    # Physics reconstruction
+    $<TARGET_OBJECTS:EgammaBuilder>
+    $<TARGET_OBJECTS:MuonBuilder>
 
-  # Muon chamber reconstruction
-  $<TARGET_OBJECTS:MuonCellBuilder>
-  $<TARGET_OBJECTS:MuonClusterBuilder>
+    # Muon chamber reconstruction
+    $<TARGET_OBJECTS:MuonCellBuilder>
+    $<TARGET_OBJECTS:MuonClusterBuilder>
 
-  # Generators
-  $<TARGET_OBJECTS:GenKernel>
-  $<TARGET_OBJECTS:filters>
-  $<TARGET_OBJECTS:evtgen>
+    # Generators
+    $<TARGET_OBJECTS:GenKernel>
+    $<TARGET_OBJECTS:filters>
+    $<TARGET_OBJECTS:evtgen>
 )
 
 #----------------------------------------------------------------------------
 # Link libraries
+#
+# CaloHit and MuonHit are now independent shared libraries.
+# Their dictionaries are attached to their respective libraries.
+#----------------------------------------------------------------------------
 target_link_libraries(lorenzetti
+    PRIVATE
+    CaloHit
+    MuonHit
     ${ROOT_LIBRARIES}
     ${ROOT_COMPONENT_LIBRARIES}
     ${PYTHON_LIBRARIES}
@@ -232,11 +242,22 @@ target_link_libraries(lorenzetti
     ${GEOMODEL_LIBRARIES}
 )
 
+#----------------------------------------------------------------------------
+# Include directories for main library
+target_include_directories(lorenzetti PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/events
+    ${ROOT_INCLUDE_DIRS}
+    ${Geant4_INCLUDE_DIRS}
+)
+
+#----------------------------------------------------------------------------
+# GeoModel RPATH
 if(GEOMODEL_LIBRARIES)
-  set_target_properties(lorenzetti PROPERTIES
-      BUILD_RPATH "${GEOMODEL_DIR}/lib"
-      INSTALL_RPATH "${GEOMODEL_DIR}/lib"
-  )
+    set_target_properties(lorenzetti PROPERTIES
+        BUILD_RPATH "${GEOMODEL_DIR}/lib"
+        INSTALL_RPATH "${GEOMODEL_DIR}/lib"
+    )
 endif()
 
 #----------------------------------------------------------------------------
@@ -246,3 +267,25 @@ message(STATUS "PYTHIA8_LIBRARIES: ${PYTHIA8_LIBRARIES}")
 message(STATUS "HEPMC_LIBRARIES: ${HEPMC_LIBRARIES}")
 message(STATUS "GEOMODEL_LIBRARIES: ${GEOMODEL_LIBRARIES}")
 
+foreach(alias MuonChamber MuonHit)
+    add_custom_command(TARGET lorenzetti POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+            liblorenzetti.so
+            $<TARGET_FILE_DIR:lorenzetti>/lib${alias}.so
+    )
+endforeach()
+
+set(LZT_ALIASES
+    CaloCell CaloCellBuilder CaloCluster CaloClusterBuilder CaloHit
+    CaloHitBuilder CaloRings CaloRingsBuilder Egamma EgammaBuilder
+    EventInfo G4Kernel GaugiKernel GenKernel Muon MuonBuilder
+    MuonCellBuilder MuonChamber MuonCluster MuonClusterBuilder MuonHit
+    RootStreamBuilder SpacePoint TruthParticle evtgen filters geometry)
+
+foreach(alias ${LZT_ALIASES})
+    add_custom_command(TARGET lorenzetti POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+            liblorenzetti.so
+            $<TARGET_FILE_DIR:lorenzetti>/lib${alias}.so
+    )
+endforeach()

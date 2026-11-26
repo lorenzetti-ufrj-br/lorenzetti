@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCell/MuonEnumeration.h
 // Descrição: Define os enums de enumeração usados pelo subsistema de câmara
 //            de múon:
 //              - MuonChamberType: MDT, RPC, TGC;

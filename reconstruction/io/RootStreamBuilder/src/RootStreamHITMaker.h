@@ -21,7 +21,7 @@ namespace Gaugi {
 /**
  * @class RootStreamHITMaker
  * @brief Algorithm to stream Geant4 Hits to a ROOT file.
- * 
+ *
  * Validates and writes energy deposits (Hits), truth particles, and seeds
  * to a persistent file. This output serves as input for the Digitization step.
  *
@@ -54,7 +54,7 @@ private:
   StatusCode serialize( SG::EventContext &ctx ) const;
 
   // Função auxiliar para verificar se hit está em RoI (aditiva)
-  bool isHitInRoI(float hit_eta, float hit_phi, 
+  bool isHitInRoI(float hit_eta, float hit_phi,
                   const std::vector<float>& particle_etas,
                   const std::vector<float>& particle_phis,
                   float etaWindow, float phiWindow) const;
@@ -86,7 +86,7 @@ private:
   std::string m_outputEventKey;
   std::string m_outputTruthKey;
   std::string m_outputSeedsKey;
-  
+
   int m_outputLevel;
   std::string m_ntupleName;
   bool m_onlyRoI;

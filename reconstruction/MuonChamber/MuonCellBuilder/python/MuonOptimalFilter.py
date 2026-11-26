@@ -1,5 +1,4 @@
 # ============================================================================
-# Arquivo: MuonOptimalFilter.py
 # Descrição: Wrappers Python para dois algoritmos C++ de filtro ótimo usados
 #            na reconstrução de muon:
 #

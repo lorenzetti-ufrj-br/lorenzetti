@@ -1,5 +1,4 @@
 // ============================================================================
-// Arquivo: MuonCell/MuonChamberDetDescriptor.h
 // Descrição: Declaração da classe xAOD::MuonChamberDescriptor, que representa
 //            a geometria e as propriedades de uma célula de câmara de múon no
 //            EDM. Inclui:
