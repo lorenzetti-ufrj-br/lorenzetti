@@ -6,27 +6,28 @@
 
 namespace generator {
 
+  // Selects events with a J/psi decaying to l+ l- (muons and/or electrons)
+  // with both leptons inside the eta/pT acceptance.
   class Jpsi : public IAlgorithm
   {
     public:
-    
+
       Jpsi(const std::string& name, IGenerator* gen);
       ~Jpsi();
-  
+
       virtual StatusCode initialize() override;
       virtual StatusCode execute(Event& ctx) override;
       virtual StatusCode finalize() override;
-  
-    protected:  // Mudado de private para protected
+
+    protected:
+
+      bool isSelectedLepton(int abs_pid) const;
+
       float m_minPt;
       float m_etaMax;
-      bool m_zeroVertexParticles;
-      
-      // Helper para verificar se é um lépton válido (múon ou elétron)
-      bool isValidLepton(int pdgId);
-      
-      // Helper para obter o nome do lépton
-      const char* getLeptonName(int pdgId);
+      bool  m_zeroVertexParticles;
+      bool  m_enableMuons;
+      bool  m_enableElectrons;
   };
 
 }
