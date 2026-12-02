@@ -14,7 +14,15 @@ from CaloHitBuilder         import CaloHitBuilder
 from RootStreamBuilder      import RootStreamHITMaker
 
 from geometry import DetectorConstruction_v1, DetectorConstruction_v2
-from reco import update_args_from_file,merge_args_from_file
+from reco import update_args_from_file, merge_args_from_file
+
+
+try:
+    from MuonHitBuilder import MuonHitBuilder
+    HAS_MUON_HIT_BUILDER = True
+except ImportError:
+    MuonHitBuilder = None
+    HAS_MUON_HIT_BUILDER = False
 
 
 """
@@ -23,7 +31,7 @@ Purpose: Runs the full Geant4 simulation step in the Lorenzetti framework.
          Reads generated event files (EVT), simulates particle interactions with the detector,
          and produces Hit files (HIT).
 Usage:
-    simu_trf.py -i input.EVT.root -o output.HIT.root -nt <threads>
+    simu_trf.py -i input.EVT.root -o output.HIT.root -nt <threads> [--systems {calorimeter,muon,atlas}]
 """
 
 def parse_args():
@@ -280,7 +288,7 @@ def parse_args():
                              "vessel; LAr calorimeter TDR, CERN/LHCC 96-41, fig. 3-2. Needs --tile-atlas-itc. "
                              "Simulation only (the cells do not change). On by default with --detector v2 (--no-atlas-barrel-cryostat switches it off), off with v1.")
     parser.add_argument('-t', '--timeout', action='store',
-                        dest='timeout', required=False, type=int, default=240,
+                        dest='timeout', required=False, type=int, default=10,
                         help="Event timeout in minutes")
     parser.add_argument('-l', '--output-level', action='store',
                         dest='output_level', required=False,
@@ -297,7 +305,7 @@ def parse_args():
                         help="The postexec command")
     parser.add_argument('--save-all-hits', action='store_true',
                         dest='save_all_hits', required=False,
-                        help="Save all hits into the output file.")
+                        help="Save hits without the RootStreamHITMaker RoI restriction (including muon hits when --systems muon/atlas is selected).")
     parser.add_argument('--free-running-hits', action='store_true',
                         dest='free_running_hits', required=False,
                         help="Write the tile and LAr hits in the layout of the ATLAS HITS ntuple (tree CollectionTree: "
@@ -332,6 +340,22 @@ def parse_args():
     parser.add_argument('--dry-run', action='store_true',
                         dest='dry_run', required=False,
                         help="Run the script without executing the main logic.")
+
+    # ===== SISTEMAS DE DETECÇÃO =====
+    parser.add_argument('--systems', action='store',
+                        dest='systems', required=False,
+                        type=str, default='calorimeter',
+                        choices=['calorimeter', 'muon', 'atlas'],
+                        help="Which detector systems produce hits in this job. "
+                             "'calorimeter' (default): only CaloHitBuilder (the official behavior). "
+                             "'muon': only MuonHitBuilder (calorimeter disabled). "
+                             "'atlas': CaloHitBuilder + MuonHitBuilder (both systems). "
+                             "This is orthogonal to --detector v1/v2 (geometry) and to --free-running-hits "
+                             "(output format). The 'muon' and 'atlas' modes require the MuonHitBuilder module "
+                             "to be importable (reconstruction/MuonChamber/MuonCellBuilder/python on PYTHONPATH). "
+                             "It does NOT filter particles: electrons, muons, etc. are all still simulated "
+                             "as given by the input event file.")
+
     return merge_args_from_file(parser)
 
 
@@ -386,14 +410,15 @@ def main(logging_level: str,
          number_of_events: int,
          number_of_threads: int,
          dry_run: bool,
+         systems: str = 'calorimeter',
          ):
     """
     Main function to drive the Geant4 simulation.
 
     Constructs the simulation environment using `ComponentAccumulator`:
-    1. Initializes Detector Construction (DetectorConstruction_v1).
+    1. Initializes Detector Construction (DetectorConstruction_v1 or v2).
     2. Sets up the Event Reader to stream events from input.
-    3. Configures the CaloHitBuilder to collect energy deposits.
+    3. Configures the CaloHitBuilder and/or the MuonHitBuilder, depending on `systems`.
     4. Merges components and executes the run loop.
 
     Args:
@@ -432,6 +457,9 @@ def main(logging_level: str,
         number_of_events (int): Number of events to process.
         number_of_threads (int): Number of Geant4 threads.
         dry_run (bool): If True, sets up but does not execute the run.
+        systems (str): Which detector systems produce hits: 'calorimeter' (default),
+                       'muon' or 'atlas' (both). Orthogonal to the detector geometry and to
+                       the free-running output format. Does NOT filter particles.
     """
 
     if isinstance(input_file, Path):
@@ -439,11 +467,19 @@ def main(logging_level: str,
     if isinstance(output_file, Path):
         output_file = str(output_file)
 
-    
+    # ===== SISTEMAS DE DETECÇÃO =====
+    enable_calorimeter = systems in ('calorimeter', 'atlas')
+    enable_muon_system = systems in ('muon', 'atlas')
+    if enable_muon_system and not HAS_MUON_HIT_BUILDER:
+        raise ImportError(
+            "--systems '%s' requested, but MuonHitBuilder could not be imported. "
+            "Make sure reconstruction/MuonChamber/MuonCellBuilder/python is on PYTHONPATH." % systems
+        )
+
     outputLevel = LoggingLevel.toC(logging_level)
     exec(pre_init)
 
-    acc = ComponentAccumulator("ComponentAccumulator", 
+    acc = ComponentAccumulator("ComponentAccumulator",
                                (DetectorConstruction_v2( "ATLAS", UseMagneticField=enable_magnetic_field,
                                                         UseSolenoidField=enable_solenoid_field,
                                                         TileAtlasGeometry=tile_atlas_geometry,
@@ -473,7 +509,7 @@ def main(logging_level: str,
                                 if detector == 'v2' else DetectorConstruction_v1( "ATLAS", UseMagneticField=enable_magnetic_field)),
                                NumberOfThreads=number_of_threads,
                                OutputFile=output_file,
-                               Timeout=timeout * MINUTES,
+                               Timeout=int(timeout * MINUTES) if isinstance(MINUTES, int) else int(timeout * 60),
                                NeutronTimeCut=neutron_time_cut,
                                FastSimulation=(atlas_fcal_frozen_showers or atlas_run4),
                                AtlasG4=atlas_g4)
@@ -484,42 +520,70 @@ def main(logging_level: str,
                       OutputTruthKey=recordable("Particles"),
                       OutputSeedKey=recordable("Seeds"),
                       )
-    calorimeter = CaloHitBuilder("CaloHitBuilder",
-                                 HistogramPath="Expert/Hits",
-                                 OutputLevel=outputLevel,
-                                 OutputHitsKey=recordable("Hits"),
-                                 ActiveEnergyOnly=active_energy_only,
-                                 BirksLaw=birks_law,
-                                 AtlasHitTime=atlas_hit_time,
-                                 TileDualReadout=tile_dual_readout,
-                                 FreeRunningHits=free_running_hits,
-                                 FreeRunningBinning=free_running_binning,
-                                 FreeRunningNtupleName=("FreeRunningTree" if free_running_keep_hits else "CollectionTree"),
-                                 FreeRunningAtlasFormat=free_running_atlas_format,
-                                 EmecChargeCollection=atlas_emec_charge_collection,
-                                 EmecChargeTables=atlas_emec_tables,
-                                 EmecChargeFieldMap=atlas_emec_field_map,
-                                 EmecChargeHVMap=atlas_emec_hv_map,
-                                 InputEventKey=recordable("Events")
-                                 )
-    
+
     gun.merge(acc)
-    calorimeter.merge(acc)
+
+    # ===== CALORÍMETRO =====
+    if enable_calorimeter:
+        calorimeter = CaloHitBuilder("CaloHitBuilder",
+                                     HistogramPath="Expert/Hits",
+                                     OutputLevel=outputLevel,
+                                     OutputHitsKey=recordable("Hits"),
+                                     ActiveEnergyOnly=active_energy_only,
+                                     BirksLaw=birks_law,
+                                     AtlasHitTime=atlas_hit_time,
+                                     TileDualReadout=tile_dual_readout,
+                                     FreeRunningHits=free_running_hits,
+                                     FreeRunningBinning=free_running_binning,
+                                     FreeRunningNtupleName=("FreeRunningTree" if free_running_keep_hits else "CollectionTree"),
+                                     FreeRunningAtlasFormat=free_running_atlas_format,
+                                     EmecChargeCollection=atlas_emec_charge_collection,
+                                     EmecChargeTables=atlas_emec_tables,
+                                     EmecChargeFieldMap=atlas_emec_field_map,
+                                     EmecChargeHVMap=atlas_emec_hv_map,
+                                     InputEventKey=recordable("Events")
+                                     )
+        calorimeter.merge(acc)
+
+    # ===== CÂMARA DE MÚONS =====
+    if enable_muon_system:
+        muon_builder = MuonHitBuilder("MuonHitBuilder",
+                                      InputEventKey=recordable("Events"),
+                                      OutputHitsKey=recordable("MuonHits"),
+                                      HistogramPath="Expert/MuonHits",
+                                      OutputLevel=outputLevel)
+        muon_builder.merge(acc)
+
+    # ===== WRITER DE HITS =====
+    # O RootStreamHITMaker deve ser criado sempre que houver qualquer sistema
+    # que produza hits (calorímetro e/ou múon). Ele é omitido apenas quando
+    # --free-running-hits é usado sem --free-running-keep-hits (o stream
+    # padrão HIT é substituído pelo formato ATLAS).
     if free_running_hits and not free_running_keep_hits:
-        # only the free-running hits (CaloFreeRunningHitWriter, added by the CaloHitBuilder)
         HIT = None
+    elif enable_calorimeter or enable_muon_system:
+        hit_kwargs = dict(
+            OutputLevel=outputLevel,
+            OnlyRoI=not save_all_hits,
+            InputEventKey=recordable("Events"),
+            InputTruthKey=recordable("Particles"),
+            InputSeedsKey=recordable("Seeds"),
+        )
+        if enable_calorimeter:
+            hit_kwargs["InputHitsKey"] = recordable("Hits")
+        if enable_muon_system:
+            hit_kwargs["InputMuonHitsKey"] = recordable("MuonHits")
+            hit_kwargs["OutputMuonHitsKey"] = recordable("MuonHits")
+            hit_kwargs["EnableMuonOutput"] = True
+        else:
+            hit_kwargs["EnableMuonOutput"] = False
+        HIT = RootStreamHITMaker("RootStreamHITMaker", **hit_kwargs)
     else:
-        HIT = RootStreamHITMaker("RootStreamHITMaker",
-                                 OutputLevel=outputLevel,
-                                 OnlyRoI= not save_all_hits,
-                                 InputHitsKey=recordable("Hits"),
-                                 InputEventKey=recordable("Events"),
-                                 InputTruthKey=recordable("Particles"),
-                                 InputSeedsKey=recordable("Seeds"),
-                                 )
+        HIT = None
+
     if HIT is not None:
         acc += HIT
-    
+
     exec(pre_exec)
     if not dry_run:
         acc.run(number_of_events)
@@ -546,7 +610,6 @@ def keep_only_collection_tree(path):
     os.replace(tmp, path)
 
 
-
 if __name__ == "__main__":
     parser=parse_args()
     if len(sys.argv) == 1:
@@ -558,7 +621,7 @@ if __name__ == "__main__":
     if Path(args.input_file).is_dir():
         raise IsADirectoryError(f"Input file '{args.input_file}' was expected to be a file, "
                                  "but it is a directory. Please provide a list of files instead.")
-    
+
     args = update_args_from_file(args)
     # defaults of the ATLAS options (F41, 05/11/2026): on with --detector v2, off with v1 (the geometry of the collaboration)
     atlas_options = ['enable_solenoid_field', 'tile_atlas_geometry', 'tile_atlas_cells', 'atlas_material_in_front', 'tile_atlas_itc', 'atlas_emb', 'atlas_emb_cells', 'atlas_hec', 'atlas_emec', 'atlas_fcal', 'atlas_fcal_cells', 'atlas_fcal_frozen_showers', 'atlas_g4', 'tile_atlas_gap', 'atlas_endcap_cryostat', 'atlas_barrel_cryostat', 'atlas_run4', 'atlas_forward_shielding', 'atlas_full_field', 'atlas_barrel_gap_services', 'tile_atlas_run4', 'atlas_emec_argon_fraction']
@@ -667,8 +730,21 @@ if __name__ == "__main__":
         parser.error("--atlas-emec-argon-fraction needs --atlas-emec")
     if args.tile_atlas_run4 and not (args.atlas_run4 and args.tile_atlas_gap):
         parser.error("--tile-atlas-run4 needs --atlas-run4 and --tile-atlas-gap")
+
+    # ===== SISTEMAS: validação cruzada =====
+    if args.systems in ('muon', 'atlas') and not HAS_MUON_HIT_BUILDER:
+        parser.error("--systems %s requires the MuonHitBuilder module "
+                     "(reconstruction/MuonChamber/MuonCellBuilder/python on PYTHONPATH)" % args.systems)
+    if args.systems == 'muon':
+        if args.free_running_hits:
+            parser.error("--systems muon cannot be combined with --free-running-hits "
+                         "(the free-running writer is a calorimeter writer)")
+        if args.free_running_keep_hits:
+            parser.error("--systems muon does not support --free-running-keep-hits (no calorimeter hits)")
+
     print(f"output file: {args.output_file}")
     print(f"number of threads: {args.number_of_threads}")
+    print(f"systems: {args.systems}")
 
     main(
              logging_level         = args.output_level,
@@ -723,7 +799,5 @@ if __name__ == "__main__":
              number_of_events      = args.number_of_events,
              number_of_threads     = args.number_of_threads,
              dry_run               = args.dry_run,
+             systems               = args.systems,
         )
-
-
-

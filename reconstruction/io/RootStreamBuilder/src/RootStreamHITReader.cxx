@@ -1,226 +1,304 @@
-
-
-#include "CaloHit/CaloHitContainer.h"
-#include "EventInfo/EventInfoContainer.h"
-#include "TruthParticle/TruthParticleContainer.h"
+#include "RootStreamHITReader.h"
 
 #include "CaloHit/CaloHitConverter.h"
+#include "MuonHit/MuonHitConverter.h"
 #include "EventInfo/EventInfoConverter.h"
 #include "TruthParticle/TruthParticleConverter.h"
 #include "EventInfo/SeedConverter.h"
 
-#include "RootStreamHITReader.h"
 #include "GaugiKernel/EDM.h"
 
-
-using namespace SG;
 using namespace Gaugi;
+using namespace SG;
 
+//=====================================================================
 
-
-/**
- * @class RootStreamHITReader
- * @brief Reads Hit data from a ROOT file.
- * 
- * Reconstructs `xAOD::CaloHit`, `xAOD::EventInfo`, `xAOD::TruthParticle`, and
- * `xAOD::Seed` objects from the persistent data and records them in StoreGate.
- */
-RootStreamHITReader::RootStreamHITReader( std::string name ) : 
+RootStreamHITReader::RootStreamHITReader( std::string name ) :
   IMsgService(name),
   Algorithm()
 {
-  declareProperty( "InputFile"          , m_inputFile=""                    );
-  declareProperty( "OutputEventKey"     , m_eventKey="EventInfo"            );
-  declareProperty( "OutputTruthKey"     , m_truthKey="Particles"            );
-  declareProperty( "OutputHitsKey"      , m_hitsKey="Hits"                  );
-  declareProperty( "OutputSeedsKey"     , m_seedsKey="Seeds"                );
-  declareProperty( "OutputLevel"        , m_outputLevel=1                   );
-  declareProperty( "NtupleName"         , m_ntupleName="CollectionTree"     );
+  declareProperty( "InputFile"         , m_inputFile        = "" );
+  declareProperty( "OutputEventKey"    , m_eventKey         = "EventInfo" );
+  declareProperty( "OutputTruthKey"    , m_truthKey         = "Particles" );
+  declareProperty( "OutputCaloHitsKey" , m_caloHitsKey      = "CaloHits" );
+  declareProperty( "OutputMuonHitsKey" , m_muonHitsKey      = "MuonHits" );
+  declareProperty( "OutputSeedsKey"    , m_seedsKey         = "Seeds" );
+  declareProperty( "NtupleName"        , m_ntupleName       = "CollectionTree" );
+  declareProperty( "OutputLevel"       , m_outputLevel      = 1 );
+  declareProperty( "EnableMuonInput"   , m_enableMuonInput  = true );
 }
 
-//!=====================================================================
+//=====================================================================
 
-RootStreamHITReader::~RootStreamHITReader()
-{}
+RootStreamHITReader::~RootStreamHITReader() {}
 
-//!=====================================================================
+//=====================================================================
 
 StatusCode RootStreamHITReader::initialize()
 {
   CHECK_INIT();
-  //setMsgLevel(m_outputLevel);
   return StatusCode::SUCCESS;
 }
 
-//!=====================================================================
+//=====================================================================
 
 StatusCode RootStreamHITReader::finalize()
 {
   return StatusCode::SUCCESS;
 }
 
-//!=====================================================================
+//=====================================================================
 
 StatusCode RootStreamHITReader::bookHistograms( EventContext &ctx ) const
 {
-  MSG_DEBUG("Reading file " << m_inputFile);
+  MSG_INFO( "Opening input file " << m_inputFile );
   auto store = ctx.getStoreGateSvc();
-  TFile *file = new TFile(m_inputFile.c_str(), "read");
+
+  TFile* file = new TFile( m_inputFile.c_str(), "READ" );
+  if (!file || file->IsZombie()) {
+    MSG_ERROR( "Failed to open input file: " << m_inputFile );
+    return StatusCode::FAILURE;
+  }
+  
   store->decorate( "events", file );
-  return StatusCode::SUCCESS; 
+
+  return StatusCode::SUCCESS;
 }
 
-//!=====================================================================
+//=====================================================================
 
-StatusCode RootStreamHITReader::pre_execute( EventContext &/*ctx*/ ) const
+StatusCode RootStreamHITReader::pre_execute( EventContext& ) const
 {
   return StatusCode::SUCCESS;
 }
 
-//!=====================================================================
+//=====================================================================
 
-StatusCode RootStreamHITReader::execute( EventContext &/*ctx*/, const G4Step * /*step*/ ) const
+StatusCode RootStreamHITReader::execute( EventContext&, const G4Step* ) const
 {
   return StatusCode::SUCCESS;
 }
 
-//!=====================================================================
+//=====================================================================
 
 StatusCode RootStreamHITReader::execute( EventContext &ctx, int evt ) const
 {
   return deserialize( evt, ctx );
 }
 
-//!=====================================================================
+//=====================================================================
 
-StatusCode RootStreamHITReader::post_execute( EventContext &/*ctx*/ ) const
+StatusCode RootStreamHITReader::post_execute( EventContext& ) const
 {
   return StatusCode::SUCCESS;
 }
 
-//!=====================================================================
+//=====================================================================
 
-StatusCode RootStreamHITReader::fillHistograms( EventContext &ctx ) const
+StatusCode RootStreamHITReader::fillHistograms( EventContext& ) const
 {
   return StatusCode::SUCCESS;
 }
 
-//!=====================================================================
+//=====================================================================
 
-
-/**
- * @brief Deserializes Hits and other objects.
- * 
- * Restores the full EventInfo, Seed, TruthParticle, and CaloHit containers
- * from the TTree entry.
- */
-StatusCode RootStreamHITReader::deserialize( int evt, EventContext &ctx ) const
+StatusCode
+RootStreamHITReader::deserialize( int evt, EventContext &ctx ) const
 {
-  std::vector<xAOD::CaloHit_t           > *collection_hits       = nullptr;
-  std::vector<xAOD::EventInfo_t         > *collection_event      = nullptr;
-  std::vector<xAOD::Seed_t              > *collection_seeds      = nullptr;
-  std::vector<xAOD::TruthParticle_t     > *collection_truth      = nullptr;
+  std::vector<xAOD::EventInfo_t>*      ev      = nullptr;
+  std::vector<xAOD::Seed_t>*           sd      = nullptr;
+  std::vector<xAOD::TruthParticle_t>*  tr      = nullptr;
+  std::vector<xAOD::CaloHit_t>*        caloHits= nullptr;
+  std::vector<xAOD::MuonHit_t>*        muonHits= nullptr;
 
-  MSG_DEBUG( "Link all branches..." );
-  
   auto store = ctx.getStoreGateSvc();
-  TFile *file = (TFile*)store->decorator("events");
-  TTree *tree = (TTree*)file->Get(m_ntupleName.c_str());
+  TFile* file = (TFile*) store->decorator("events");
+  
+  if (!file || file->IsZombie()) {
+    MSG_ERROR( "Invalid ROOT file" );
+    return StatusCode::FAILURE;
+  }
+  
+  TTree* tree = (TTree*) file->Get( m_ntupleName.c_str() );
+  
+  if (!tree) {
+    MSG_ERROR( "Failed to get tree: " << m_ntupleName );
+    return StatusCode::FAILURE;
+  }
 
-  InitBranch( tree, ("EventInfoContainer_"+m_eventKey).c_str()     , &collection_event     );
-  InitBranch( tree, ("SeedContainer_"+m_seedsKey).c_str()          , &collection_seeds     );
-  InitBranch( tree, ("TruthParticleContainer_"+m_truthKey).c_str() , &collection_truth     );
-  InitBranch( tree, ("CaloHitContainer_"+m_hitsKey).c_str()        , &collection_hits      );
+  // Inicializar branches conforme gravados no arquivo HIT
+
+   InitBranch( tree, "EventInfoContainer_Events", &ev );
+   InitBranch( tree, "SeedContainer_Seeds", &sd );
+   InitBranch( tree, "TruthParticleContainer_Particles", &tr );
+   InitBranch( tree, "CaloHitContainer_Hits", &caloHits );
+   InitBranch( tree, "MuonHitContainer_MuonHits", &muonHits );
+  if (tree->GetEntries() <= evt) {
+    MSG_ERROR( "Event " << evt << " out of range. Tree has only " << tree->GetEntries() << " entries." );
+    return StatusCode::FAILURE;
+  }
 
   tree->GetEntry( evt );
 
+  MSG_INFO( "Processing event " << evt 
+            << " with " << (caloHits ? caloHits->size() : 0) << " CaloHits"
+            << " and " << (muonHits ? muonHits->size() : 0) << " MuonHits" );
 
-  { // deserialize EventInfo
-    SG::WriteHandle<xAOD::TruthParticleContainer> container(m_truthKey, ctx);
-    container.record( std::unique_ptr<xAOD::TruthParticleContainer>(new xAOD::TruthParticleContainer()));
-
-    xAOD::TruthParticleConverter cnv;
-    for( auto& par_t : *collection_truth)
-    {
-      xAOD::TruthParticle  *par=nullptr;
-      cnv.convert(par_t, par);
-      MSG_DEBUG( "Particle seeded in eta = " << par->eta() << ", phi = " << par->phi());
-      container->push_back(par);
-    }
-  }
-
-
-  { // deserialize Seed
-    SG::WriteHandle<xAOD::SeedContainer> container(m_seedsKey, ctx);
-    container.record( std::unique_ptr<xAOD::SeedContainer>(new xAOD::SeedContainer()));
-
-    xAOD::SeedConverter cnv;
-    for( auto& seed_t : *collection_seeds)
-    {
-      xAOD::Seed  *seed=nullptr;
-      cnv.convert(seed_t, seed);
-      MSG_DEBUG( "Seed in eta = " << seed->eta() << ", phi = " << seed->phi());
-      container->push_back(seed);
-    }
-  }
-
-
-  { // deserialize EventInfo
-
-    SG::WriteHandle<xAOD::EventInfoContainer> container(m_eventKey, ctx);
-    container.record( std::unique_ptr<xAOD::EventInfoContainer>(new xAOD::EventInfoContainer()));
-    xAOD::EventInfo  *event=nullptr;
-    xAOD::EventInfoConverter cnv;
-    cnv.convert(  collection_event->at(0), event);
-    MSG_DEBUG( "EventNumber = " << event->eventNumber() << ", Avgmu = " << event->avgmu());
-    container->push_back(event);
-  }
-  
-
+  /* ================= EventInfo ================= */
   {
-    SG::WriteHandle<xAOD::CaloHitContainer> container(m_hitsKey, ctx);
-    container.record( std::unique_ptr<xAOD::CaloHitContainer>(new xAOD::CaloHitContainer()));
-    float etot=0;
-    for( auto &hit_t : *collection_hits )
-    {
-      xAOD::CaloHit *hit = nullptr;
-      xAOD::CaloHitConverter cnv;
-      cnv.convert(hit_t, hit); // alloc memory
-      container->push_back(hit);
-      etot+=hit->edep();
-    }
+    WriteHandle<xAOD::EventInfoContainer> h( m_eventKey, ctx );
+    h.record( std::make_unique<xAOD::EventInfoContainer>() );
 
-    MSG_DEBUG("Container hit size is " << container->size() << " and total energy " << etot << " MeV " );
+    if (ev && !ev->empty()) {
+      xAOD::EventInfo* e = nullptr;
+      xAOD::EventInfoConverter cnv;
+      cnv.convert( ev->at(0), e );
+      if (e) {
+        h->push_back( e );
+      } else {
+        MSG_WARNING( "Failed to convert EventInfo" );
+      }
+    } else {
+      MSG_WARNING( "No EventInfo found in ROOT file" );
+    }
   }
 
+  /* ================= Truth - COM AS NOVAS VARIÁVEIS ================= */
+  {
+    WriteHandle<xAOD::TruthParticleContainer> h( m_truthKey, ctx );
+    h.record( std::make_unique<xAOD::TruthParticleContainer>() );
 
+    if (tr && !tr->empty()) {
+      xAOD::TruthParticleConverter cnv;
+      for ( auto& t : *tr ) {
+        xAOD::TruthParticle* p = nullptr;
+        cnv.convert( t, p );
+        if (p) {
+          // ============================================================
+          // COPIAR AS NOVAS VARIÁVEIS DO TruthParticle_t PARA O TruthParticle
+          // ============================================================
+          // O TruthParticleConverter não copia as novas variáveis,
+          // então copiamos manualmente usando os setters.
+          p->set_pair_pdg1(t.pair_pdg1);
+          p->set_pair_pdg2(t.pair_pdg2);
+          p->set_pair_pt1(t.pair_pt1);
+          p->set_pair_pt2(t.pair_pt2);
+          p->set_pair_eta1(t.pair_eta1);
+          p->set_pair_eta2(t.pair_eta2);
+          p->set_pair_phi1(t.pair_phi1);
+          p->set_pair_phi2(t.pair_phi2);
+          p->set_pair_delta_eta(t.pair_delta_eta);
+          p->set_pair_delta_phi(t.pair_delta_phi);
+          p->set_pair_delta_R(t.pair_delta_R);
+          p->set_pair_mass(t.pair_mass);
+          p->set_pair_pt(t.pair_pt);
+          p->set_pair_eta(t.pair_eta);
+          p->set_pair_phi(t.pair_phi);
+          p->set_pair_seedid(t.pair_seedid);
+          
+          MSG_DEBUG( "Particle: pdg=" << p->pdgid() 
+                     << ", pair_mass=" << p->pair_mass() 
+                     << ", pair_delta_R=" << p->pair_delta_R() );
+          h->push_back( p );
+        }
+      }
+      MSG_INFO( "Converted " << h->size() << " TruthParticles with pair variables" );
+    } else {
+      MSG_INFO( "No TruthParticles found in event " << evt );
+    }
+  }
 
-  delete collection_hits      ;
-  delete collection_event     ;
-  delete collection_truth     ;
-  delete collection_seeds     ; 
-  
+  /* ================= Seeds ================= */
+  {
+    WriteHandle<xAOD::SeedContainer> h( m_seedsKey, ctx );
+    h.record( std::make_unique<xAOD::SeedContainer>() );
+
+    if (sd && !sd->empty()) {
+      xAOD::SeedConverter cnv;
+      for ( auto& s : *sd ) {
+        xAOD::Seed* o = nullptr;
+        cnv.convert( s, o );
+        if (o) {
+          h->push_back( o );
+        }
+      }
+    }
+  }
+
+  /* ================= CaloHits ================= */
+  if ( caloHits && !caloHits->empty() ) {
+    int caloHitCount = 0;
+    
+    // Criar container para CaloHits
+    WriteHandle<xAOD::CaloHitContainer> caloHits_h( m_caloHitsKey, ctx );
+    caloHits_h.record( std::make_unique<xAOD::CaloHitContainer>() );
+    
+    xAOD::CaloHitConverter caloCnv;
+
+    for ( auto& caloHit_t : *caloHits ) {
+      try {
+        xAOD::CaloHit* caloHit = nullptr;
+        if (caloCnv.convert( caloHit_t, caloHit )) {
+          if (caloHit) {
+            caloHits_h->push_back( caloHit );
+            caloHitCount++;
+          }
+        } else {
+          MSG_WARNING( "Failed to convert CaloHit (converter returned false)" );
+        }
+      } catch (const std::exception& e) {
+        MSG_WARNING( "Failed to convert CaloHit: " << e.what() );
+      }
+    }
+    
+    MSG_INFO( "Converted " << caloHitCount << " CaloHits" );
+  } else {
+    MSG_INFO( "No CaloHits found in event " << evt );
+  }
+
+  /* ================= MuonHits ================= */
+  if ( m_enableMuonInput && muonHits && !muonHits->empty() ) {
+    int muonHitCount = 0;
+    
+    // Criar container para MuonHits
+    WriteHandle<xAOD::MuonHitContainer> muonHits_h( m_muonHitsKey, ctx );
+    muonHits_h.record( std::make_unique<xAOD::MuonHitContainer>() );
+    
+    xAOD::MuonHitConverter muonCnv;
+
+    for ( auto& muonHit_t : *muonHits ) {
+      try {
+        xAOD::MuonHit* muonHit = nullptr;
+        if (muonCnv.convert( muonHit_t, muonHit )) {
+          if (muonHit) {
+            muonHits_h->push_back( muonHit );
+            muonHitCount++;
+          }
+        } else {
+          MSG_WARNING( "Failed to convert MuonHit (converter returned false)" );
+        }
+      } catch (const std::exception& e) {
+        MSG_WARNING( "Failed to convert MuonHit: " << e.what() );
+      }
+    }
+    
+    MSG_INFO( "Converted " << muonHitCount << " MuonHits" );
+  } else if ( m_enableMuonInput && (!muonHits || muonHits->empty()) ) {
+    MSG_INFO( "No MuonHits found in event " << evt );
+  }
+
   return StatusCode::SUCCESS;
- 
 }
 
-//!=====================================================================
+//=====================================================================
 
 template <class T>
-void RootStreamHITReader::InitBranch(TTree* fChain, std::string branch_name, T* param) const
+void RootStreamHITReader::InitBranch( TTree* tree, std::string name, T* ptr ) const
 {
-  std::string bname = branch_name;
-  if (fChain->GetAlias(bname.c_str()))
-     bname = std::string(fChain->GetAlias(bname.c_str()));
-
-  if (!fChain->FindBranch(bname.c_str()) ) {
-    MSG_WARNING( "unknown branch " << bname );
+  if ( !tree->FindBranch( name.c_str() ) ) {
+    MSG_WARNING( "Branch not found: " << name );
     return;
   }
-  fChain->SetBranchStatus(bname.c_str(), 1.);
-  fChain->SetBranchAddress(bname.c_str(), param);
+  tree->SetBranchStatus ( name.c_str(), 1 );
+  tree->SetBranchAddress( name.c_str(), ptr );
 }
-
-//!=====================================================================
-
-

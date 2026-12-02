@@ -1,0 +1,22 @@
+Main:numberOfEvents = 100
+Main:timesAllowErrors = 3
+Init:showChangedSettings = on
+Init:showChangedParticleData = on
+Next:numberCount = 10
+Next:numberShowInfo = 1
+Next:numberShowProcess = 1
+Next:numberShowEvent = 1
+
+! pp at 14 TeV
+Beams:idA = 2212
+Beams:idB = 2212
+Beams:eCM = 14000.
+
+! Direct J/psi production
+Charmonium:all = on
+PhaseSpace:pTHatMin = 4.0
+
+! J/psi decays only to e+e- and mu+mu-
+443:onMode = off
+443:onIfMatch = 11 -11
+443:onIfMatch = 13 -13
