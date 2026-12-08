@@ -4,7 +4,6 @@ test_geo_kernel.py - Unit test suite for GeoKernel primitives, factory, and visu
 
 import os
 import sys
-import tempfile
 import unittest
 from unittest.mock import MagicMock
 
@@ -20,18 +19,19 @@ if "ROOT" not in sys.modules:
         sys.modules["ROOT"] = MagicMock()
 
 from CaloCell.CaloDefs import CaloSampling, Detector
+from GaugiKernel.DataPath import get_data_file, get_data_root, get_package_data_dir
+from magfield import MagFieldFlags
 from GeoKernel import (
     Plates,
     ProductionCuts,
     ReadoutSegment,
     CaloSamplingLayer,
     DeadMaterialVolume,
+    DetectorType,
     DetectorFlags,
     DetectorConstructionCfg,
     get_available_detectors,
     get_data_dir,
-    VectorPdfExporter,
-    CadReader,
 )
 
 try:
@@ -43,32 +43,38 @@ except ImportError:
 class TestGeoKernelPrimitives(unittest.TestCase):
     """Tests GeoKernel core data structures."""
 
+    def setUp(self):
+        DetectorFlags.reset()
+        MagFieldFlags.reset()
+
     def test_plates_enum(self):
         self.assertEqual(int(Plates.Horizontal), 0)
         self.assertEqual(int(Plates.Vertical), 1)
         self.assertEqual(int(Plates.Polycone), 2)
 
     def test_production_cuts_serialization(self):
-        cuts = ProductionCuts(ElectronCut=0.7, PositronCut=0.7, GammaCut=0.5, PhotonCut=0.5)
+        cuts = ProductionCuts(ElectronCut=0.7, PositronCut=0.7, GammaCut=0.5, ProtonCut=0.5)
         d = cuts.to_dict()
-        self.assertEqual(d["electron_cut"], 0.7)
-        self.assertEqual(d["gamma_cut"], 0.5)
+        self.assertEqual(d["electron"], 0.7)
+        self.assertEqual(d["gamma"], 0.5)
+        self.assertEqual(d["proton"], 0.5)
 
         restored = ProductionCuts.from_dict(d)
         self.assertEqual(restored.ElectronCut, 0.7)
         self.assertEqual(restored.GammaCut, 0.5)
+        self.assertEqual(restored.ProtonCut, 0.5)
 
     def test_readout_segment_serialization(self):
         seg = ReadoutSegment(
-            segment=1,
-            collection_key="Collection_EMEC1_1A",
-            delta_eta=0.025,
-            delta_phi=0.025,
-            eta_min=1.80,
-            eta_max=2.00,
-            noise_sigma=26.0,
-            shaper_file="pulseLar.dat",
-            phi_shift=0.0,
+            Segment=1,
+            CollectionKey="Collection_EMEC1_1A",
+            DeltaEta=0.025,
+            DeltaPhi=0.025,
+            EtaMin=1.80,
+            EtaMax=2.00,
+            Noise=26.0,
+            ShaperFile="pulseLar.dat",
+            PhiShift=0.0,
         )
         d = seg.to_dict()
         self.assertEqual(d["segment"], 1)
@@ -81,30 +87,42 @@ class TestGeoKernelPrimitives(unittest.TestCase):
         self.assertEqual(restored.EtaMax, 2.00)
         self.assertEqual(restored.Noise, 26.0)
 
-    def test_calo_sampling_layer_serialization(self):
+    def test_calo_sampling_layer_serialization_and_bins(self):
         layer = CaloSamplingLayer(
-            name="TestLayer",
-            collection_key="Collection_Test",
-            sampling=CaloSampling.EMB1,
-            detector=Detector.TTEM,
-            rmin=1500.0,
-            rmax=1596.0,
-            z_size=6330.0,
-            nof_layers=16,
-            absorber_thickness=1.51,
-            gap_thickness=4.49,
-            absorber_material="G4_Pb",
-            gap_material="liquidArgon",
-            plates=Plates.Horizontal,
-            delta_eta=0.003125,
-            delta_phi=0.02454,
-            noise_sigma=40.0,
-            shaper_file="pulseLar.dat",
+            Name="TestLayer",
+            CollectionKey="Collection_Test",
+            Sampling=CaloSampling.EMB1,
+            Detector=Detector.TTEM,
+            RMin=1500.0,
+            RMax=1596.0,
+            ZSize=6330.0,
+            NofLayers=16,
+            AbsorberThickness=1.51,
+            GapThickness=4.49,
+            AbsorberMaterial="G4_Pb",
+            GapMaterial="liquidArgon",
+            Plates=Plates.Horizontal,
+            DeltaEta=0.025,
+            DeltaPhi=0.09817477,
+            Noise=40.0,
+            ShaperFile="pulseLar.dat",
+            OFWeightsEnergy=[0.1, 0.2, 0.3, 0.2, 0.2],
+            OFWeightsTime=[0.0, 0.1, 0.0, -0.1, 0.0],
         )
         d = layer.to_dict()
         self.assertEqual(d["name"], "TestLayer")
-        self.assertEqual(d["sampling"], int(CaloSampling.EMB1))
-        self.assertEqual(d["geometry"]["r_min"], 1500.0)
+        self.assertEqual(d["plates"], "Horizontal")
+        self.assertEqual(d["geometry"]["rmin"], 1500.0)
+        self.assertEqual(d["geometry"]["rmax"], 1596.0)
+        self.assertEqual(d["materials"]["absorber"], "G4_Pb")
+        self.assertEqual(d["readout"]["sampling"], str(int(CaloSampling.EMB1)))
+        self.assertEqual(d["readout"]["shaper"], "pulseLar.dat")
+
+        # Computed readout bins & bounds
+        self.assertAlmostEqual(layer.ZMin, -3165.0)
+        self.assertAlmostEqual(layer.ZMax, 3165.0)
+        self.assertGreater(len(layer.EtaBins), 10)
+        self.assertGreater(len(layer.PhiBins), 10)
 
         restored = CaloSamplingLayer.from_dict(d)
         self.assertEqual(restored.Name, "TestLayer")
@@ -112,18 +130,37 @@ class TestGeoKernelPrimitives(unittest.TestCase):
         self.assertEqual(restored.r_min, 1500.0)
         self.assertEqual(restored.r_max, 1596.0)
         self.assertEqual(len(restored.readout_segments), 1)
+        self.assertEqual(len(restored.OFWeightsEnergy), 5)
+
+    def test_calo_sampling_layer_thickness_validation(self):
+        """Verifies radial thickness mismatch raises ValueError."""
+        with self.assertRaises(ValueError):
+            CaloSamplingLayer(
+                Name="BadEMB1",
+                CollectionKey="Collection_BadEMB1",
+                Sampling=CaloSampling.EMB1,
+                Detector=Detector.TTEM,
+                RMin=1500.0,
+                RMax=1575.0,
+                ZSize=6330.0,
+                NofLayers=16,
+                AbsorberThickness=1.53,
+                GapThickness=4.50,
+                Plates=Plates.Horizontal,
+            )
 
     def test_dead_material_volume_serialization(self):
         dm = DeadMaterialVolume(
-            name="DM::Cryo::Inner",
-            material="G4_Al",
-            rmin=1150.0,
-            rmax=1160.0,
-            z_size=5800.0,
-            in_solenoid_field=True,
+            Name="DM::Cryo::Inner",
+            AbsorberMaterial="G4_Al",
+            RMin=1150.0,
+            RMax=1160.0,
+            ZSize=5800.0,
+            InSolenoidField=True,
         )
         d = dm.to_dict()
         self.assertEqual(d["name"], "DM::Cryo::Inner")
+        self.assertEqual(d["geometry"]["rmin"], 1150.0)
         self.assertTrue(d["in_solenoid_field"])
 
         restored = DeadMaterialVolume.from_dict(d)
@@ -131,63 +168,86 @@ class TestGeoKernelPrimitives(unittest.TestCase):
         self.assertEqual(restored.r_min, 1150.0)
         self.assertTrue(restored.InSolenoidField)
 
-    def test_detector_factory_and_flags(self):
-        DetectorFlags.reset()
-        self.assertEqual(DetectorFlags.Version, "GALTIC")
+    def test_detector_type_enum_and_flags(self):
+        self.assertEqual(DetectorFlags.Detector, DetectorType.GALTIC)
+        self.assertEqual(DetectorFlags.Version, 1)
         detectors = get_available_detectors()
-        self.assertIn("GALTIC", detectors)
-        self.assertIn("ATLAS", detectors)
+        self.assertIn(DetectorType.GALTIC, detectors)
+        self.assertIn(DetectorType.ATLAS, detectors)
 
-    def test_detector_flags_defaults(self):
-        """Verifies DetectorFlags default values and reset."""
-        self.assertEqual(DetectorFlags.Version, "GALTIC")
-        DetectorFlags.Version = "ATLAS"
-        self.assertEqual(DetectorFlags.Version, "ATLAS")
+        self.assertEqual(DetectorType.fromstring("galtic"), DetectorType.GALTIC)
+        self.assertEqual(DetectorType.fromstring("ATLAS"), DetectorType.ATLAS)
+        with self.assertRaises(ValueError):
+            DetectorType.fromstring("v2")
+
+        DetectorFlags.Detector = DetectorType.ATLAS
+        DetectorFlags.Version = 2
+        self.assertEqual(DetectorFlags.to_dict(), {"Detector": "ATLAS", "Version": 2})
         DetectorFlags.reset()
-        self.assertEqual(DetectorFlags.Version, "GALTIC")
+        self.assertEqual(DetectorFlags.Detector, DetectorType.GALTIC)
+        self.assertEqual(DetectorFlags.Version, 1)
 
-    def test_construct_galtic_by_version(self):
-        """Constructs GALTIC via version='GALTIC'."""
+    def test_construct_galtic_versions(self):
+        """Constructs GALTIC Version=1 and Version=2 via DetectorType enum."""
         if GalticDetectorConstruction is not None:
-            det = DetectorConstructionCfg("TestGaltic", version="GALTIC")
-            self.assertIsInstance(det, GalticDetectorConstruction)
+            det1 = DetectorConstructionCfg("TestGalticV1", Detector=DetectorType.GALTIC, Version=1)
+            self.assertIsInstance(det1, GalticDetectorConstruction)
+            self.assertEqual(det1.Version, 1)
 
-    def test_v1_v2_rejected(self):
-        """Verifies that legacy 'v1' and 'v2' versions are rejected."""
-        with self.assertRaises(ValueError):
-            DetectorConstructionCfg("TestV1", version="v1")
-        with self.assertRaises(ValueError):
-            DetectorConstructionCfg("TestV2", version="v2")
+            det2 = DetectorConstructionCfg("TestGalticV2", Detector=DetectorType.GALTIC, Version=2)
+            self.assertIsInstance(det2, GalticDetectorConstruction)
+            self.assertEqual(det2.Version, 2)
 
-    def test_construct_galtic_by_detector_param(self):
-        """Constructs GALTIC via detector='GALTIC'."""
+    def test_magfield_flag_propagation(self):
+        """Verifies MagFieldFlags.EnableField propagates to GalticDetectorConstruction."""
         if GalticDetectorConstruction is not None:
-            det = DetectorConstructionCfg("TestParam", detector="GALTIC")
+            MagFieldFlags.EnableField = True
+            det = DetectorConstructionCfg(
+                Name="TestGalticMagField",
+                Detector=DetectorType.GALTIC,
+                Version=2,
+                CutOnPhi=True,
+                CheckOverlaps=False,
+            )
             self.assertIsInstance(det, GalticDetectorConstruction)
+            self.assertFalse(det.CheckOverlaps)
 
-    def test_construct_atlas_v1(self):
-        """Constructs ATLAS via atlas_version='v1'."""
+    def test_invalid_detector_and_version_rejected(self):
+        """Verifies that legacy strings ('v1', 'v2') and non-integer versions are rejected."""
+        with self.assertRaises(ValueError):
+            DetectorConstructionCfg("TestBadDet", Detector="v1")
+        with self.assertRaises(ValueError):
+            DetectorConstructionCfg("TestBadDet2", Detector="v2")
+        with self.assertRaises(ValueError):
+            DetectorConstructionCfg("TestStrVer", Detector=DetectorType.GALTIC, Version="v2")
+        with self.assertRaises(ValueError):
+            DetectorConstructionCfg("TestBoolVer", Detector=DetectorType.GALTIC, Version=True)
+        with self.assertRaises(ValueError):
+            DetectorConstructionCfg("TestOutOfRangeVer", Detector=DetectorType.GALTIC, Version=3)
+
+    def test_construct_atlas_versions(self):
+        """Constructs ATLAS Version=1 and Version=2 via DetectorType enum."""
         try:
             import ATLAS.v1
-            det = DetectorConstructionCfg("TestAtlasV1", detector="ATLAS", atlas_version="v1")
-            self.assertIsInstance(det, ATLAS.v1.DetectorConstruction)
+            det1 = DetectorConstructionCfg("TestAtlasV1", Detector=DetectorType.ATLAS, Version=1)
+            self.assertIsInstance(det1, ATLAS.v1.DetectorConstruction)
         except ImportError:
             pass
 
-    def test_construct_atlas_v2(self):
-        """Constructs ATLAS via atlas_version='v2'."""
         try:
             import ATLAS.v2
-            det = DetectorConstructionCfg("TestAtlasV2", detector="ATLAS", atlas_version="v2")
-            self.assertIsInstance(det, ATLAS.v2.DetectorConstruction)
+            det2 = DetectorConstructionCfg("TestAtlasV2", Detector=DetectorType.ATLAS, Version=2)
+            self.assertIsInstance(det2, ATLAS.v2.DetectorConstruction)
         except ImportError:
             pass
 
-    def test_data_dir(self):
+    def test_data_dir_and_data_path(self):
         d = get_data_dir()
         self.assertTrue(os.path.isdir(d))
         self.assertTrue(os.path.exists(os.path.join(d, "pulseLar.dat")))
         self.assertTrue(os.path.exists(os.path.join(d, "pulseTile.dat")))
+        self.assertTrue(get_package_data_dir("GALTIC").startswith(get_data_root()))
+        self.assertTrue(os.path.isfile(get_data_file(Package="GALTIC", Filename="pulseLar.dat")))
 
 
 if __name__ == "__main__":

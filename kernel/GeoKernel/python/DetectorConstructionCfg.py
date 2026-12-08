@@ -2,139 +2,99 @@
 DetectorConstructionCfg.py - Centralized factory function for detector instantiation in GeoKernel.
 """
 
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 import os
-from pathlib import Path
 
+from GaugiKernel.DataPath import get_data_root, get_package_data_dir
 from magfield import MagFieldFlags
-from GeoKernel.DetectorFlags import DetectorFlags
+from GeoKernel.DetectorFlags import DetectorFlags, DetectorType
 
 
-AVAILABLE_DETECTORS: Dict[str, str] = {
-    "GALTIC": "General Argon Liquid and Tile Integrated Calorimeter (Fast Parametric)",
-    "ATLAS": "Full High-Fidelity ATLAS Detector (v1 default / v2 modern JSON)",
-    "ATLAS_V1": "ATLAS Detector v1 (Imperative / GeoModel SQLite)",
-    "ATLAS_V2": "ATLAS Detector v2 (Modern Declarative JSON)",
+AVAILABLE_DETECTORS: Dict[DetectorType, str] = {
+    DetectorType.GALTIC: "General Argon Liquid and Tile Integrated Calorimeter (Version=1 canonical / Version=2 compact)",
+    DetectorType.ATLAS: "Full High-Fidelity ATLAS Detector (Version=1 GeoModel / Version=2 declarative JSON)",
 }
 
 
-def get_available_detectors() -> List[str]:
-    """Returns the list of registered detector names."""
+def get_available_detectors() -> List[DetectorType]:
+    """Returns the list of registered DetectorType enum values."""
     return list(AVAILABLE_DETECTORS.keys())
 
 
 def get_data_dir() -> str:
-    """Finds the canonical geometry data directory containing pulse calibration files."""
-    for p in (
-        os.environ.get("LORENZETTI_GEOMETRY_DATA_DIR"),
-        os.environ.get("LORENZETTI_GEOKERNEL_DATA_DIR"),
-        os.environ.get("LORENZETTI_GALTIC_DATA_DIR"),
+    """Returns the canonical geometry data directory from build/data (LORENZETTI_DATA_DIR)."""
+    repo_root = Path(__file__).resolve().parents[3]
+    for candidate in (
+        get_package_data_dir("GeoKernel"),
+        get_package_data_dir("GALTIC"),
+        get_package_data_dir("ATLAS"),
+        os.environ.get("LORENZETTI_GEOMETRY_DATA_DIR", ""),
+        get_data_root(),
+        str(repo_root.parent / "lorenzetti-files" / "calorimeter" / "pulses"),
         str(Path(__file__).resolve().parent.parent / "data"),
-        str(Path(__file__).resolve().parents[2] / "data" / "GeoKernel"),
-        str(Path(__file__).resolve().parents[2] / "geometry" / "GALTIC" / "data"),
-        str(Path(__file__).resolve().parents[2] / "geometry" / "ATLAS" / "data"),
     ):
-        if p and os.path.isdir(p):
-            return p
+        if candidate and os.path.isdir(candidate):
+            return candidate
     return ""
 
 
 def DetectorConstructionCfg(
-    name: str = "ATLAS",
-    version: Optional[str] = None,
-    detector: Optional[str] = None,
-    atlas_version: str = "v1",
+    Name: str = "ATLAS",
+    Detector: Optional[DetectorType] = None,
+    Version: Optional[int] = None,
     UseMagneticField: Optional[bool] = None,
     UseSolenoidField: Optional[bool] = None,
-    CutOnPhi: Optional[bool] = None,
-    GeometryFile: str = "",
-    geometry_file: Optional[str] = None,
-    check_overlaps: bool = False,
-    **kwargs: Any,
+    CutOnPhi: bool = False,
+    GeometryFile: Optional[str] = None,
+    CheckOverlaps: bool = False,
 ) -> Any:
     """Instantiates and returns the configured detector construction object."""
-    effective_name = detector or version or name
-
-    # Normalization
-    upper_name = effective_name.upper()
-    if upper_name in ("V1", "GEOV1", "V2", "GEOV2"):
+    resolved_version: int = DetectorFlags.Version if Version is None else Version
+    if not isinstance(resolved_version, int) or isinstance(resolved_version, bool) or resolved_version not in (1, 2):
         raise ValueError(
-            f"Legacy version '{effective_name}' is deprecated and rejected. "
-            f"Use version='GALTIC' or version='ATLAS' (with atlas_version='v1'/'v2')."
+            f"Unsupported Version={resolved_version!r}. Expected integer 1 or 2."
         )
-    elif upper_name == "GALTIC":
-        chosen = "GALTIC"
-    elif upper_name == "ATLAS":
-        chosen = "ATLAS"
-    elif upper_name == "ATLAS_V1":
-        chosen = "ATLAS_V1"
-    elif upper_name == "ATLAS_V2":
-        chosen = "ATLAS_V2"
-    else:
-        chosen = DetectorFlags.Version.upper()
 
-    geo_file = geometry_file if geometry_file is not None else GeometryFile
+    chosen: DetectorType = (
+        DetectorType.fromstring(Detector) if Detector is not None else DetectorFlags.Detector
+    )
 
-    if chosen == "GALTIC":
+    use_mag: bool = bool(UseMagneticField if UseMagneticField is not None else MagFieldFlags.EnableField)
+    use_sol: bool = bool(UseSolenoidField if UseSolenoidField is not None else MagFieldFlags.EnableSolenoidOnly)
+    cut_phi: bool = bool(CutOnPhi)
+
+    if chosen == DetectorType.GALTIC:
         from GALTIC import GalticDetectorConstruction
 
-        galtic_kwargs: Dict[str, Any] = {}
-        if UseMagneticField is not None:
-            galtic_kwargs["use_magnetic_field"] = UseMagneticField
-        if UseSolenoidField is not None:
-            galtic_kwargs["use_solenoid_field"] = UseSolenoidField
-        if CutOnPhi is not None:
-            galtic_kwargs["cut_on_phi"] = CutOnPhi
-        if geo_file:
-            galtic_kwargs["geometry_file"] = geo_file
-        if check_overlaps:
-            galtic_kwargs["check_overlaps"] = check_overlaps
+        return GalticDetectorConstruction(
+            Name=Name,
+            Version=resolved_version,
+            UseMagneticField=use_mag,
+            CutOnPhi=cut_phi,
+            GeometryFile=GeometryFile,
+            CheckOverlaps=bool(CheckOverlaps),
+        )
 
-        for k, v in kwargs.items():
-            galtic_kwargs[k] = v
-
-        return GalticDetectorConstruction(name, **galtic_kwargs)
-
-    elif chosen in ("ATLAS", "ATLAS_V1", "ATLAS_V2"):
-        target_version = atlas_version.lower()
-        if chosen == "ATLAS_V1":
-            target_version = "v1"
-        elif chosen == "ATLAS_V2":
-            target_version = "v2"
-
-        if target_version == "v2":
+    if chosen == DetectorType.ATLAS:
+        if resolved_version == 2:
             from ATLAS.v2 import AtlasDetectorConstruction
 
-            atlas_kwargs: Dict[str, Any] = {}
-            if UseMagneticField is not None:
-                atlas_kwargs["use_magnetic_field"] = UseMagneticField
-            if UseSolenoidField is not None:
-                atlas_kwargs["use_solenoid_field"] = UseSolenoidField
-            if CutOnPhi is not None:
-                atlas_kwargs["cut_on_phi"] = CutOnPhi
-            if geo_file:
-                atlas_kwargs["geometry_file"] = geo_file
-            if check_overlaps:
-                atlas_kwargs["check_overlaps"] = check_overlaps
+            return AtlasDetectorConstruction(
+                Name=Name,
+                UseMagneticField=use_mag,
+                UseSolenoidField=use_sol,
+                CutOnPhi=cut_phi,
+                GeometryFile=GeometryFile,
+            )
 
-            for k, v in kwargs.items():
-                atlas_kwargs[k] = v
+        from ATLAS.v1 import DetectorConstruction as AtlasDetectorConstructionV1
 
-            return AtlasDetectorConstruction(name, **atlas_kwargs)
-        else:
-            from ATLAS.v1 import DetectorConstruction as AtlasDetectorConstructionV1
+        return AtlasDetectorConstructionV1(
+            Name,
+            UseMagneticField=use_mag,
+            UseSolenoidField=use_sol,
+            CutOnPhi=cut_phi,
+        )
 
-            v1_kwargs: Dict[str, Any] = {}
-            if UseMagneticField is not None:
-                v1_kwargs["UseMagneticField"] = UseMagneticField
-            if UseSolenoidField is not None:
-                v1_kwargs["UseSolenoidField"] = UseSolenoidField
-            if CutOnPhi is not None:
-                v1_kwargs["CutOnPhi"] = CutOnPhi
-
-            for k, v in kwargs.items():
-                v1_kwargs[k] = v
-
-            return AtlasDetectorConstructionV1(name, **v1_kwargs)
-
-    raise ValueError(f"Unknown detector specification: {effective_name} (chosen: {chosen})")
+    raise ValueError(f"Unknown Detector specification: {Detector!r} (resolved: {chosen!r})")

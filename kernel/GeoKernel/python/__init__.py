@@ -3,7 +3,8 @@ GeoKernel - Central geometry kernel and foundational primitives for Lorenzetti.
 
 Provides:
   - Primitives: Plates, ProductionCuts, ReadoutSegment, CaloSamplingLayer, DeadMaterialVolume
-  - Factory: DetectorConstructionCfg, DetectorFlags, get_available_detectors, get_data_dir
+  - Helpers: compute_phi_bins, compute_eta_bins
+  - Factory: DetectorType, DetectorFlags, DetectorConstructionCfg, get_available_detectors, get_data_dir
   - Visualizer: VectorPdfExporter, CadReader, launch_visualizer, export_vector_pdf
 """
 
@@ -13,8 +14,10 @@ from GeoKernel.Layer import (
     ReadoutSegment,
     CaloSamplingLayer,
     DeadMaterialVolume,
+    compute_phi_bins,
+    compute_eta_bins,
 )
-from GeoKernel.DetectorFlags import DetectorFlags
+from GeoKernel.DetectorFlags import DetectorFlags, DetectorType
 from GeoKernel.DetectorConstructionCfg import (
     DetectorConstructionCfg,
     get_available_detectors,
@@ -33,6 +36,9 @@ __all__ = [
     "ReadoutSegment",
     "CaloSamplingLayer",
     "DeadMaterialVolume",
+    "compute_phi_bins",
+    "compute_eta_bins",
+    "DetectorType",
     "DetectorFlags",
     "DetectorConstructionCfg",
     "get_available_detectors",

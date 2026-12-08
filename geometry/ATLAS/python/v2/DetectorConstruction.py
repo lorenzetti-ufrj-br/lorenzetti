@@ -12,6 +12,7 @@ import ROOT
 from prettytable import PrettyTable
 
 from GaugiKernel import Configurable, Logger
+from GaugiKernel.DataPath import get_data_file
 from ATLAS.v2.Layer import CaloSamplingLayer, DeadMaterialVolume, Plates
 from ATLAS.v2.AtlasCfg import getAtlasAllSamplings, getAtlasAllDeadMaterials
 
@@ -19,10 +20,8 @@ __all__ = ["AtlasDetectorConstruction", "DetectorConstruction"]
 
 
 def _default_atlas_geo_file() -> str:
-    """Returns the default path to canonical atlas_geometry.json."""
-    return os.path.abspath(
-        os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data/atlas_geometry.json")
-    )
+    """Returns the default path to canonical atlas_geometry.json in build/data/ATLAS/."""
+    return get_data_file(Package="ATLAS", Filename="atlas_geometry.json")
 
 
 class AtlasDetectorConstruction(Configurable):
@@ -33,24 +32,21 @@ class AtlasDetectorConstruction(Configurable):
 
     def __init__(
         self,
-        name: str = "ATLAS",
+        Name: str = "ATLAS",
         UseMagneticField: bool = False,
         UseSolenoidField: bool = True,
         CutOnPhi: bool = False,
-        GeometryFile: str = "",
-        geometry_file: Optional[str] = None,
+        GeometryFile: Optional[str] = None,
     ) -> None:
         """Initializes AtlasDetectorConstruction."""
-        if geometry_file is not None:
-            self.geometry_file = geometry_file
-        elif GeometryFile:
+        if GeometryFile is not None:
             self.geometry_file = GeometryFile
         else:
             self.geometry_file = _default_atlas_geo_file()
 
         super().__init__(
             ROOT.ATLAS.DetectorConstruction_v2,
-            name,
+            Name,
             UseMagneticField=UseMagneticField,
             UseSolenoidField=UseSolenoidField,
             CutOnPhi=CutOnPhi,

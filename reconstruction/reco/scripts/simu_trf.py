@@ -16,7 +16,7 @@ from GaugiKernel.constants import MINUTES
 from G4Kernel import EventReader, ComponentAccumulator
 from RootStreamBuilder import recordable, clear_recorded_items, RootStreamHITMaker
 from CaloHitBuilder import CaloHitBuilder, CaloHitFlags, FreeRunningFlags
-from GeoKernel import DetectorConstructionCfg
+from GeoKernel import DetectorConstructionCfg, DetectorType
 from ATLAS import AtlasGeometryFlags
 from magfield import MagFieldFlags
 
@@ -28,7 +28,8 @@ def main(
     number_of_threads: Annotated[int, typer.Option("-nt", "--number-of-threads", help="Threads allocated per worker")] = 1,
     number_of_events: Annotated[int, typer.Option("--nov", "--number-of-events", help="The total number of events to run.")] = -1,
     output_level: Annotated[str, typer.Option("-l", "--output-level", help="The output level messenger.")] = "INFO",
-    detector: Annotated[str, typer.Option("--detector", help="Detector geometry ('GALTIC' or 'ATLAS').")] = "GALTIC",
+    detector: Annotated[DetectorType, typer.Option("--detector", case_sensitive=False, help="Detector geometry model.")] = DetectorType.GALTIC,
+    version: Annotated[int, typer.Option("--version", help="Detector geometry version (1 or 2).")] = 1,
     enable_magnetic_field: Annotated[bool, typer.Option("--enable-magnetic-field", help="Enable the magnetic field.")] = False,
     free_running_hits: Annotated[bool, typer.Option("--free-running-hits", help="Write hits in ATLAS HITS ntuple layout.")] = False,
     save_all_hits: Annotated[bool, typer.Option("--save-all-hits", help="Save all hits into the output file.")] = False,
@@ -54,12 +55,12 @@ def main(
     # 2. Executa pre_init (customizações do usuário via Python)
     exec(pre_init)
 
-    is_v2 = (detector.upper() in ["ATLAS", "V2"])
+    is_atlas = (detector == DetectorType.ATLAS)
 
     # 3. Resolve defaults e validações dos domínios
-    CaloHitFlags.apply_defaults(is_v2=is_v2)
-    FreeRunningFlags.apply_defaults(is_v2=is_v2)
-    if is_v2:
+    CaloHitFlags.apply_defaults(is_v2=is_atlas)
+    FreeRunningFlags.apply_defaults(is_v2=is_atlas)
+    if is_atlas:
         from AtlasCaloHitTools import validate_atlas_hit_flags
         try:
             validate_atlas_hit_flags(flags=CaloHitFlags, fr_flags=FreeRunningFlags, geo_flags=AtlasGeometryFlags)
@@ -67,7 +68,7 @@ def main(
             raise typer.BadParameter(str(e))
 
     # 4. Instancia a geometria via Factory Cfg
-    det = DetectorConstructionCfg("ATLAS", version=detector)
+    det = DetectorConstructionCfg(detector.value, Detector=detector, Version=version)
 
     gun = EventReader(
         "EventReader",
@@ -85,8 +86,8 @@ def main(
         OutputFile=output_file,
         Timeout=timeout * MINUTES,
         NeutronTimeCut=CaloHitFlags.NeutronTimeCut or 0.0,
-        FastSimulation=(AtlasGeometryFlags.AtlasFcalFrozenShowers or AtlasGeometryFlags.AtlasRun4) if is_v2 else False,
-        AtlasG4=AtlasGeometryFlags.AtlasG4 if is_v2 else False,
+        FastSimulation=(AtlasGeometryFlags.AtlasFcalFrozenShowers or AtlasGeometryFlags.AtlasRun4) if is_atlas else False,
+        AtlasG4=AtlasGeometryFlags.AtlasG4 if is_atlas else False,
     )
 
     calorimeter = CaloHitBuilder(

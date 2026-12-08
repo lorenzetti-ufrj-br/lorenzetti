@@ -11,54 +11,62 @@ import os
 import ROOT
 from prettytable import PrettyTable
 
-from GaugiKernel import Configurable, Logger
+from GaugiKernel import Configurable
+from GaugiKernel.DataPath import get_data_file
 from GALTIC.Layer import CaloSamplingLayer, DeadMaterialVolume, Plates
-from GALTIC.GalticCfg import getGalticAllSamplings, getGalticAllDeadMaterials
 
 __all__ = ["GalticDetectorConstruction", "DetectorConstruction"]
 
 
-def _default_geo_file() -> str:
-    """Returns the default path to canonical galtic_geometry.json."""
-    return os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "../data/galtic_geometry.json")
-    )
+def _default_geo_file(Version: int = 1) -> str:
+    """Returns the canonical JSON path in build/data/GALTIC/ for Version (1 or 2)."""
+    if not isinstance(Version, int) or isinstance(Version, bool) or Version not in (1, 2):
+        raise ValueError(f"Unsupported GALTIC Version={Version!r}. Expected integer 1 or 2.")
+    filename = f"galtic_v{Version}_geometry.json"
+    return get_data_file(Package="GALTIC", Filename=filename)
 
 
 class GalticDetectorConstruction(Configurable):
     """
     Python orchestrator for the GALTIC calorimeter geometry.
-    Supports file-driven JSON geometry, backward-compatible compilation, and 3D visualization.
+    Supports file-driven JSON geometry, Version=1 and Version=2 configurations,
+    Geant4 compilation, and 3D visualization.
     """
 
     def __init__(
         self,
-        name: str = "ATLAS",
+        Name: str = "GALTIC",
+        Version: int = 1,
         UseMagneticField: bool = False,
         CutOnPhi: bool = False,
-        GeometryFile: str = "",
-        geometry_file: Optional[str] = None,
+        GeometryFile: Optional[str] = None,
+        CheckOverlaps: bool = True,
     ) -> None:
         """
         Initializes GalticDetectorConstruction.
 
         Args:
-            name: Instance name.
+            Name: Instance name.
+            Version: Geometry version integer (1 or 2).
             UseMagneticField: Whether to activate magnetic field.
             CutOnPhi: Restrict phi range.
-            GeometryFile: C++ property for the JSON geometry file path.
-            geometry_file: Optional path to JSON geometry to load directly.
+            GeometryFile: Optional path to JSON geometry file. Pass "" to force programmatic build.
+            CheckOverlaps: Whether to enable Geant4 overlap checking.
         """
-        if geometry_file is not None:
-            self.geometry_file = geometry_file
-        elif GeometryFile:
+        if not isinstance(Version, int) or isinstance(Version, bool) or Version not in (1, 2):
+            raise ValueError(f"Unsupported GALTIC Version={Version!r}. Expected integer 1 or 2.")
+
+        self.Version: int = Version
+        self.CheckOverlaps: bool = bool(CheckOverlaps)
+
+        if GeometryFile is not None:
             self.geometry_file = GeometryFile
         else:
-            self.geometry_file = _default_geo_file()
+            self.geometry_file = _default_geo_file(Version=self.Version)
 
         super().__init__(
             ROOT.DetectorConstruction_v1,
-            name,
+            Name,
             UseMagneticField=UseMagneticField,
             CutOnPhi=CutOnPhi,
             GeometryFile=self.geometry_file if os.path.isfile(self.geometry_file) else "",
@@ -70,6 +78,10 @@ class GalticDetectorConstruction(Configurable):
         if self.geometry_file and os.path.isfile(self.geometry_file):
             self.load(self.geometry_file)
         else:
+            if self.Version == 2:
+                from GALTIC.GalticCfg_v2 import getGalticAllSamplings, getGalticAllDeadMaterials
+            else:
+                from GALTIC.GalticCfg_v1 import getGalticAllSamplings, getGalticAllDeadMaterials
             self.samplings.extend(getGalticAllSamplings())
             self.dead_materials.extend(getGalticAllDeadMaterials())
 
@@ -90,9 +102,11 @@ class GalticDetectorConstruction(Configurable):
         """Returns geometry data serialized as a dictionary."""
         data: Dict[str, Any] = {
             "metadata": {
-                "version": "2.0",
+                "version": str(self.Version),
                 "detector": "GALTIC",
-                "description": "General Argon Liquid and Tile Integrated Calorimeter canonical specification",
+                "description": (
+                    "General Argon Liquid and Tile Integrated Calorimeter canonical specification"
+                ),
             },
             "volumes": [],
         }
@@ -139,7 +153,7 @@ class GalticDetectorConstruction(Configurable):
 
         for item in data.get("volumes", []):
             if "readout" in item and item["readout"] is not None:
-                self.samplings.append(CaloSamplingLayer.from_dict(item))
+                self.samplings.append(CaloSamplingLayer.from_dict(item, DataPackage="GALTIC"))
             else:
                 self.dead_materials.append(DeadMaterialVolume.from_dict(item))
 

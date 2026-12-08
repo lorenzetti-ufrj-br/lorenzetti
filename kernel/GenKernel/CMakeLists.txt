@@ -18,7 +18,13 @@ install(FILES ${HEADERS}  DESTINATION GenKernel)
 
 
 gaugi_install_python_modules( ${CMAKE_CURRENT_SOURCE_DIR}/python GenKernel)
-gaugi_install_data_modules( ${CMAKE_CURRENT_SOURCE_DIR}/data evtgen)
+gaugi_download( jet_config.cmnd             generator/pythia8/jet_config.cmnd )
+gaugi_download( llp_config.cmnd             generator/pythia8/llp_config.cmnd )
+gaugi_download( minbias_config.cmnd         generator/pythia8/minbias_config.cmnd )
+gaugi_download( minbias_jet_config.cmnd     generator/pythia8/minbias_jet_config.cmnd )
+gaugi_download( minbias_zee_config.cmnd     generator/pythia8/minbias_zee_config.cmnd )
+gaugi_download( single_particle_config.cmnd generator/pythia8/single_particle_config.cmnd )
+gaugi_download( zee_config.cmnd             generator/pythia8/zee_config.cmnd )
 
 
 

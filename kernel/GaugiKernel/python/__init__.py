@@ -107,4 +107,8 @@ from . import JobFlags
 __all__.extend(JobFlags.__all__)
 from .JobFlags import *
 
+from . import DataPath
+__all__.extend(DataPath.__all__)
+from .DataPath import *
+
 

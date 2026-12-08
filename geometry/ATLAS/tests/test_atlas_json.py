@@ -93,7 +93,7 @@ class TestAtlasV2Geometry(unittest.TestCase):
             self.assertTrue(os.path.exists(tmp_path))
             self.assertGreater(os.path.getsize(tmp_path), 1000)
 
-            det_loaded = AtlasDetectorConstruction("LoadedAtlas", geometry_file=tmp_path)
+            det_loaded = AtlasDetectorConstruction(Name="LoadedAtlas", GeometryFile=tmp_path)
             self.assertEqual(len(det_loaded.samplings), len(det.samplings))
             self.assertEqual(len(det_loaded.dead_materials), len(det.dead_materials))
 

@@ -18,8 +18,8 @@ except ImportError:
     sys.modules["ROOT"] = unittest.mock.MagicMock()
 
 from GaugiKernel import JobFlags
-from GeoKernel import DetectorFlags
-from GeoV2 import AtlasGeometryFlags
+from GeoKernel import DetectorFlags, DetectorType
+from ATLAS import AtlasGeometryFlags
 from magfield import MagFieldFlags
 from CaloHitBuilder import CaloHitFlags, FreeRunningFlags
 from CaloCellBuilder import CaloFlags, CrossTalkFlags, AnomalyFlags
@@ -151,11 +151,14 @@ class TestMagFieldFlags(unittest.TestCase):
 class TestDetectorFlags(unittest.TestCase):
     def test_detector_flags_default_v1(self):
         DetectorFlags.reset()
-        self.assertIn(DetectorFlags.Version, ("GALTIC", "v1"))
-        DetectorFlags.Version = "v2"
-        self.assertEqual(DetectorFlags.to_dict()["Version"], "v2")
+        self.assertEqual(DetectorFlags.Detector, DetectorType.GALTIC)
+        self.assertEqual(DetectorFlags.Version, 1)
+        DetectorFlags.Detector = DetectorType.ATLAS
+        DetectorFlags.Version = 2
+        self.assertEqual(DetectorFlags.to_dict(), {"Detector": "ATLAS", "Version": 2})
         DetectorFlags.reset()
-        self.assertIn(DetectorFlags.Version, ("GALTIC", "v1"))
+        self.assertEqual(DetectorFlags.Detector, DetectorType.GALTIC)
+        self.assertEqual(DetectorFlags.Version, 1)
 
 
 class TestReconstructionFlags(unittest.TestCase):

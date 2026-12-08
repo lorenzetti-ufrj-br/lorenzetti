@@ -12,4 +12,7 @@ install(FILES ${HEADERS} DESTINATION geometry/GALTIC)
 
 gaugi_install_python_modules( ${CMAKE_CURRENT_SOURCE_DIR}/python GALTIC)
 gaugi_install_scripts_modules( ${CMAKE_CURRENT_SOURCE_DIR}/scripts GALTIC)
-gaugi_install_data_modules( ${CMAKE_CURRENT_SOURCE_DIR}/data GALTIC)
+gaugi_download( galtic_v1_geometry.json  geometry/GALTIC/galtic_v1_geometry.json )
+gaugi_download( galtic_v2_geometry.json  geometry/GALTIC/galtic_v2_geometry.json )
+gaugi_download( pulseLar.dat             calorimeter/pulses/pulseLar.dat )
+gaugi_download( pulseTile.dat            calorimeter/pulses/pulseTile.dat )
