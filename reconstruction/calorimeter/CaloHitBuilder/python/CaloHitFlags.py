@@ -11,6 +11,7 @@ from typing import Optional
 import os
 
 from GaugiKernel import JobFlags
+from GeoKernel.DetectorFlags import DetectorType
 
 __all__ = ["CaloHitFlags", "FreeRunningFlags"]
 
@@ -25,36 +26,32 @@ class CaloHitFlags(JobFlags):
     ActiveEnergyOnly: Optional[bool] = None
 
     # Apply Birks' law saturation correction to scintillator and liquid argon energy deposits
-    BirksLaw: Optional[bool] = None
+    DoBirksLaw: Optional[bool] = None
 
     # Use time-of-flight (TOF) corrected global time for bunch-crossing assignment
-    AtlasHitTime: Optional[bool] = None
+    DoTofCorrection: Optional[bool] = None
 
     # Simulate two photomultiplier tubes (PMTs) per Tile calorimeter cell (dual readout)
-    TileDualReadout: Optional[bool] = None
+    DoTileDualReadout: Optional[bool] = None
 
     # Energy sharing model between Tile PMTs ('ushape' for realistic light guide response or 'linear')
     TilePmtSplit: str = "ushape"
-
-    # Maximum time in nanoseconds to track slow neutrons before killing them (default 150 ns for detector v2)
-    NeutronTimeCut: Optional[float] = None
 
     # Save all calorimeter hits regardless of Region of Interest (RoI) bounds
     SaveAllHits: bool = False
 
     @classmethod
-    def apply_defaults(cls, is_v2: bool = True) -> None:
-        """Applies defaults based on detector version."""
+    def apply_defaults(cls, Detector: DetectorType = DetectorType.ATLAS) -> None:
+        """Applies defaults based on DetectorType."""
+        is_atlas = DetectorType.fromstring(Detector) == DetectorType.ATLAS
         if cls.ActiveEnergyOnly is None:
-            cls.ActiveEnergyOnly = is_v2
-        if cls.BirksLaw is None:
-            cls.BirksLaw = is_v2
-        if cls.AtlasHitTime is None:
-            cls.AtlasHitTime = is_v2
-        if cls.TileDualReadout is None:
-            cls.TileDualReadout = is_v2
-        if cls.NeutronTimeCut is None:
-            cls.NeutronTimeCut = 150.0 if is_v2 else 0.0
+            cls.ActiveEnergyOnly = is_atlas
+        if cls.DoBirksLaw is None:
+            cls.DoBirksLaw = is_atlas
+        if cls.DoTofCorrection is None:
+            cls.DoTofCorrection = is_atlas
+        if cls.DoTileDualReadout is None:
+            cls.DoTileDualReadout = is_atlas
 
 
 @dataclass(init=False)
@@ -76,7 +73,7 @@ class FreeRunningFlags(JobFlags):
     NoBinning: bool = False
 
     # Enable ported Athena 23.0.14 charge collection and electric field model for EMEC
-    EmecChargeCollection: bool = False
+    DoEmecChargeCollection: bool = False
 
     # Path to EMEC calibration tables CSV file
     EmecTables: str = ""
@@ -88,8 +85,19 @@ class FreeRunningFlags(JobFlags):
     EmecHVMap: str = ""
 
     @classmethod
-    def apply_defaults(cls, is_v2: bool = True) -> None:
+    def writes_standard_hits(cls) -> bool:
+        """True when RootStreamHITMaker should write the standard Lorenzetti HIT tree."""
+        return (not cls.Enable) or cls.KeepHits
+
+    @classmethod
+    def ntuple_name(cls) -> str:
+        """Target TTree name for CaloFreeRunningHitWriter."""
+        return "FreeRunningTree" if cls.KeepHits else "CollectionTree"
+
+    @classmethod
+    def apply_defaults(cls, Detector: DetectorType = DetectorType.ATLAS) -> None:
         """Resolves EMEC data paths if charge collection is enabled."""
+        is_atlas = DetectorType.fromstring(Detector) == DetectorType.ATLAS
         data_dir = cls.get_data_dir()
         if not cls.EmecTables:
             cls.EmecTables = os.path.join(data_dir, "EmecTables-ATLAS-P2-RUN4-01-01-00.csv") if data_dir else ""
@@ -98,12 +106,13 @@ class FreeRunningFlags(JobFlags):
         if not cls.EmecHVMap:
             cls.EmecHVMap = os.path.join(data_dir, "HVEMECMap_v02.dat") if data_dir else ""
 
-        if cls.Enable and is_v2:
+        if cls.Enable and is_atlas:
+            from G4Kernel import G4Flags
             CaloHitFlags.ActiveEnergyOnly = True
-            CaloHitFlags.BirksLaw = True
-            CaloHitFlags.TileDualReadout = True
+            CaloHitFlags.DoBirksLaw = True
+            CaloHitFlags.DoTileDualReadout = True
             CaloHitFlags.TilePmtSplit = "ushape"
-            CaloHitFlags.NeutronTimeCut = 150.0
+            G4Flags.NeutronTimeCut = 150.0
 
     @classmethod
     def get_data_dir(cls) -> str:

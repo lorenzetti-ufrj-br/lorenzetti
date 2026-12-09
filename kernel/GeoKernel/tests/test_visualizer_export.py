@@ -12,7 +12,7 @@ for p in [_ROOT, os.path.join(_ROOT, "geometry"), os.path.join(_ROOT, "kernel/Ge
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from GALTIC import GalticDetectorConstruction
+from GALTIC import DetectorConstruction
 from visualizer import VectorPdfExporter, CadReader, launch_visualizer
 from visualizer.Server import VisualizerHttpHandler
 
@@ -21,7 +21,7 @@ class TestVisualizerExport(unittest.TestCase):
     """Test suite for visualizer PDF generation and CAD inspection."""
 
     def setUp(self):
-        self.det = GalticDetectorConstruction("TestDet")
+        self.det = DetectorConstruction("TestDet")
         self.exporter = VectorPdfExporter(self.det)
 
     def test_pdf_export_rz(self):

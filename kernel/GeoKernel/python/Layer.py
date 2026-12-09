@@ -16,6 +16,7 @@ import numpy as np
 from CaloCell.CaloDefs import CaloSampling, Detector
 from GaugiKernel import Logger
 from GaugiKernel.DataPath import get_data_file
+from GeoKernel.Readout import CellReadout, GridReadout
 
 __all__ = [
     "Plates",
@@ -248,7 +249,7 @@ class CaloSamplingLayer(Logger):
         PhiShift: float = 0.0,
         Segment: int = 0,
         Noise: float = 0.0,
-        ShaperFile: str = "pulseLar.dat",
+        ShaperFile: str = "",
         NSamples: int = 5,
         BunchIdStart: int = -21,
         BunchIdEnd: int = 3,
@@ -260,12 +261,16 @@ class CaloSamplingLayer(Logger):
         GammaCut: float = 1.0,
         ProtonCut: float = 1.0,
         Segments: Optional[List[ReadoutSegment]] = None,
+        BirksLArK: float = 0.05832,
+        Readout: Optional[CellReadout] = None,
         ValidateThickness: bool = True,
         DataPackage: str = "GALTIC",
     ) -> None:
         """Initializes an active calorimeter sampling layer with explicit CamelCase arguments."""
         super().__init__()
         self.Name = str(Name)
+        self.BirksLArK: float = float(BirksLArK)
+        self._readout: Optional[CellReadout] = Readout
         self.Sampling = int(Sampling)
         self.Detector = int(Detector)
         self.RMin = float(RMin)
@@ -390,6 +395,23 @@ class CaloSamplingLayer(Logger):
         )
 
     @property
+    def Readout(self) -> CellReadout:
+        """Returns the typed CellReadout contract for this sampling layer."""
+        if self._readout is not None:
+            return self._readout
+        return GridReadout(
+            EtaBins=self.EtaBins,
+            PhiBins=self.PhiBins,
+            PhiShift=self.PhiShift,
+            Segment=self.Segment,
+        )
+
+    @Readout.setter
+    def Readout(self, Value: CellReadout) -> None:
+        """Assigns an explicit CellReadout instance to this sampling layer."""
+        self._readout = Value
+
+    @property
     def sampling(self) -> int:
         return int(self.Sampling)
 
@@ -494,6 +516,8 @@ class CaloSamplingLayer(Logger):
                     GammaCut=self.Cuts.GammaCut,
                     ProtonCut=self.Cuts.ProtonCut,
                     Segments=[seg],
+                    BirksLArK=self.BirksLArK,
+                    Readout=self._readout,
                     ValidateThickness=False,
                     DataPackage=self._data_package,
                 )
@@ -547,11 +571,43 @@ class CaloSamplingLayer(Logger):
 
     @classmethod
     def from_dict(cls, Data: Dict[str, Any], DataPackage: str = "GALTIC") -> "CaloSamplingLayer":
-        """Reconstructs a CaloSamplingLayer from canonical JSON dictionary."""
+        """Reconstructs a CaloSamplingLayer from canonical JSON dictionary with strict readout validation."""
+        name = Data["name"]
         geom = Data["geometry"]
-        readout = Data.get("readout", {})
+        readout = Data.get("readout")
+        if not isinstance(readout, dict):
+            raise ValueError(f"[{name}] Missing 'readout' section in geometry JSON.")
         mats = Data.get("materials", {})
         cuts = Data.get("cuts", {})
+
+        required_readout_keys = (
+            "shaper",
+            "n_samples",
+            "bunch_id_start",
+            "bunch_id_end",
+            "start_sampling_bc",
+            "of_weights_energy",
+            "of_weights_time",
+        )
+        missing = [k for k in required_readout_keys if k not in readout]
+        if missing:
+            raise ValueError(
+                f"[{name}] Missing required readout field(s) in geometry JSON: {missing}."
+            )
+
+        shaper = str(readout["shaper"])
+        if not shaper:
+            raise ValueError(f"[{name}] Empty 'shaper' in geometry JSON readout section.")
+
+        n_samples = int(readout["n_samples"])
+        of_energy = [float(w) for w in readout["of_weights_energy"]]
+        of_time = [float(w) for w in readout["of_weights_time"]]
+        if n_samples <= 0 or len(of_energy) != n_samples or len(of_time) != n_samples:
+            raise ValueError(
+                f"[{name}] Invalid Optimal Filter weights in geometry JSON: "
+                f"n_samples={n_samples}, len(of_weights_energy)={len(of_energy)}, "
+                f"len(of_weights_time)={len(of_time)}."
+            )
 
         plates_raw = Data.get("plates", geom.get("plates", "Horizontal"))
         if isinstance(plates_raw, str):
@@ -574,9 +630,9 @@ class CaloSamplingLayer(Logger):
             segments = [ReadoutSegment.from_dict(s) for s in Data["readouts"]]
 
         return cls(
-            Name=Data["name"],
-            CollectionKey=readout.get("collection_key", ""),
-            Sampling=int(readout.get("sampling", Data.get("sampling", 0))),
+            Name=name,
+            CollectionKey=readout["collection_key"],
+            Sampling=int(readout["sampling"]),
             Detector=det,
             RMin=geom.get("rmin", geom.get("r_min", 0.0)),
             RMax=geom.get("rmax", geom.get("r_max", 0.0)),
@@ -594,13 +650,13 @@ class CaloSamplingLayer(Logger):
             PhiShift=readout.get("phi_shift", 0.0),
             Segment=readout.get("segment", 0),
             Noise=readout.get("noise", readout.get("noise_sigma", 0.0)),
-            ShaperFile=readout.get("shaper", readout.get("shaper_file", "")),
-            NSamples=readout.get("n_samples", 5),
-            BunchIdStart=readout.get("bunch_id_start", -21),
-            BunchIdEnd=readout.get("bunch_id_end", 3),
-            StartSamplingBC=readout.get("start_sampling_bc", -2),
-            OFWeightsEnergy=readout.get("of_weights_energy", []),
-            OFWeightsTime=readout.get("of_weights_time", []),
+            ShaperFile=shaper,
+            NSamples=n_samples,
+            BunchIdStart=int(readout["bunch_id_start"]),
+            BunchIdEnd=int(readout["bunch_id_end"]),
+            StartSamplingBC=int(readout["start_sampling_bc"]),
+            OFWeightsEnergy=of_energy,
+            OFWeightsTime=of_time,
             ElectronCut=cuts.get("electron", cuts.get("electron_cut", 1.0)),
             PositronCut=cuts.get("positron", cuts.get("positron_cut", 1.0)),
             GammaCut=cuts.get("gamma", cuts.get("gamma_cut", 1.0)),

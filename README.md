@@ -144,7 +144,7 @@ simu_trf.py -i input.EVT.root -o output.HIT.root --job-file job_config.json
 {
   "DetectorFlags": { "Version": "ATLAS" },
   "AtlasGeometryFlags": { "AtlasEmb": true, "TileAtlasRun4": true },
-  "CaloHitFlags": { "BirksLaw": true, "NeutronTimeCut": 150.0 }
+  "CaloHitFlags": { "DoBirksLaw": true, "NeutronTimeCut": 150.0 }
 }
 ```
 

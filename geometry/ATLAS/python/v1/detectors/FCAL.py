@@ -29,6 +29,7 @@ from CaloCell.CaloDefs import Detector, CaloSampling
 from GaugiKernel.constants import MeV
 from .AtlasFCal import ATLAS_FCAL_CELL_MODULES, ATLAS_FCAL_CELL_MATERIALS
 from ATLAS.v1.legacy import ProductionCuts
+from GeoKernel.Readout import TubeElectrodeReadout
 
 # Birks constant of the liquid argon in the ATLAS FCal (LArG4FCALConfig.py)
 FCAL_BIRKS_K = 0.0486
@@ -166,6 +167,28 @@ class AtlasFcalModule:
     PhiBins = [-math.pi, math.pi]
     @property
     def GapVolume( self ): return self.Name + "::Gap"
+    @property
+    def Readout( self ) -> TubeElectrodeReadout:
+        widths = self._tileWidths()
+        return TubeElectrodeReadout(
+            EtaBins=list(self.EtaBins),
+            PhiBins=list(self.PhiBins),
+            PhiShift=float(self.PhiShift),
+            Segment=int(self.Segment),
+            Module=int(self.Module),
+            Side=int(self.Side),
+            GapVolume=str(self.GapVolume),
+            CopyEtaIndex=list(self.CopyEtaIndex),
+            CopyPhiIndex=list(self.CopyPhiIndex),
+            CopyEta=list(self.CopyEta),
+            CopyPhi=list(self.CopyPhi),
+            CopyDeltaEta=[w[0] for w in widths],
+            CopyDeltaPhi=[w[1] for w in widths],
+            CopyI=list(self.CopyI),
+            CopyJ=list(self.CopyJ),
+            X=list(self.X),
+            Y=list(self.Y),
+        )
 
 
 def getAtlasFcalCellsCfg( electrodes_file ):

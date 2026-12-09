@@ -2,8 +2,6 @@
 magfield python package.
 """
 
-__all__ = []
+from .MagFieldFlags import MagFieldMode, MagFieldFlags
 
-from . import MagFieldFlags
-__all__.extend(MagFieldFlags.__all__)
-from .MagFieldFlags import *
+__all__ = ["MagFieldMode", "MagFieldFlags"]

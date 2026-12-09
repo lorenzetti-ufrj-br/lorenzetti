@@ -238,20 +238,20 @@ Fine-grained control over hit responses, Birks' law, Tile dual readout, and ATLA
 from CaloHitBuilder import CaloHitFlags, FreeRunningFlags
 
 # Customize hit physics:
-CaloHitFlags.BirksLaw = True
+CaloHitFlags.DoBirksLaw = True
 CaloHitFlags.NeutronTimeCut = 150.0  # ns
 
 # Enable ATLAS free-running hit format:
 FreeRunningFlags.Enable = True
 FreeRunningFlags.AtlasFormat = True
-FreeRunningFlags.EmecChargeCollection = True
+FreeRunningFlags.DoEmecChargeCollection = True
 ```
 
 In transform scripts (`simu_trf.py`), these are modified dynamically using `--pre-init`:
 
 ```bash
-simu_trf.py -i input.EVT.root -o output.HIT.root --detector v2 \
-  --pre-init "from CaloHitBuilder import CaloHitFlags; CaloHitFlags.BirksLaw = False"
+simu_trf.py -i input.EVT.root -o output.HIT.root --detector ATLAS \
+  --pre-init "from CaloHitBuilder import CaloHitFlags; CaloHitFlags.DoBirksLaw = False"
 ```
 
 For complete specification of available flags, see the [Flags Reference Guide](../../../doc/flags.md).

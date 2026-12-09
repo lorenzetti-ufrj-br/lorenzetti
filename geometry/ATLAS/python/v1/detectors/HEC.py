@@ -7,6 +7,7 @@ from GaugiKernel.constants import mm,MeV,pi
 from CaloCell.CaloDefs import Detector, CaloSampling
 
 from ATLAS.v1.legacy import Calorimeter, PhysicalVolume, Plates, SensitiveDetector, get_data_dir
+from GeoKernel.Readout import AtlasReadoutId, WedgeModuleReadout
 
 import os
 
@@ -419,7 +420,27 @@ def _getAtlasHecCfg(left_side=False):
             lo, hi = sorted(abs(e) for e in (edges[0], edges[-1]))
             sv = SensitiveDetector( pv, EtaMin = sign*lo, EtaMax = sign*hi, Segment = region, DeltaEta = deta, DeltaPhi = dphi )
             sv.EtaBins = edges; sv.EtaMin = edges[0]; sv.EtaMax = edges[-1]
-            sv.Cells = cells
+            sv.Readout = WedgeModuleReadout(
+                EtaBins=list(sv.EtaBins),
+                PhiBins=list(sv.PhiBins),
+                PhiShift=float(sv.PhiShift),
+                Segment=int(sv.Segment),
+                AtlasId=AtlasReadoutId(
+                    BarrelEc=int(cells["AtlasBarrelEc"]),
+                    LArSampling=int(cells["AtlasLArSampling"]),
+                    LArRegion=int(cells["AtlasLArRegion"]),
+                    LArPart=int(cells["AtlasLArPart"]),
+                    EtaIndex=list(cells["AtlasEtaIndex"]),
+                ),
+                CellEta=list(cells["Eta"]),
+                CellDeltaEta=list(cells["DeltaEta"]),
+                BoxRMin=list(cells["BoxRMin"]),
+                BoxRMax=list(cells["BoxRMax"]),
+                BoxZMin=list(cells["BoxZMin"]),
+                BoxZMax=list(cells["BoxZMax"]),
+                BoxCell=list(cells["BoxCell"]),
+                RadiusModules=int(cells["RadiusModules"]),
+            )
             sv.BirksLArK = HEC_BIRKS_K
             dets.append( Calorimeter( sv, -21, 3, -2,
                               CollectionKey   = f"Collection_HEC{s}_{region}" + side_name,

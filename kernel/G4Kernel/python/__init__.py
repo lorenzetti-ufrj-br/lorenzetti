@@ -1,6 +1,10 @@
 
 __all__ = []
 
+from . import G4Flags
+__all__.extend(G4Flags.__all__)
+from .G4Flags import *
+
 from . import ComponentAccumulator
 __all__.extend(ComponentAccumulator.__all__)
 from .ComponentAccumulator import *

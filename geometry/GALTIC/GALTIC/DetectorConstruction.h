@@ -1,8 +1,9 @@
-#ifndef DetectorConstruction_v1_h
-#define DetectorConstruction_v1_h
+#ifndef GALTIC_DetectorConstruction_h
+#define GALTIC_DetectorConstruction_h
 
 #include "GaugiKernel/MsgStream.h"
 #include "GaugiKernel/Property.h"
+#include "MagField/MagFieldBuilder.h"
 #include "G4VUserDetectorConstruction.hh"
 #include "G4Material.hh"
 #include "G4ThreeVector.hh"
@@ -18,9 +19,9 @@
 
 class G4VPhysicalVolume;
 
-class G4GlobalMagFieldMessenger;
+namespace GALTIC {
 
-class DetectorConstruction_v1 : public G4VUserDetectorConstruction, public MsgService, public Gaugi::PropertyService
+class DetectorConstruction : public G4VUserDetectorConstruction, public MsgService, public Gaugi::PropertyService
 {
   public:
 
@@ -46,8 +47,8 @@ class DetectorConstruction_v1 : public G4VUserDetectorConstruction, public MsgSe
       double photonCut;
     };
 
-    DetectorConstruction_v1(std::string);
-    virtual ~DetectorConstruction_v1();
+    DetectorConstruction(std::string);
+    virtual ~DetectorConstruction();
     virtual G4VPhysicalVolume* Construct();
     virtual void ConstructSDandField();
 
@@ -98,16 +99,14 @@ class DetectorConstruction_v1 : public G4VUserDetectorConstruction, public MsgSe
 
 
     bool m_checkOverlaps; // option to activate checking of volumes overlaps
-    bool m_useMagneticField;
     bool m_cutOnPhi;
     int m_outputLevel;
     std::string m_geometryFile;
 
-    static G4ThreadLocal G4GlobalMagFieldMessenger*  m_magFieldMessenger;
+    MagField::FieldConfig m_magField;
 };
 
-
-
+} // namespace GALTIC
 
 #endif
 

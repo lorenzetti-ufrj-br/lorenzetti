@@ -36,6 +36,9 @@ class TestCaloHitEDM(unittest.TestCase):
         hit = ROOT.xAOD.CaloHit(0.2, -0.4, 0.025, 0.025, 12345, ROOT.EMB1, ROOT.LAR, 25.0, -7, 7)
         hit.edep(0, 150.0)
         hit.edep(-2, 45.0)
+        hit.setDualReadout(True)
+        hit.edepPmt(0, 0, 90.0)
+        hit.edepPmt(1, 0, 60.0)
 
         # Clone using copy()
         cloned = hit.copy()
@@ -47,11 +50,17 @@ class TestCaloHitEDM(unittest.TestCase):
         self.assertAlmostEqual(cloned.edep(0), 150.0, places=1)
         self.assertAlmostEqual(cloned.edep(-2), 45.0, places=1)
         self.assertEqual(cloned.edep(1), 0.0)
+        self.assertTrue(cloned.dualReadout())
+        self.assertAlmostEqual(cloned.edepPmt(0, 0), 90.0, places=1)
+        self.assertAlmostEqual(cloned.edepPmt(1, 0), 60.0, places=1)
 
         # Ensure deep copy: modifying cloned does not affect original
         cloned.edep(0, 50.0)
+        cloned.edepPmt(0, 0, 10.0)
         self.assertAlmostEqual(cloned.edep(0), 200.0, places=1)
         self.assertAlmostEqual(hit.edep(0), 150.0, places=1)
+        self.assertAlmostEqual(cloned.edepPmt(0, 0), 100.0, places=1)
+        self.assertAlmostEqual(hit.edepPmt(0, 0), 90.0, places=1)
 
     def test_calohit_t_struct(self):
         t_obj = ROOT.xAOD.CaloHit_t()

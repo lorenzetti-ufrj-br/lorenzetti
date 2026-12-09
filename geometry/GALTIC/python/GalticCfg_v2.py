@@ -1,14 +1,17 @@
+#!/usr/bin/env python3
 """
-GalticCfg_v2.py - Version 2 configuration registry for all GALTIC subdetectors.
+GalticCfg_v2.py - Version 2 geometry generator for GALTIC.
 
-Represents the compact GALTIC version 2 parametric calorimeter geometry:
+Defines the compact GALTIC version 2 parametric calorimeter geometry:
 - Overlap-free compact EMB (1.53 mm Pb + 4.50 mm LAr = 6.03 mm period, exact radial closure).
 - TileCal barrel (ZSize=5640 mm) and Extended Barrel with full radial layer segmentation.
 - Unified single-segment readout for EMEC and HEC modules with full longitudinal layer segmentation.
 - Cryostat volumes (DM::Cryo::Inner1, DM::Cryo::Inner2, DM::Cryo::Outer) and crack supports.
-- Relative pulse shaper filenames resolved from build/data/GALTIC/ via GaugiKernel.DataPath.
+
+Run directly as a script to print the geometry summary table and write galtic_v2_geometry.json.
 """
 
+import argparse
 from typing import List
 import numpy as np
 
@@ -35,13 +38,36 @@ __all__ = [
     "getGalticAllDeadMaterials",
 ]
 
+# Explicit LAr / Tile readout profiles written into galtic_v2_geometry.json
+_LAR_SHAPER: str = "pulseLar.dat"
+_LAR_NSAMPLES: int = 5
+_LAR_BCID_START: int = -21
+_LAR_BCID_END: int = 3
+_LAR_START_SAMPLING_BC: int = -2
+_LAR_OF_ENERGY: List[float] = [-0.0000853580, 0.265132, 0.594162, 0.389505, 0.124353]
+_LAR_OF_TIME: List[float] = [
+    -0.0000853580,
+    -12.870312690734863,
+    -27.39136505126953,
+    8.075883865356445,
+    13.768877029418945,
+]
 
-def _lar_pulse() -> str:
-    return "pulseLar.dat"
-
-
-def _tile_pulse() -> str:
-    return "pulseTile.dat"
+_TILE_SHAPER: str = "pulseTile.dat"
+_TILE_NSAMPLES: int = 7
+_TILE_BCID_START: int = -6
+_TILE_BCID_END: int = 4
+_TILE_START_SAMPLING_BC: int = -3
+_TILE_OF_ENERGY: List[float] = [-0.3781, -0.3572, 0.1808, 0.8125, 0.2767, -0.2056, -0.3292]
+_TILE_OF_TIME: List[float] = [
+    0.197277,
+    -2.336666,
+    -18.474749,
+    -0.247639,
+    14.832119,
+    4.627806,
+    1.401852,
+]
 
 
 def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
@@ -58,7 +84,16 @@ def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
         .materials(Absorber="Vacuum", Gap="liquidArgon")
         .segmentation(NofLayers=1, AbsorberThickness=0.01, GapThickness=11.0)
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 32.0)
-        .electronics(Noise=90.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=90.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
 
         LArBarrelBuilder("LAr::EMB1", CaloSampling.EMB1)
@@ -66,7 +101,16 @@ def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
         .z_length(ZSize=6800.0)
         .segmentation(NofLayers=12, AbsorberThickness=1.53, GapThickness=4.50)
         .granularity(DeltaEta=0.003125, DeltaPhi=np.pi / 32.0)
-        .electronics(Noise=26.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=26.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
 
         LArBarrelBuilder("LAr::EMB2", CaloSampling.EMB2)
@@ -74,7 +118,16 @@ def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
         .z_length(ZSize=6800.0)
         .segmentation(NofLayers=50, AbsorberThickness=1.53, GapThickness=4.50)
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 128.0)
-        .electronics(Noise=40.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=40.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
 
         LArBarrelBuilder("LAr::EMB3", CaloSampling.EMB3)
@@ -82,7 +135,16 @@ def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
         .z_length(ZSize=6800.0)
         .segmentation(NofLayers=14, AbsorberThickness=1.53, GapThickness=4.50)
         .granularity(DeltaEta=0.05, DeltaPhi=np.pi / 128.0)
-        .electronics(Noise=20.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=20.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
     ]
 
@@ -95,7 +157,16 @@ def getGalticTileBarrelCfg() -> List[CaloSamplingLayer]:
         .length_and_center(ZSize=5640.0, ZCenter=0.0)
         .segmentation(NofLayers=4, AbsorberThickness=60.0, GapThickness=40.0)
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
-        .electronics(Noise=25.0, ShaperFile=_tile_pulse())
+        .electronics(
+            Noise=25.0,
+            ShaperFile=_TILE_SHAPER,
+            NSamples=_TILE_NSAMPLES,
+            BunchIdStart=_TILE_BCID_START,
+            BunchIdEnd=_TILE_BCID_END,
+            StartSamplingBC=_TILE_START_SAMPLING_BC,
+            OFWeightsEnergy=_TILE_OF_ENERGY,
+            OFWeightsTime=_TILE_OF_TIME,
+        )
         .build(),
 
         TileCalBuilder("TILE::TileCal2", CaloSampling.TileCal2)
@@ -103,7 +174,16 @@ def getGalticTileBarrelCfg() -> List[CaloSamplingLayer]:
         .length_and_center(ZSize=5640.0, ZCenter=0.0)
         .segmentation(NofLayers=11, AbsorberThickness=62.0, GapThickness=38.0)
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
-        .electronics(Noise=30.0, ShaperFile=_tile_pulse())
+        .electronics(
+            Noise=30.0,
+            ShaperFile=_TILE_SHAPER,
+            NSamples=_TILE_NSAMPLES,
+            BunchIdStart=_TILE_BCID_START,
+            BunchIdEnd=_TILE_BCID_END,
+            StartSamplingBC=_TILE_START_SAMPLING_BC,
+            OFWeightsEnergy=_TILE_OF_ENERGY,
+            OFWeightsTime=_TILE_OF_TIME,
+        )
         .build(),
 
         TileCalBuilder("TILE::TileCal3", CaloSampling.TileCal3)
@@ -111,7 +191,16 @@ def getGalticTileBarrelCfg() -> List[CaloSamplingLayer]:
         .length_and_center(ZSize=5640.0, ZCenter=0.0)
         .segmentation(NofLayers=5, AbsorberThickness=62.0, GapThickness=38.0)
         .granularity(DeltaEta=0.2, DeltaPhi=0.1)
-        .electronics(Noise=35.0, ShaperFile=_tile_pulse())
+        .electronics(
+            Noise=35.0,
+            ShaperFile=_TILE_SHAPER,
+            NSamples=_TILE_NSAMPLES,
+            BunchIdStart=_TILE_BCID_START,
+            BunchIdEnd=_TILE_BCID_END,
+            StartSamplingBC=_TILE_START_SAMPLING_BC,
+            OFWeightsEnergy=_TILE_OF_ENERGY,
+            OFWeightsTime=_TILE_OF_TIME,
+        )
         .build(),
     ]
 
@@ -126,7 +215,16 @@ def getGalticTileExtendedCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .length_and_center(ZSize=2830.0, ZCenter=z_center)
         .segmentation(NofLayers=4, AbsorberThickness=60.0, GapThickness=40.0)
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
-        .electronics(Noise=25.0, ShaperFile=_tile_pulse())
+        .electronics(
+            Noise=25.0,
+            ShaperFile=_TILE_SHAPER,
+            NSamples=_TILE_NSAMPLES,
+            BunchIdStart=_TILE_BCID_START,
+            BunchIdEnd=_TILE_BCID_END,
+            StartSamplingBC=_TILE_START_SAMPLING_BC,
+            OFWeightsEnergy=_TILE_OF_ENERGY,
+            OFWeightsTime=_TILE_OF_TIME,
+        )
         .build(),
 
         TileCalBuilder(f"TILE::TileCalExt2::{side_tag}", CaloSampling.TileExt2)
@@ -134,7 +232,16 @@ def getGalticTileExtendedCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .length_and_center(ZSize=2830.0, ZCenter=z_center)
         .segmentation(NofLayers=11, AbsorberThickness=62.0, GapThickness=38.0)
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
-        .electronics(Noise=30.0, ShaperFile=_tile_pulse())
+        .electronics(
+            Noise=30.0,
+            ShaperFile=_TILE_SHAPER,
+            NSamples=_TILE_NSAMPLES,
+            BunchIdStart=_TILE_BCID_START,
+            BunchIdEnd=_TILE_BCID_END,
+            StartSamplingBC=_TILE_START_SAMPLING_BC,
+            OFWeightsEnergy=_TILE_OF_ENERGY,
+            OFWeightsTime=_TILE_OF_TIME,
+        )
         .build(),
 
         TileCalBuilder(f"TILE::TileCalExt3::{side_tag}", CaloSampling.TileExt3)
@@ -142,7 +249,16 @@ def getGalticTileExtendedCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .length_and_center(ZSize=2830.0, ZCenter=z_center)
         .segmentation(NofLayers=5, AbsorberThickness=62.0, GapThickness=38.0)
         .granularity(DeltaEta=0.2, DeltaPhi=0.1)
-        .electronics(Noise=35.0, ShaperFile=_tile_pulse())
+        .electronics(
+            Noise=35.0,
+            ShaperFile=_TILE_SHAPER,
+            NSamples=_TILE_NSAMPLES,
+            BunchIdStart=_TILE_BCID_START,
+            BunchIdEnd=_TILE_BCID_END,
+            StartSamplingBC=_TILE_START_SAMPLING_BC,
+            OFWeightsEnergy=_TILE_OF_ENERGY,
+            OFWeightsTime=_TILE_OF_TIME,
+        )
         .build(),
     ]
 
@@ -155,7 +271,16 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .materials(Absorber="Vacuum", Gap="liquidArgon")
         .segmentation(NofLayers=1, AbsorberThickness=0.01, GapThickness=4.99)
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 32.0)
-        .electronics(Noise=90.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=90.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
 
         LArEMECBuilder("LAr::EMEC1", CaloSampling.EMEC1, SideA=SideA)
@@ -163,7 +288,16 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .materials(Absorber="G4_Pb", Gap="liquidArgon")
         .segmentation(NofLayers=16, AbsorberThickness=2.27, GapThickness=3.73)
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 32.0)
-        .electronics(Noise=35.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=35.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
 
         LArEMECBuilder("LAr::EMEC2", CaloSampling.EMEC2, SideA=SideA)
@@ -171,7 +305,16 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .materials(Absorber="G4_Pb", Gap="liquidArgon")
         .segmentation(NofLayers=55, AbsorberThickness=2.27, GapThickness=3.73)
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 128.0)
-        .electronics(Noise=45.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=45.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
 
         LArEMECBuilder("LAr::EMEC3", CaloSampling.EMEC3, SideA=SideA)
@@ -179,7 +322,16 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .materials(Absorber="G4_Pb", Gap="liquidArgon")
         .segmentation(NofLayers=9, AbsorberThickness=2.41, GapThickness=3.59)
         .granularity(DeltaEta=0.05, DeltaPhi=np.pi / 128.0)
-        .electronics(Noise=25.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=25.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
     ]
 
@@ -192,7 +344,16 @@ def getGalticHECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .materials(Absorber="G4_Cu", Gap="liquidArgon")
         .segmentation(NofLayers=9, AbsorberThickness=12.5, GapThickness=8.5)
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
-        .electronics(Noise=80.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=80.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
 
         HECBuilder("FCal::HEC2", CaloSampling.HEC2, SideA=SideA)
@@ -200,7 +361,16 @@ def getGalticHECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .materials(Absorber="G4_Cu", Gap="liquidArgon")
         .segmentation(NofLayers=16, AbsorberThickness=12.5, GapThickness=8.5)
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
-        .electronics(Noise=100.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=100.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
 
         HECBuilder("FCal::HEC3", CaloSampling.HEC3, SideA=SideA)
@@ -208,7 +378,16 @@ def getGalticHECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .materials(Absorber="G4_Cu", Gap="liquidArgon")
         .segmentation(NofLayers=16, AbsorberThickness=50.0, GapThickness=8.5)
         .granularity(DeltaEta=0.2, DeltaPhi=0.1)
-        .electronics(Noise=120.0, ShaperFile=_lar_pulse())
+        .electronics(
+            Noise=120.0,
+            ShaperFile=_LAR_SHAPER,
+            NSamples=_LAR_NSAMPLES,
+            BunchIdStart=_LAR_BCID_START,
+            BunchIdEnd=_LAR_BCID_END,
+            StartSamplingBC=_LAR_START_SAMPLING_BC,
+            OFWeightsEnergy=_LAR_OF_ENERGY,
+            OFWeightsTime=_LAR_OF_TIME,
+        )
         .build(),
     ]
 
@@ -270,3 +449,26 @@ def getGalticAllSamplings() -> List[CaloSamplingLayer]:
 def getGalticAllDeadMaterials() -> List[DeadMaterialVolume]:
     """Returns all passive dead material volumes for GALTIC (version 2)."""
     return getGalticDeadMaterialsCfg()
+
+
+if __name__ == "__main__":
+    from GALTIC.DetectorConstruction import DetectorConstruction
+
+    parser = argparse.ArgumentParser(description="Build and export canonical GALTIC Version=2 geometry JSON.")
+    parser.add_argument(
+        "-o",
+        "--output",
+        default="galtic_v2_geometry.json",
+        help="Destination JSON file path (default: galtic_v2_geometry.json).",
+    )
+    args = parser.parse_args()
+
+    det = DetectorConstruction(Name="GALTIC", Version=2, GeometryFile="")
+    for layer in getGalticAllSamplings():
+        det.add_layer(layer)
+    for dm in getGalticAllDeadMaterials():
+        det.add_dead_material(dm)
+
+    det.summary()
+    det.save(args.output)
+    print(f"\nSaved GALTIC Version=2 geometry to: {args.output}")

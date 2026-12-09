@@ -91,8 +91,7 @@ class CaloCellBuilder(Logger):
         """
         MSG_INFO(self, "Configure CaloCellBuilder.")
 
-        all_samplings = list(self.Detector.samplings) + list(getattr(self.Detector, "fcal_modules", []))
-        for samp in all_samplings:
+        for samp in self.Detector.get_samplings():
             do_crosstalk: bool = (
                 CaloFlags.DoCrossTalk
                 and (samp.Sampling == CaloSampling.EMEC2 or samp.Sampling == CaloSampling.EMB2)

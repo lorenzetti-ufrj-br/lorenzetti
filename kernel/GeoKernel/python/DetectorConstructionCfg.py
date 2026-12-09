@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 import os
 
 from GaugiKernel.DataPath import get_data_root, get_package_data_dir
-from magfield import MagFieldFlags
+from magfield.MagFieldFlags import MagFieldFlags
 from GeoKernel.DetectorFlags import DetectorFlags, DetectorType
 
 
@@ -43,8 +43,6 @@ def DetectorConstructionCfg(
     Name: str = "ATLAS",
     Detector: Optional[DetectorType] = None,
     Version: Optional[int] = None,
-    UseMagneticField: Optional[bool] = None,
-    UseSolenoidField: Optional[bool] = None,
     CutOnPhi: bool = False,
     GeometryFile: Optional[str] = None,
     CheckOverlaps: bool = False,
@@ -60,17 +58,24 @@ def DetectorConstructionCfg(
         DetectorType.fromstring(Detector) if Detector is not None else DetectorFlags.Detector
     )
 
-    use_mag: bool = bool(UseMagneticField if UseMagneticField is not None else MagFieldFlags.EnableField)
-    use_sol: bool = bool(UseSolenoidField if UseSolenoidField is not None else MagFieldFlags.EnableSolenoidOnly)
+    mag_mode: str = MagFieldFlags.resolved_mode().value
     cut_phi: bool = bool(CutOnPhi)
 
     if chosen == DetectorType.GALTIC:
-        from GALTIC import GalticDetectorConstruction
+        from GALTIC import DetectorConstruction as GalticDetectorConstruction
 
         return GalticDetectorConstruction(
             Name=Name,
             Version=resolved_version,
-            UseMagneticField=use_mag,
+            MagFieldMode=mag_mode,
+            FieldBz=float(MagFieldFlags.FieldBz),
+            SolenoidRIn=float(MagFieldFlags.SolenoidRIn),
+            SolenoidROut=float(MagFieldFlags.SolenoidROut),
+            SolenoidHalfZ=float(MagFieldFlags.SolenoidHalfZ),
+            FieldRMax=float(MagFieldFlags.FieldRMax),
+            FieldZMax=float(MagFieldFlags.FieldZMax),
+            AtlasFieldMap=MagFieldFlags.resolved_atlas_map(),
+            AtlasFullField=bool(MagFieldFlags.AtlasFullField),
             CutOnPhi=cut_phi,
             GeometryFile=GeometryFile,
             CheckOverlaps=bool(CheckOverlaps),
@@ -82,8 +87,15 @@ def DetectorConstructionCfg(
 
             return AtlasDetectorConstruction(
                 Name=Name,
-                UseMagneticField=use_mag,
-                UseSolenoidField=use_sol,
+                MagFieldMode=mag_mode,
+                FieldBz=float(MagFieldFlags.FieldBz),
+                SolenoidRIn=float(MagFieldFlags.SolenoidRIn),
+                SolenoidROut=float(MagFieldFlags.SolenoidROut),
+                SolenoidHalfZ=float(MagFieldFlags.SolenoidHalfZ),
+                FieldRMax=float(MagFieldFlags.FieldRMax),
+                FieldZMax=float(MagFieldFlags.FieldZMax),
+                AtlasFieldMap=MagFieldFlags.resolved_atlas_map(),
+                AtlasFullField=bool(MagFieldFlags.AtlasFullField),
                 CutOnPhi=cut_phi,
                 GeometryFile=GeometryFile,
             )
@@ -92,8 +104,15 @@ def DetectorConstructionCfg(
 
         return AtlasDetectorConstructionV1(
             Name,
-            UseMagneticField=use_mag,
-            UseSolenoidField=use_sol,
+            MagFieldMode=mag_mode,
+            FieldBz=float(MagFieldFlags.FieldBz),
+            SolenoidRIn=float(MagFieldFlags.SolenoidRIn),
+            SolenoidROut=float(MagFieldFlags.SolenoidROut),
+            SolenoidHalfZ=float(MagFieldFlags.SolenoidHalfZ),
+            FieldRMax=float(MagFieldFlags.FieldRMax),
+            FieldZMax=float(MagFieldFlags.FieldZMax),
+            AtlasFieldMap=MagFieldFlags.resolved_atlas_map(),
+            AtlasFullField=bool(MagFieldFlags.AtlasFullField),
             CutOnPhi=cut_phi,
         )
 

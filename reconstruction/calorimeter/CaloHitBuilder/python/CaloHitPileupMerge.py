@@ -13,7 +13,7 @@ __all__ = ["CaloHitPileupMergeCfg"]
 
 
 def CaloHitPileupMergeCfg(
-    name: str = "CaloHitPileupMerge",
+    Name: str = "CaloHitPileupMerge",
     PileupFiles: Optional[List[str]] = None,
     PileupAvg: float = 0.0,
     PileupSigma: float = 0.0,
@@ -23,10 +23,9 @@ def CaloHitPileupMergeCfg(
     OutputEventKey: str = "Events_Merged",
     PileupHitsKey: str = "Hits",
     BunchIdStart: int = -21,
-    BunchIdEnd: int = 4,
+    BunchIdEnd: int = 7,
     TruncMu: float = 1000.0,
-    MergeMaxRetry: int = 10,
-    Seed: float = 0.0,
+    Seed: int = 0,
     StartEntry: int = -1,
     NtupleName: str = "CollectionTree",
     OutputLevel: int = LoggingLevel.toC("INFO"),
@@ -35,7 +34,7 @@ def CaloHitPileupMergeCfg(
     Creates and configures a CaloHitPileupMerge algorithm.
 
     Args:
-        name: Algorithm instance name.
+        Name: Algorithm instance name.
         PileupFiles: List of file paths containing MinBias events (BC=0).
         PileupAvg: Average pileup interaction value (mu).
         PileupSigma: Fluctuation in mu.
@@ -43,10 +42,10 @@ def CaloHitPileupMergeCfg(
         InputEventKey: StoreGate key for input signal event info.
         OutputHitsKey: StoreGate key for output merged hits.
         OutputEventKey: StoreGate key for output merged event info.
-        BunchIdStart: First bunch crossing ID in the window.
-        BunchIdEnd: Last bunch crossing ID in the window.
-        TruncMu: Maximum truncation cut on mu.
-        MergeMaxRetry: Number of retries on I/O read errors.
+        PileupHitsKey: Hits collection key inside MinBias files (branch CaloHitContainer_<key>).
+        BunchIdStart: First bunch crossing ID in the pileup simulation window.
+        BunchIdEnd: Last bunch crossing ID in the pileup simulation window.
+        TruncMu: Maximum truncation cut on sampled interactions per bunch crossing.
         Seed: Random number generator seed.
         StartEntry: Optional starting MinBias entry (-1 for random circular offset).
         NtupleName: TTree name inside input ROOT files.
@@ -57,7 +56,7 @@ def CaloHitPileupMergeCfg(
     """
     return Configurable(
         ROOT.CaloHitPileupMerge,
-        name,
+        Name,
         PileupFiles=PileupFiles or [],
         PileupAvg=PileupAvg,
         PileupSigma=PileupSigma,
@@ -69,7 +68,6 @@ def CaloHitPileupMergeCfg(
         BunchIdStart=BunchIdStart,
         BunchIdEnd=BunchIdEnd,
         TruncMu=TruncMu,
-        MergeMaxRetry=MergeMaxRetry,
         Seed=Seed,
         StartEntry=StartEntry,
         NtupleName=NtupleName,

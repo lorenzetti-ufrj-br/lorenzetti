@@ -5,6 +5,7 @@ from GaugiKernel.constants import mm,MeV,pi
 from CaloCell.CaloDefs import Detector, CaloSampling
 
 from ATLAS.v1.legacy import Calorimeter, PhysicalVolume, Plates, SensitiveDetector, atlasLArPhiShift, get_data_dir
+from GeoKernel.Readout import AtlasReadoutId, WheelCompartmentReadout
 
 
 import os
@@ -542,7 +543,33 @@ def _getAtlasEmecCfg(left_side=False):
         if len(sv.PhiBins) - 1 != max_phi + 1:
             raise RuntimeError(f"EMEC compartment {compartment}: {len(sv.PhiBins) - 1} phi slices, expected {max_phi + 1}")
         sv.EtaBins = edges; sv.EtaMin = edges[0]; sv.EtaMax = edges[-1]
-        sv.Cells = cells
+        sv.Readout = WheelCompartmentReadout(
+            EtaBins=list(sv.EtaBins),
+            PhiBins=list(sv.PhiBins),
+            PhiShift=float(sv.PhiShift),
+            Segment=int(sv.Segment),
+            AtlasId=AtlasReadoutId(
+                BarrelEc=int(cells["AtlasBarrelEc"]),
+                LArSampling=int(cells["AtlasLArSampling"]),
+                LArRegion=int(cells["AtlasLArRegion"]),
+                LArPart=int(cells["AtlasLArPart"]),
+                EtaIndex=list(cells["AtlasEtaIndex"]),
+            ),
+            CellEta=list(cells["Eta"]),
+            CellDeltaEta=list(cells["DeltaEta"]),
+            EmecCompartment=int(cells["EmecCompartment"]),
+            EmecEtaScale=float(cells["EmecEtaScale"]),
+            EmecEtaOffset=float(cells["EmecEtaOffset"]),
+            EmecMaxEta=int(cells["EmecMaxEta"]),
+            EmecFocalShift=float(cells["EmecFocalShift"]),
+            EmecZSep12=list(cells["EmecZSep12"]),
+            EmecZSep23=list(cells["EmecZSep23"]),
+            EmecZInner=list(cells["EmecZInner"]),
+            EmecWheelRMin=list(cells["EmecWheelRMin"]),
+            EmecWheelRMax=list(cells["EmecWheelRMax"]),
+            EmecWheelZMin=list(cells["EmecWheelZMin"]),
+            EmecWheelZMax=list(cells["EmecWheelZMax"]),
+        )
         # half-absorber shift of the wheel: pi/768 in the outer wheel (768 absorbers), pi/256 in the inner wheel (256 absorbers);
         # measured in the ATLAS simulation (F41 medida 30d, 16/10/2026: inner EMEC1 about +-pi/256, outer EMEC2 +-pi/768)
         atlasLArPhiShift(sv, -sign * pi / (768 if wheel == "outer" else 256))

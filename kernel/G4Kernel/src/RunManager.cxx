@@ -18,7 +18,7 @@
 #include "FTFP_BERT.hh"
 #include "FTFP_BERT_ATL.hh"
 #include "G4EmParameters.hh"
-#include "G4Kernel/AtlasG4Settings.h"
+#include "G4Kernel/G4SimulationSettings.h"
 #include "G4NeutronTrackingCut.hh"
 #include "G4FastSimulationPhysics.hh"
 #include "G4SystemOfUnits.hh"
@@ -46,17 +46,19 @@ RunManager::RunManager( std::string name, PrimaryGenerator *gen, G4VUserDetector
   declareProperty( "Seed"           , m_seed=0                  );
   declareProperty( "Timeout"        , m_timeout = 3*60          ); // 3 minutes as default
   declareProperty( "UseGUI"         , m_useGUI=false            );
-  // Time limit (ns) after which every neutron is killed (G4NeutronTrackingCut of the physics list). 0 keeps the Geant4
-  // default (10 us in FTFP_BERT). ATLAS uses 150 ns (Sim.NeutronTimeCut, Athena; ATLAS simulation paper, arXiv:1005.4568,
-  // sec. 5.5: "a Geant4 neutron time cut is applied which removes all neutrons 150 ns after the primary interaction").
-  declareProperty( "NeutronTimeCut" , m_neutronTimeCut=0       );
-  // Fast simulation process for e-, e+, gamma and neutron (G4FastSimulationPhysics), needed by the fast simulation models of the
-  // geometry: the frozen showers of the ATLAS FCal (F41 conserto 23). Off by default.
-  declareProperty( "FastSimulation" , m_fastSimulation=false   );
-  // Geant4 settings of the ATLAS production we compare with (F41 conserto 24; Athena release 23.0.14, campaign PhaseII): the physics
-  // list FTFP_BERT_ATL, the default production cut of 1 mm (GeneralCut), /process/em/applyCuts true, /process/em/UseGeneralProcess
-  // true, the ATLAS stacking action (Russian roulettes, neutrinos) and the looper killer (AtlasG4Settings). Off by default.
-  declareProperty( "AtlasG4"        , m_atlasG4=false          );
+  declareProperty( "PhysicsList"           , m_physicsList="FTFP_BERT"      );
+  // Time limit (ns) after which every neutron is killed (G4NeutronTrackingCut). 0 keeps the Geant4 default (10 us).
+  declareProperty( "NeutronTimeCut"        , m_neutronTimeCut=0             );
+  declareProperty( "KillNeutrinos"         , m_killNeutrinos=false          );
+  declareProperty( "KillLowEnergyPhotons"  , m_killLowEnergyPhotons=false   );
+  declareProperty( "NeutronRussianRoulette", m_neutronRussianRoulette=false );
+  declareProperty( "PhotonRussianRoulette" , m_photonRussianRoulette=false  );
+  declareProperty( "MaxTrackSteps"         , m_maxTrackSteps=0              );
+  declareProperty( "PrintSteps"            , m_printSteps=0                 );
+  // Fast simulation process (G4FastSimulationPhysics) for geometries registering fast simulation models.
+  declareProperty( "FastSimulation"        , m_fastSimulation=false         );
+  // ATLAS Geant4 production profile (FTFP_BERT_ATL, 1 mm default cut, applyCuts, UseGeneralProcess).
+  declareProperty( "AtlasG4"               , m_atlasG4=false                );
   MSG_INFO( "Run manager was created." );
 
 }
@@ -122,14 +124,34 @@ void RunManager::run( int evt )
     runManager->SetUserInitialization(m_detector);
   }
 
-  G4VModularPhysicsList* physicsList = m_atlasG4 ? (G4VModularPhysicsList*) new FTFP_BERT_ATL : (G4VModularPhysicsList*) new FTFP_BERT;
+  const bool useAtlList = m_atlasG4 || (m_physicsList == "FTFP_BERT_ATL");
+  G4VModularPhysicsList* physicsList = useAtlList
+      ? static_cast<G4VModularPhysicsList*>(new FTFP_BERT_ATL)
+      : static_cast<G4VModularPhysicsList*>(new FTFP_BERT);
+  MSG_INFO( "Physics list: " << (useAtlList ? "FTFP_BERT_ATL" : "FTFP_BERT") );
+
   if( m_atlasG4 ){
-    // GeneralCut = 1 mm (G4AtlasServicesConfig.py, PhysicsListSvc.cxx); the regions of the calorimeters set their own cuts
+    // GeneralCut = 1 mm (G4AtlasServicesConfig.py, PhysicsListSvc.cxx); calorimeter regions set their own cuts
     physicsList->SetDefaultCutValue( 1.0 * mm );
     G4EmParameters::Instance()->SetApplyCuts( true );
     G4EmParameters::Instance()->SetGeneralProcessActive( true );
-    AtlasG4Settings::instance().enabled = true;
-    MSG_INFO( "ATLAS Geant4 settings: FTFP_BERT_ATL, default cut 1 mm, applyCuts, GeneralProcess, stacking action, looper killer" );
+    MSG_INFO( "ATLAS Geant4 settings: default cut 1 mm, applyCuts, GeneralProcess" );
+  }
+
+  auto &simCfg = G4SimulationSettings::instance();
+  simCfg.killNeutrinos          = m_killNeutrinos          || m_atlasG4;
+  simCfg.killLowEnergyPhotons   = m_killLowEnergyPhotons   || m_atlasG4;
+  simCfg.neutronRussianRoulette = m_neutronRussianRoulette || m_atlasG4;
+  simCfg.photonRussianRoulette  = m_photonRussianRoulette  || m_atlasG4;
+  simCfg.maxTrackSteps          = (m_maxTrackSteps > 0) ? m_maxTrackSteps : (m_atlasG4 ? 1000000 : 0);
+  simCfg.printSteps             = (m_printSteps >= 0 && m_maxTrackSteps > 0) ? m_printSteps : (m_atlasG4 ? 100 : 0);
+  if( simCfg.needsStackingAction() || simCfg.maxTrackSteps > 0 ){
+    MSG_INFO( "G4SimulationSettings: killNeutrinos=" << simCfg.killNeutrinos
+              << ", killLowEnergyPhotons=" << simCfg.killLowEnergyPhotons
+              << ", neutronRussianRoulette=" << simCfg.neutronRussianRoulette
+              << ", photonRussianRoulette=" << simCfg.photonRussianRoulette
+              << ", maxTrackSteps=" << simCfg.maxTrackSteps
+              << ", printSteps=" << simCfg.printSteps );
   }
   if( m_neutronTimeCut > 0 ){
     auto *neutronCut = dynamic_cast<G4NeutronTrackingCut*>( const_cast<G4VPhysicsConstructor*>(

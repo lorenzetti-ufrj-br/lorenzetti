@@ -15,6 +15,12 @@ __all__ = ["ATLAS_ENDCAP_SIM_SHIFT", "shiftLArEndcap", "TILE_ENDCAP_SIM_SHIFT", 
 
 import math
 from GaugiKernel.constants import mm
+from GeoKernel.Readout import (
+    AccordionReadout,
+    BoxRZReadout,
+    WedgeModuleReadout,
+    WheelCompartmentReadout,
+)
 
 # |z| of each part of the end-cap of the ATLAS simulation minus its nominal |z| in the ATLAS-like options, measured in the dump of
 # ATLAS-P2-RUN4-01-01-00 (simulation mode, alignment off): presampler argon 3667-3671 against 3622-3626 mm; front face of the EMEC wheels
@@ -58,9 +64,9 @@ def shiftLArEndcap( volumes, samplings, fcal_modules ):
     for pv in volumes:
         if _isEndcap( pv.Name ) and id(pv) not in done:
             _shiftVolume( pv, math.copysign( _shiftOf( pv.Name ), pv.Z ) ); done.add( id(pv) )
-    # Several samplings of the EMEC and of the HEC share one volume: the volume moves once, but the cells of EVERY sampling move with it
-    # (each hit maker has its own Cells; a set by Cells keeps a shared one from moving twice).
-    cells_done = set()
+    # Several samplings of the EMEC and of the HEC share one volume: the volume moves once, but the readout of EVERY sampling moves with it
+    # (each hit maker has its own Readout; a set by Readout id keeps a shared one from moving twice).
+    readouts_done = set()
     for s in samplings:
         pv = s.volume()
         if not _isEndcap( pv.Name ): continue
@@ -68,18 +74,18 @@ def shiftLArEndcap( volumes, samplings, fcal_modules ):
         shift = _shiftOf( pv.Name )
         if id(pv) not in done:
             _shiftVolume( pv, sign * shift ); done.add( id(pv) )
-        cells = getattr( s.sensitive(), 'Cells', None )
-        if not cells or id(cells) in cells_done: continue
-        cells_done.add( id(cells) )
-        if 'EmecFocalShift' in cells:
-            cells['EmecFocalShift'] = cells['EmecFocalShift'] + shift
-            for k in ('EmecWheelZMin', 'EmecWheelZMax'):
-                cells[k] = [ z + math.copysign( shift, z ) for z in cells[k] ]
-        if 'BoxZMin' in cells:
-            for k in ('BoxZMin', 'BoxZMax'):
-                cells[k] = [ z + math.copysign( shift, z ) for z in cells[k] ]
-        if cells.get('EmbMode') == 2:
-            cells['EmbZShift'] = shift
+        readout = s.sensitive().Readout
+        if id(readout) in readouts_done: continue
+        readouts_done.add( id(readout) )
+        if isinstance(readout, WheelCompartmentReadout):
+            readout.EmecFocalShift = readout.EmecFocalShift + shift
+            readout.EmecWheelZMin = [ z + math.copysign( shift, z ) for z in readout.EmecWheelZMin ]
+            readout.EmecWheelZMax = [ z + math.copysign( shift, z ) for z in readout.EmecWheelZMax ]
+        elif isinstance(readout, WedgeModuleReadout):
+            readout.BoxZMin = [ z + math.copysign( shift, z ) for z in readout.BoxZMin ]
+            readout.BoxZMax = [ z + math.copysign( shift, z ) for z in readout.BoxZMax ]
+        elif isinstance(readout, AccordionReadout) and readout.EmbMode == 2:
+            readout.EmbZShift = shift
     for fm in fcal_modules:
         if id(fm) in done: continue
         dz = math.copysign( _shiftOf( fm.Name ), fm.Z )
@@ -111,17 +117,18 @@ def shiftTileEndcap( volumes, samplings ):
     for pv in volumes:
         if isTileEndcap( pv.Name ) and id(pv) not in done:
             _shiftVolume( pv, dz( pv.Z ) ); done.add( id(pv) )
-    cells_done = set()
+    readouts_done = set()
     for s in samplings:
         pv = s.volume()
         if not isTileEndcap( pv.Name ): continue
         if id(pv) not in done:
             _shiftVolume( pv, dz( pv.Z ) ); done.add( id(pv) )
-        cells = getattr( s.sensitive(), 'Cells', None )
-        if not cells or id(cells) in cells_done: continue
-        cells_done.add( id(cells) )
+        readout = s.sensitive().Readout
+        if not isinstance(readout, BoxRZReadout) or id(readout) in readouts_done: continue
+        readouts_done.add( id(readout) )
         d = dz( pv.Z )
-        for k in ( 'BoxZMin', 'BoxZMax', 'ZCentre' ):
-            if k in cells: cells[k] = [ z + d for z in cells[k] ]
-        if 'ZCentre' in cells and 'RCentre' in cells and 'Eta' in cells:
-            cells['Eta'] = [ round( math.asinh( z / r ), 5 ) for z, r in zip( cells['ZCentre'], cells['RCentre'] ) ]
+        readout.BoxZMin = [ z + d for z in readout.BoxZMin ]
+        readout.BoxZMax = [ z + d for z in readout.BoxZMax ]
+        readout.ZCentre = [ z + d for z in readout.ZCentre ]
+        if readout.ZCentre and readout.RCentre:
+            readout.CellEta = [ round( math.asinh( z / r ), 5 ) for z, r in zip( readout.ZCentre, readout.RCentre ) ]

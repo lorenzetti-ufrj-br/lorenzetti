@@ -37,11 +37,18 @@ class RunManager: public MsgService,
     int         m_nThreads;
     float       m_seed;
     bool        m_useGUI;
-    // Time limit of the neutron killer of the physics list, in ns (0 = the default of Geant4, 10 us in FTFP_BERT)
+    std::string m_physicsList;
+    // Time limit of the neutron killer of the physics list, in ns (0 = Geant4 default, 10 us in FTFP_BERT)
     double      m_neutronTimeCut;
-    // G4FastSimulationPhysics for e-, e+, gamma and neutron (the frozen showers of the ATLAS FCal, F41 conserto 23)
+    bool        m_killNeutrinos;
+    bool        m_killLowEnergyPhotons;
+    bool        m_neutronRussianRoulette;
+    bool        m_photonRussianRoulette;
+    int         m_maxTrackSteps;
+    int         m_printSteps;
+    // G4FastSimulationPhysics for e-, e+, gamma and neutron (and pi+- when AtlasG4 is enabled)
     bool        m_fastSimulation;
-    // Geant4 settings of the ATLAS production (F41 conserto 24)
+    // Geant4 settings profile of ATLAS production (FTFP_BERT_ATL, 1 mm cuts, applyCuts, GeneralProcess)
     bool        m_atlasG4;
     std::string m_output;
 

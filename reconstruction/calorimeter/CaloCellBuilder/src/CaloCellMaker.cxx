@@ -11,93 +11,53 @@
 #include "TGraph.h"
 #include "TH1F.h"
 #include "TH2F.h"
-#include "TH2Poly.h"
-#include "TVector3.h"
-#include <algorithm>
-#include <cmath>
-#include <cstdlib>
+#include <memory>
 
 using namespace Gaugi;
 using namespace SG;
 
-/**
- * @class CaloCellMaker
- * @brief Constructs calorimeter cells from simulated hits.
- *
- * This algorithm is responsible for the digitization process. It reads
- * energy deposits (hits), applies pulse shape simulation, noise, and
- * other electronic effects to produce digitized cells. It works on a
- * per-sampling basis (e.g., separate instance for ECAL Barrel Layer 1).
- *
- * Properties:
- * - InputHitsKey: StoreGate key for input energy deposits.
- * - OutputCollectionKey: StoreGate key for output cells.
- * - Eta/PhiBins: Binning definition for the readout segmentation.
- * - ZMin/Max: Longitudinal extent of the calorimeter module.
- * - Sampling: Calorimeter sampling ID (e.g., EMB1, Tile1).
- * - BunchIdStart/End: Readout window in bunch crossings.
- */
-CaloCellMaker::CaloCellMaker(std::string name) :
-    IMsgService(name), 
+CaloCellMaker::CaloCellMaker(std::string name)
+  : IMsgService(name),
     Algorithm(),
     m_collectionKey("Cells"),
     m_hitsKey("Hits"),
     m_histPath("/CaloCellMaker"),
-    m_sampling(0),
-    m_segment(0),
-    m_detector(0),
-    m_bcid_start(-7),
-    m_bcid_end(8),
-    m_bc_nsamples(0),
-    m_bc_duration(25),
-    m_zMin(0.0),
-    m_zMax(0.0),
-    m_z(0.0),
     m_detailedHistograms(false),
-    m_nEtaBins(0),
-    m_nPhiBins(0),
+    m_cellIdentifier(nullptr),
     m_pulseGenerator(nullptr)
 {
-  declareProperty("InputHitsKey"            , m_hitsKey             = "Hits"           );
-  declareProperty("OutputCollectionKey"     , m_collectionKey       = "Cells"          );
-  declareProperty("EtaBins"                 , m_etaBins                                );
-  declareProperty("PhiBins"                 , m_phiBins                                );
-  declareProperty("ZMin"                    , m_zMin                                   );
-  declareProperty("ZMax"                    , m_zMax                                   );
-  declareProperty("Z"                       , m_z                                      );
-  declareProperty("CellEta"                 , m_cellEta                                );
-  declareProperty("CellDeltaEta"            , m_cellDeltaEta                           );
-  declareProperty("CellBin"                 , m_cellBin                                );
-  declareProperty("CellPhi"                 , m_cellPhi                                );
-  declareProperty("CellDeltaPhi"            , m_cellDeltaPhi                           );
-  declareProperty("Sampling"                , m_sampling                               );
-  declareProperty("Segment"                 , m_segment                                );
-  declareProperty("Detector"                , m_detector                               );
-  declareProperty("BunchIdStart"            , m_bcid_start          = -7               );
-  declareProperty("BunchIdEnd"              , m_bcid_end            = 8                );
-  declareProperty("BunchDuration"           , m_bc_duration         = 25               );
-  declareProperty("OutputLevel"             , m_outputLevel         = 1                );
-  declareProperty("DetailedHistograms"      , m_detailedHistograms  = false            );
-  declareProperty("HistogramPath"           , m_histPath            = "/CaloCellMaker" );
-  declareProperty("PulseGenerator"          , m_pulseGenerator      = nullptr          );
-  declareProperty("Tools"                   , m_toolHandles                            );
+  declareProperty("InputHitsKey"       , m_hitsKey            = "Hits"           );
+  declareProperty("OutputCollectionKey", m_collectionKey      = "Cells"          );
+  declareProperty("OutputLevel"        , m_outputLevel        = 1                );
+  declareProperty("DetailedHistograms" , m_detailedHistograms = false            );
+  declareProperty("HistogramPath"      , m_histPath           = "/CaloCellMaker" );
+  declareProperty("CellIdentifier"     , m_cellIdentifier     = nullptr          );
+  declareProperty("PulseGenerator"     , m_pulseGenerator     = nullptr          );
+  declareProperty("Tools"              , m_toolHandles                           );
 }
 
 //!=====================================================================
 
 StatusCode CaloCellMaker::initialize() {
   CHECK_INIT();
+  setMsgLevel((MSG::Level)m_outputLevel);
+
+  if (!m_cellIdentifier || !dynamic_cast<ICaloCellIdentifierTool *>(m_cellIdentifier)) {
+    MSG_FATAL("A valid ICaloCellIdentifierTool must be configured on CaloCellMaker.");
+    return StatusCode::FAILURE;
+  }
+
+  if (m_cellIdentifier->initialize().isFailure()) {
+    MSG_FATAL("It's not possible to initialize CellIdentifier tool: " << m_cellIdentifier->name());
+    return StatusCode::FAILURE;
+  }
+
   if (m_pulseGenerator && m_pulseGenerator->initialize().isFailure()) {
     MSG_FATAL("It's not possible to initialize Pulse Generator tool.");
     return StatusCode::FAILURE;
   }
-  m_nEtaBins = m_etaBins.size() > 1 ? m_etaBins.size() - 1 : 0;
-  m_nPhiBins = m_phiBins.size() > 1 ? m_phiBins.size() - 1 : 0;
 
-  // Set message level
-  setMsgLevel((MSG::Level)m_outputLevel);
-
-  for (auto tool : m_toolHandles) {
+  for (auto *tool : m_toolHandles) {
     if (tool) {
       MSG_DEBUG(tool->name());
       if (tool->initialize().isFailure()) {
@@ -113,7 +73,13 @@ StatusCode CaloCellMaker::initialize() {
 //!=====================================================================
 
 StatusCode CaloCellMaker::finalize() {
-  for (auto tool : m_toolHandles) {
+  if (m_cellIdentifier && m_cellIdentifier->finalize().isFailure()) {
+    MSG_ERROR("It's not possible to finalize CellIdentifier tool: " << m_cellIdentifier->name());
+  }
+  if (m_pulseGenerator && m_pulseGenerator->finalize().isFailure()) {
+    MSG_ERROR("It's not possible to finalize Pulse Generator tool.");
+  }
+  for (auto *tool : m_toolHandles) {
     if (tool && tool->finalize().isFailure()) {
       MSG_ERROR("It's not possible to finalize " << tool->name() << " tool.");
     }
@@ -125,33 +91,42 @@ StatusCode CaloCellMaker::finalize() {
 
 StatusCode CaloCellMaker::bookHistograms(SG::EventContext &ctx) const {
   auto store = ctx.getStoreGateSvc();
-
   store->mkdir(m_histPath);
-  // Create the 2D histogram for monitoring purpose
-  store->add(
-      new TH2F("cells_e", "Estimated Cells Energy; #eta; #phi; Energy [MeV]",
-               m_nEtaBins, m_etaBins.data(), m_nPhiBins, m_phiBins.data()));
-  // Create the 2D histogram for monitoring purpose
-  store->add(
-      new TH2F("cells_edep", "Truth Cells Energy; #eta; #phi; Energy [MeV]",
-               m_nEtaBins, m_etaBins.data(), m_nPhiBins, m_phiBins.data()));
-  // Create the 2D histogram for monitoring purpose
+
+  const auto *cellTool = static_cast<const ICaloCellIdentifierTool *>(m_cellIdentifier);
+  const auto &etaBins = cellTool->etaBins();
+  const auto &phiBins = cellTool->phiBins();
+  const unsigned int nEta = etaBins.size() > 1 ? etaBins.size() - 1 : 0;
+  const unsigned int nPhi = phiBins.size() > 1 ? phiBins.size() - 1 : 0;
+
+  if (nEta > 0 && nPhi > 0) {
+    store->add(
+        new TH2F("cells_e", "Estimated Cells Energy; #eta; #phi; Energy [MeV]",
+                 nEta, etaBins.data(), nPhi, phiBins.data()));
+    store->add(
+        new TH2F("cells_edep", "Truth Cells Energy; #eta; #phi; Energy [MeV]",
+                 nEta, etaBins.data(), nPhi, phiBins.data()));
+  }
+
   store->add(new TH1F("res_cells",
                       "(E_{estimated}-E_{dep}); res_{E} [MeV]; Count", 100,
                       -2 * GeV, 2 * GeV));
 
   if (m_detailedHistograms) {
-    int nbunchs = m_bcid_end - m_bcid_start + 1;
+    const int bcStart = cellTool->bcidStart();
+    const int bcEnd = cellTool->bcidEnd();
+    const float bcDur = cellTool->bcDuration();
+    const int nbunchs = bcEnd - bcStart + 1;
     store->add(new TH1F("timesteps", "Step time per bunch; time[ns]; Count",
-                        nbunchs * 50, (m_bcid_start - 0.5) * m_bc_duration,
-                        (m_bcid_end + 0.5) * m_bc_duration));
+                        nbunchs * 50, (bcStart - 0.5f) * bcDur,
+                        (bcEnd + 0.5f) * bcDur));
     store->add(new TH1F("main_event_timesteps",
                         "Step time main event; time[ns]; Count", 50,
-                        -0.5 * m_bc_duration, m_bc_duration * 0.5));
+                        -0.5f * bcDur, bcDur * 0.5f));
     store->add(new TH2F("timesteps_per_energy",
                         "Step time per bunch; time [ns]; Energy [MeV];",
-                        nbunchs, (m_bcid_start - 0.5) * m_bc_duration,
-                        (m_bcid_end + 0.5) * m_bc_duration, 100, 0, 30));
+                        nbunchs, (bcStart - 0.5f) * bcDur,
+                        (bcEnd + 0.5f) * bcDur, 100, 0, 30));
   }
 
   return StatusCode::SUCCESS;
@@ -160,73 +135,12 @@ StatusCode CaloCellMaker::bookHistograms(SG::EventContext &ctx) const {
 //!=====================================================================
 
 StatusCode CaloCellMaker::pre_execute(EventContext &ctx) const {
-  // Build the CaloDetDescriptorCollection and attach into the EventContext
   SG::WriteHandle<xAOD::CaloDetDescriptorCollection> collection(m_collectionKey, ctx);
   collection.record(std::unique_ptr<xAOD::CaloDetDescriptorCollection>(
       new xAOD::CaloDetDescriptorCollection()));
 
-  float deltaEta = std::abs(m_etaBins[1] - m_etaBins[0]);
-  float deltaPhi = std::abs(m_phiBins[1] - m_phiBins[0]);
-
-  // Cells given one by one (the ATLAS FCal): one cell per entry, with its own eta, phi and widths
-  if (!m_cellBin.empty()) {
-    const size_t n = m_cellBin.size();
-    if (m_cellEta.size() != n || m_cellPhi.size() != n || m_cellDeltaEta.size() != n || m_cellDeltaPhi.size() != n) {
-      MSG_FATAL("CellBin needs CellEta, CellPhi, CellDeltaEta and CellDeltaPhi with one entry per cell.");
-    }
-    for (size_t k = 0; k < n; ++k) {
-      auto *descriptor = new xAOD::CaloDetDescriptor(
-          m_cellEta[k], m_cellPhi[k], m_cellDeltaEta[k], m_cellDeltaPhi[k],
-          hash(m_cellBin[k]), m_z, (CaloSampling)m_sampling, (Detector)m_detector,
-          m_bc_duration, m_bcid_start, m_bcid_end, false);
-      if (!collection->insert(descriptor->hash(), descriptor)) {
-        MSG_FATAL("It is not possible to include cell hash (" << descriptor->hash() << ") into the collection. hash already exist.");
-      }
-    }
-    return StatusCode::SUCCESS;
-  }
-
-  // Cells given by a table (the (r, z) boxes of the simulation): one cell per table entry and phi slice, with the same
-  // local hash as the hits of CaloHitMaker (bin = nPhi * cell + phiBin).
-  if (!m_cellEta.empty()) {
-    for (unsigned cell = 0; cell < m_cellEta.size(); ++cell) {
-      for (unsigned phiBin = 0; phiBin < m_nPhiBins; ++phiBin) {
-        float phiCenter = m_phiBins[phiBin] + deltaPhi / 2.0;
-        unsigned bin = m_nPhiBins * cell + phiBin;
-        auto *descriptor = new xAOD::CaloDetDescriptor(
-            m_cellEta[cell], phiCenter, m_cellDeltaEta[cell], deltaPhi,
-            hash(bin), m_z, (CaloSampling)m_sampling, (Detector)m_detector,
-            m_bc_duration, m_bcid_start, m_bcid_end, false);
-        if (!collection->insert(descriptor->hash(), descriptor)) {
-          MSG_FATAL("It is not possible to include cell hash (" << descriptor->hash() << ") into the collection. hash already exist.");
-        }
-      }
-    }
-    return StatusCode::SUCCESS;
-  }
-
-  // Prepare all sensitive objects
-  for (unsigned etaBin = 0; etaBin < m_nEtaBins; ++etaBin) {
-    for (unsigned phiBin = 0; phiBin < m_nPhiBins; ++phiBin) {
-      float etaCenter = m_etaBins[etaBin] + deltaEta / 2.0;
-      float phiCenter = m_phiBins[phiBin] + deltaPhi / 2.0;
-      unsigned bin = m_nPhiBins * etaBin + phiBin;
-
-      // Create the calorimeter cell descriptor
-      auto *descriptor = new xAOD::CaloDetDescriptor(
-          etaCenter, phiCenter, deltaEta, deltaPhi, hash(bin), m_z,
-          (CaloSampling)m_sampling, (Detector)m_detector, m_bc_duration,
-          m_bcid_start, m_bcid_end, false);
-
-      if (!collection->insert(descriptor->hash(), descriptor)) {
-        MSG_FATAL("It is not possible to include cell hash ("
-                  << descriptor->hash()
-                  << ") into the collection. Hash already exists.");
-      }
-    } // Loop over phi bins
-  }   // Loop over eta bins
-
-  return StatusCode::SUCCESS;
+  const auto *cellTool = static_cast<const ICaloCellIdentifierTool *>(m_cellIdentifier);
+  return cellTool->allocate(ctx, collection.ptr());
 }
 
 //!=====================================================================
@@ -253,14 +167,6 @@ StatusCode CaloCellMaker::execute(EventContext &ctx, int /*evt*/) const {
 
 //!=====================================================================
 
-/**
- * @brief Post-execution step: Digitization loop.
- *
- * Iterates over all hits associated with this sampling.
- * 1. Accumulates energy deposits per bunch crossing into descriptors.
- * 2. Runs the PulseGenerator to simulate the electronic signal shape.
- * 3. Runs other tools (e.g., OptimalFilter, CrossTalk) to produce the final cell energy/time.
- */
 StatusCode CaloCellMaker::post_execute(EventContext &ctx) const {
   SG::ReadHandle<xAOD::CaloHitContainer> hits(m_hitsKey, ctx);
 
@@ -298,7 +204,7 @@ StatusCode CaloCellMaker::post_execute(EventContext &ctx) const {
           return StatusCode::FAILURE;
         }
       }
-    } // loop over all hits
+    }
   }
 
   // (step 2) Apply all configured reconstruction/digitization tools
@@ -312,14 +218,14 @@ StatusCode CaloCellMaker::post_execute(EventContext &ctx) const {
         return StatusCode::FAILURE;
       }
 
-      for (auto tool : m_toolHandles) {
+      for (auto *tool : m_toolHandles) {
         if (tool && tool->execute(ctx, descriptor).isFailure()) {
           MSG_ERROR("It's not possible to execute tool with name " << tool->name());
           return StatusCode::FAILURE;
         }
       }
     }
-  } // loop over all hits
+  }
 
   return StatusCode::SUCCESS;
 }
@@ -338,38 +244,38 @@ StatusCode CaloCellMaker::fillHistograms(EventContext &ctx) const {
   store->cd(m_histPath);
 
   const xAOD::CaloDetDescriptor *hotCell = nullptr;
+  auto *hRes = store->hist1("res_cells");
+  auto *hE = store->hist2("cells_e");
+  auto *hEdep = store->hist2("cells_edep");
 
   for (const auto &p : **collection.ptr()) {
     const auto *cell = p.second;
     if (!cell) continue;
 
-    if (!hotCell)
-      hotCell = cell;
-    if (cell->edep() > hotCell->edep())
+    if (!hotCell || cell->edep() > hotCell->edep())
       hotCell = cell;
 
-    store->hist1("res_cells")->Fill(cell->e() - cell->edep());
+    if (hRes) hRes->Fill(cell->e() - cell->edep());
 
-    { // Fill estimated energy 2D histograms
-      int x = store->hist2("cells_e")->GetXaxis()->FindBin(cell->eta());
-      int y = store->hist2("cells_e")->GetYaxis()->FindBin(cell->phi());
-      int bin = store->hist2("cells_e")->GetBin(x, y, 0);
-      float energy = store->hist2("cells_e")->GetBinContent(bin);
-      store->hist2("cells_e")->SetBinContent(bin, (energy + cell->e()));
+    if (hE) {
+      int x = hE->GetXaxis()->FindBin(cell->eta());
+      int y = hE->GetYaxis()->FindBin(cell->phi());
+      int bin = hE->GetBin(x, y, 0);
+      hE->SetBinContent(bin, hE->GetBinContent(bin) + cell->e());
     }
 
-    { // Fill truth energy 2D histograms
-      int x = store->hist2("cells_edep")->GetXaxis()->FindBin(cell->eta());
-      int y = store->hist2("cells_edep")->GetYaxis()->FindBin(cell->phi());
-      int bin = store->hist2("cells_edep")->GetBin(x, y, 0);
-      float energy = store->hist2("cells_edep")->GetBinContent(bin);
-      store->hist2("cells_edep")->SetBinContent(bin, (energy + cell->edep()));
+    if (hEdep) {
+      int x = hEdep->GetXaxis()->FindBin(cell->eta());
+      int y = hEdep->GetYaxis()->FindBin(cell->phi());
+      int bin = hEdep->GetBin(x, y, 0);
+      hEdep->SetBinContent(bin, hEdep->GetBinContent(bin) + cell->edep());
     }
   }
 
   if (hotCell && m_detailedHistograms) {
     auto pulse = hotCell->pulse();
     std::vector<float> samples;
+    samples.reserve(pulse.size());
     for (int samp = 0; samp < (int)pulse.size(); ++samp)
       samples.push_back(samp);
     TGraph *graph = new TGraph(pulse.size(), samples.data(), pulse.data());
@@ -379,53 +285,4 @@ StatusCode CaloCellMaker::fillHistograms(EventContext &ctx) const {
   }
 
   return StatusCode::SUCCESS;
-}
-
-//!=====================================================================
-
-int CaloCellMaker::find(const std::vector<float> &vec, float value) const {
-  auto binIterator =
-      std::adjacent_find(vec.begin(), vec.end(), [=](float left, float right) {
-        return left < value && value <= right;
-      });
-  if (binIterator == vec.end())
-    return -1;
-  return binIterator - vec.begin();
-}
-
-//!=====================================================================
-/*
-class CaloSampling(EnumStringification):
-    PSB       = 0
-    PSE       = 1
-    EMB1      = 2
-    EMB2      = 3
-    EMB3      = 4
-    TileCal1  = 5
-    TileCal2  = 6
-    TileCal3  = 7
-    TileExt1  = 8
-    TileExt2  = 9
-    TileExt3  = 10
-    EMEC1     = 11
-    EMEC2     = 12
-    EMEC3     = 13
-    HEC1      = 14
-    HEC2      = 15
-    HEC3      = 16
-    HEC0      = 60   (ATLAS-like HEC, --atlas-hec)
-    FCAL1-3   = 61-63 (ATLAS FCal cells, --atlas-fcal-cells)
-*/
-unsigned long int CaloCellMaker::hash(unsigned bin) const {
-  // NOTE: Max of 4,294,967,295 for unsigned long int (10 digits)
-
-  // two for sammpling+side (0-54), one for segment (0-9) and six for bin index
-  // (0-999999), 9 digits
-  if (m_zMin > 0) { // Right side
-    return ((m_sampling + 1 * 17) * 1e7 + m_segment * 1e6 + bin);
-  } else if (m_zMax < 0) { // Left side
-    return ((m_sampling + 2 * 17) * 1e7 + m_segment * 1e6 + bin);
-  } else { // Center (barrel)
-    return ((m_sampling + 0 * 17) * 1e7 + m_segment * 1e6 + bin);
-  }
 }

@@ -5,19 +5,21 @@ __all__ = [
     "CaloStandardHitRecorderToolCfg",
 ]
 
+from typing import List, Optional
 import ROOT
 from GaugiKernel import Configurable, LoggingLevel
 
 
 def CaloGridCellToolCfg(
-    name: str = "CaloGridCellTool",
-    EtaBins: list = None,
-    PhiBins: list = None,
+    Name: str = "CaloGridCellTool",
+    EtaBins: Optional[List[float]] = None,
+    PhiBins: Optional[List[float]] = None,
     Sampling: int = 0,
     Segment: int = 0,
     Detector: int = 0,
     ZMin: float = 0.0,
     ZMax: float = 0.0,
+    Z: float = 0.0,
     RMin: float = 0.0,
     RMax: float = 0.0,
     ActiveEnergyOnly: bool = False,
@@ -32,7 +34,7 @@ def CaloGridCellToolCfg(
     """
     return Configurable(
         ROOT.CaloGridCellTool,
-        name,
+        Name,
         EtaBins=EtaBins if EtaBins is not None else [],
         PhiBins=PhiBins if PhiBins is not None else [],
         Sampling=Sampling,
@@ -40,6 +42,7 @@ def CaloGridCellToolCfg(
         Detector=Detector,
         ZMin=ZMin,
         ZMax=ZMax,
+        Z=Z,
         RMin=RMin,
         RMax=RMax,
         ActiveEnergyOnly=ActiveEnergyOnly,
@@ -51,7 +54,7 @@ def CaloGridCellToolCfg(
 
 
 def CaloBirksLawToolCfg(
-    name: str = "CaloBirksLawTool",
+    Name: str = "CaloBirksLawTool",
     BirksLArK: float = 0.05832,
     OutputLevel: int = LoggingLevel.toC("INFO"),
 ) -> Configurable:
@@ -60,14 +63,14 @@ def CaloBirksLawToolCfg(
     """
     return Configurable(
         ROOT.CaloBirksLawTool,
-        name,
+        Name,
         BirksLArK=BirksLArK,
         OutputLevel=OutputLevel,
     )
 
 
 def CaloTofCorrectionToolCfg(
-    name: str = "CaloTofCorrectionTool",
+    Name: str = "CaloTofCorrectionTool",
     ApplyTof: bool = True,
     OutputLevel: int = LoggingLevel.toC("INFO"),
 ) -> Configurable:
@@ -76,14 +79,14 @@ def CaloTofCorrectionToolCfg(
     """
     return Configurable(
         ROOT.CaloTofCorrectionTool,
-        name,
+        Name,
         ApplyTof=ApplyTof,
         OutputLevel=OutputLevel,
     )
 
 
 def CaloStandardHitRecorderToolCfg(
-    name: str = "CaloStandardHitRecorderTool",
+    Name: str = "CaloStandardHitRecorderTool",
     OutputCollectionKey: str = "CaloHitCollection",
     NoiseStd: float = 0.0,
     OutputLevel: int = LoggingLevel.toC("INFO"),
@@ -93,9 +96,8 @@ def CaloStandardHitRecorderToolCfg(
     """
     return Configurable(
         ROOT.CaloStandardHitRecorderTool,
-        name,
+        Name,
         OutputCollectionKey=OutputCollectionKey,
         NoiseStd=NoiseStd,
         OutputLevel=OutputLevel,
     )
-

@@ -9,6 +9,7 @@ from CaloCell.CaloDefs import Detector, CaloSampling
 from GaugiKernel.constants import m,cm,mm,MeV,pi
 
 from ATLAS.v1.legacy import Calorimeter, PhysicalVolume, Plates, ProductionCuts, SensitiveDetector, atlasLArPhiShift, get_data_dir
+from GeoKernel.Readout import AccordionReadout, AtlasReadoutId
 
 
 def getLArBarrelCfg(atlas_emb=False, atlas_emb_cells=False):
@@ -346,7 +347,25 @@ def _getAtlasEmbCellsCfg():
                 if len(sv.PhiBins) - 1 != nphi:
                     raise RuntimeError(f"EMB{s} region {region}: {len(sv.PhiBins) - 1} phi slices, expected {nphi}")
                 sv.EtaBins = edges; sv.EtaMin = edges[0]; sv.EtaMax = edges[-1]
-                sv.Cells = cells
+                sv.Readout = AccordionReadout(
+                    EtaBins=list(sv.EtaBins),
+                    PhiBins=list(sv.PhiBins),
+                    PhiShift=float(sv.PhiShift),
+                    Segment=int(sv.Segment),
+                    AtlasId=AtlasReadoutId(
+                        BarrelEc=int(cells["AtlasBarrelEc"]),
+                        LArSampling=int(cells["AtlasLArSampling"]),
+                        LArRegion=int(cells["AtlasLArRegion"]),
+                        LArPart=int(cells["AtlasLArPart"]),
+                        EtaIndex=list(cells["AtlasEtaIndex"]),
+                    ),
+                    CellEta=list(cells["Eta"]),
+                    CellDeltaEta=list(cells["DeltaEta"]),
+                    EmbMode=int(cells["EmbMode"]),
+                    EmbSampling=int(cells["EmbSampling"]),
+                    EmbRegion=int(cells["EmbRegion"]),
+                    EmbSampSeg=bool(cells["EmbSampSeg"]),
+                )
                 atlasLArPhiShift(sv, -sign * pi / 1024)
                 dets.append( Calorimeter( sv, -21, 3, -2,
                                   CollectionKey   = f"Collection_EMB{s}_{region}" + side_name,
@@ -444,7 +463,24 @@ def _presamplerCalorimeter(pv, sign, side_name, sampling, eta0, ncells, emb_mode
     if len(sv.PhiBins) - 1 != 64:
         raise RuntimeError(f"{key}: {len(sv.PhiBins) - 1} phi slices, expected 64")
     sv.EtaBins = edges; sv.EtaMin = edges[0]; sv.EtaMax = edges[-1]
-    sv.Cells = cells
+    sv.Readout = AccordionReadout(
+        EtaBins=list(sv.EtaBins),
+        PhiBins=list(sv.PhiBins),
+        PhiShift=float(sv.PhiShift),
+        Segment=int(sv.Segment),
+        AtlasId=AtlasReadoutId(
+            BarrelEc=int(cells["AtlasBarrelEc"]),
+            LArSampling=int(cells["AtlasLArSampling"]),
+            LArRegion=int(cells["AtlasLArRegion"]),
+            LArPart=int(cells["AtlasLArPart"]),
+            EtaIndex=list(cells["AtlasEtaIndex"]),
+        ),
+        CellEta=list(cells["Eta"]),
+        CellDeltaEta=list(cells["DeltaEta"]),
+        EmbMode=int(cells["EmbMode"]),
+        EmbSampling=int(cells["EmbSampling"]),
+        EmbRegion=int(cells["EmbRegion"]),
+    )
     # no phi shift on the presamplers (F41 medida 30b/30c, 16/10/2026): in the ATLAS simulation (Athena 23.0.14, Sim_tf with 2 TeV
     # muons) the barrel and end-cap presampler phi edges are at k pi/32 on both sides; the half-absorber shift of the readout
     # geometry (conserto 19) holds for the accordion middle layers, not here
@@ -533,7 +569,7 @@ def _getAtlasPsbCfg():
                    PSB_ATLAS_R_ACTIVE + PSB_ATLAS_ACTIVE, z0, z1, color='orange', dead=False)
         pv.Envelope = True
         det = _presamplerCalorimeter(pv, sign, side_name, CaloSampling.PSB, 0.0, 61, 3, "PSB", 90*MeV)
-        det.sensitive().Cells['PsbR0'] = PSB_ATLAS_R_ACTIVE + PSB_ATLAS_ACTIVE/2
+        det.sensitive().Readout.PsbR0 = PSB_ATLAS_R_ACTIVE + PSB_ATLAS_ACTIVE/2
         dets.append( det )
     return dets
 

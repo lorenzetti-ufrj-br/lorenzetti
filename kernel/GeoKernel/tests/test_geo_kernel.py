@@ -20,7 +20,7 @@ if "ROOT" not in sys.modules:
 
 from CaloCell.CaloDefs import CaloSampling, Detector
 from GaugiKernel.DataPath import get_data_file, get_data_root, get_package_data_dir
-from magfield import MagFieldFlags
+from magfield import MagFieldFlags, MagFieldMode
 from GeoKernel import (
     Plates,
     ProductionCuts,
@@ -35,7 +35,7 @@ from GeoKernel import (
 )
 
 try:
-    from GALTIC import GalticDetectorConstruction
+    from GALTIC import DetectorConstruction as GalticDetectorConstruction
 except ImportError:
     GalticDetectorConstruction = None
 
@@ -199,9 +199,10 @@ class TestGeoKernelPrimitives(unittest.TestCase):
             self.assertEqual(det2.Version, 2)
 
     def test_magfield_flag_propagation(self):
-        """Verifies MagFieldFlags.EnableField propagates to GalticDetectorConstruction."""
+        """Verifies MagFieldFlags.Mode and solenoid parameters propagate to GALTIC DetectorConstruction."""
         if GalticDetectorConstruction is not None:
-            MagFieldFlags.EnableField = True
+            MagFieldFlags.Mode = MagFieldMode.SOLENOID
+            MagFieldFlags.FieldBz = 2.5
             det = DetectorConstructionCfg(
                 Name="TestGalticMagField",
                 Detector=DetectorType.GALTIC,
@@ -210,6 +211,8 @@ class TestGeoKernelPrimitives(unittest.TestCase):
                 CheckOverlaps=False,
             )
             self.assertIsInstance(det, GalticDetectorConstruction)
+            self.assertEqual(det.MagFieldMode, "SOLENOID")
+            self.assertAlmostEqual(det.FieldBz, 2.5, places=4)
             self.assertFalse(det.CheckOverlaps)
 
     def test_invalid_detector_and_version_rejected(self):

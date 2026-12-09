@@ -21,12 +21,13 @@ __all__ = ["ComponentAccumulator"]
 import os
 import time
 import gc
-from typing import List, Union, Any
+from typing import Callable, List, Union, Any
 
 import ROOT
 from GaugiKernel import Configurable, LoggingLevel
 from GaugiKernel.constants import MINUTES
 from G4Kernel import EventReader
+from G4Kernel.G4Flags import G4Flags
 
 
 class ComponentAccumulator(Configurable):
@@ -95,9 +96,6 @@ class ComponentAccumulator(Configurable):
         NumberOfThreads: int = 1,
         Timeout: int = 120 * MINUTES,
         UseGUI: bool = False,
-        NeutronTimeCut: float = 0.0,
-        FastSimulation: bool = False,
-        AtlasG4: bool = False,
     ):
         """
         Initializes the Geant4 simulation environment and `RunManager` backend.
@@ -111,11 +109,20 @@ class ComponentAccumulator(Configurable):
 
         self.generator = generator
         self.detector_construction = detector_construction
+        self._post_merge_hooks: List[Callable[[str], None]] = []
 
         # Step 1: Compile the detector volume hierarchy into Geant4 solids and logical volumes
         self.detector_construction.compile()
 
-        # Step 2: Initialize the C++ RunManager backend with constructor arguments and properties
+        # Step 2: Resolve Geant4 physics/action settings from G4Flags and detector contract
+        atlas_g4 = bool(detector_construction.AtlasG4) if G4Flags.AtlasG4 is None else bool(G4Flags.AtlasG4)
+        fast_sim = (
+            bool(detector_construction.NeedsFastSimulation)
+            if G4Flags.FastSimulation is None
+            else bool(G4Flags.FastSimulation)
+        )
+
+        # Initialize the C++ RunManager backend with constructor arguments and properties
         super().__init__(
             ROOT.RunManager,
             name,
@@ -126,9 +133,16 @@ class ComponentAccumulator(Configurable):
             NumberOfThreads=NumberOfThreads,
             Timeout=Timeout,
             UseGUI=UseGUI,
-            NeutronTimeCut=float(NeutronTimeCut),
-            FastSimulation=bool(FastSimulation) or bool(AtlasG4),
-            AtlasG4=bool(AtlasG4),
+            PhysicsList=G4Flags.PhysicsList,
+            NeutronTimeCut=float(G4Flags.NeutronTimeCut or 0.0),
+            KillNeutrinos=bool(G4Flags.KillNeutrinos),
+            KillLowEnergyPhotons=bool(G4Flags.KillLowEnergyPhotons),
+            NeutronRussianRoulette=bool(G4Flags.NeutronRussianRoulette),
+            PhotonRussianRoulette=bool(G4Flags.PhotonRussianRoulette),
+            MaxTrackSteps=int(G4Flags.MaxTrackSteps or 0),
+            PrintSteps=int(G4Flags.PrintSteps or 0),
+            FastSimulation=fast_sim or atlas_g4,
+            AtlasG4=atlas_g4,
         )
 
         # Step 3: Prepare thread-specific output file names for multi-threaded simulation runs
@@ -199,13 +213,17 @@ class ComponentAccumulator(Configurable):
 
         return self
 
+    def add_post_merge_hook(self, hook: Callable[[str], None]) -> None:
+        """Registers a callback invoked with the merged OutputFile path after merge() completes."""
+        self._post_merge_hooks.append(hook)
+
     def merge(self):
         """
         ### Merge Per-Thread Output Files
 
         Merges all thread-specific output ROOT files (`<OutputFile>.0`, `<OutputFile>.1`, etc.)
-        into the unified target `OutputFile` using ROOT's `hadd -f` utility, and cleans up the
-        temporary per-thread files upon successful merge.
+        into the unified target `OutputFile` using ROOT's `hadd -f` utility, cleans up the
+        temporary per-thread files, and runs any registered post-merge hooks.
         """
         if not self.outputFiles:
             return
@@ -218,6 +236,10 @@ class ComponentAccumulator(Configurable):
         for f in self.outputFiles:
             if os.path.exists(f):
                 os.remove(f)
+
+        # Execute registered post-merge hooks on the final merged output file
+        for hook in self._post_merge_hooks:
+            hook(self.OutputFile)
 
 
     def get_detector_construction(self) -> Configurable:

@@ -44,117 +44,116 @@ def keep_only_collection_tree(path: Union[str, Path]) -> None:
     os.replace(tmp, path_str)
 
 
-def validate_atlas_hit_flags(
-    flags: Optional[CaloHitFlags] = None,
-    fr_flags: Optional[FreeRunningFlags] = None,
-    geo_flags: Optional[Any] = None,
-) -> None:
+def validate_atlas_hit_flags(CheckGeometry: bool = False) -> None:
     """
     Validates logical consistency and prerequisites between ATLAS hit simulation flags.
     Raises ValueError with informative diagnostics if flags are in an incompatible state.
     """
-    if flags is None:
-        flags = CaloHitFlags
-    if fr_flags is None:
-        fr_flags = FreeRunningFlags
-
     # 1. Free-running hits prerequisites
-    if not fr_flags.Enable:
-        if fr_flags.AtlasFormat:
+    if not FreeRunningFlags.Enable:
+        if FreeRunningFlags.AtlasFormat:
             raise ValueError(
                 "Inconsistent flags: FreeRunningFlags.AtlasFormat=True requires FreeRunningHits=True "
                 "(FreeRunningFlags.Enable=True)."
             )
-        if fr_flags.KeepHits:
+        if FreeRunningFlags.KeepHits:
             raise ValueError(
                 "Inconsistent flags: FreeRunningFlags.KeepHits=True requires FreeRunningHits=True "
                 "(FreeRunningFlags.Enable=True)."
             )
-        if fr_flags.NoBinning:
+        if FreeRunningFlags.NoBinning:
             raise ValueError(
                 "Inconsistent flags: FreeRunningFlags.NoBinning=True requires FreeRunningHits=True "
                 "(FreeRunningFlags.Enable=True)."
             )
-        if fr_flags.EmecChargeCollection:
+        if FreeRunningFlags.DoEmecChargeCollection:
             raise ValueError(
-                "Inconsistent flags: EmecChargeCollection=True requires FreeRunningHits=True "
+                "Inconsistent flags: DoEmecChargeCollection=True requires FreeRunningHits=True "
                 "(FreeRunningFlags.Enable=True)."
             )
+    elif FreeRunningFlags.AtlasFormat and FreeRunningFlags.KeepHits:
+        raise ValueError(
+            "Inconsistent flags: FreeRunningFlags.AtlasFormat=True keeps only CollectionTree "
+            "and cannot be combined with FreeRunningFlags.KeepHits=True."
+        )
 
     # 2. EMEC Charge Collection prerequisites
-    if fr_flags.EmecChargeCollection:
-        if not fr_flags.EmecTables:
+    if FreeRunningFlags.DoEmecChargeCollection:
+        if not FreeRunningFlags.EmecTables:
             raise ValueError(
-                "EmecChargeCollection is enabled, but EmecChargeTables path is empty. "
+                "DoEmecChargeCollection is enabled, but EmecChargeTables path is empty. "
                 "Ensure FreeRunningFlags.EmecTables is configured."
             )
-        if not fr_flags.EmecFieldMap:
+        if not FreeRunningFlags.EmecFieldMap:
             raise ValueError(
-                "EmecChargeCollection is enabled, but EmecChargeFieldMap path is empty. "
+                "DoEmecChargeCollection is enabled, but EmecChargeFieldMap path is empty. "
                 "Ensure FreeRunningFlags.EmecFieldMap is configured."
             )
-        if not fr_flags.EmecHVMap:
+        if not FreeRunningFlags.EmecHVMap:
             raise ValueError(
-                "EmecChargeCollection is enabled, but EmecChargeHVMap path is empty. "
+                "DoEmecChargeCollection is enabled, but EmecChargeHVMap path is empty. "
                 "Ensure FreeRunningFlags.EmecHVMap is configured."
             )
-        for f in (fr_flags.EmecTables, fr_flags.EmecFieldMap, fr_flags.EmecHVMap):
+        for f in (FreeRunningFlags.EmecTables, FreeRunningFlags.EmecFieldMap, FreeRunningFlags.EmecHVMap):
             if not os.path.isfile(f):
                 raise ValueError(f"EMEC charge collection file '{f}' not found")
 
     # 3. Tile Dual Readout prerequisites
-    if flags.TileDualReadout:
-        if flags.TilePmtSplit not in ("ushape", "linear"):
+    if CaloHitFlags.DoTileDualReadout:
+        if CaloHitFlags.TilePmtSplit not in ("ushape", "linear"):
             raise ValueError(
-                f"Invalid CaloHitFlags.TilePmtSplit: '{flags.TilePmtSplit}'. "
+                f"Invalid CaloHitFlags.TilePmtSplit: '{CaloHitFlags.TilePmtSplit}'. "
                 "Allowed options are 'ushape' or 'linear'."
             )
 
-    # 4. Geometry prerequisites for free-running hits (when geo_flags is provided)
-    if fr_flags.Enable and geo_flags is not None:
-        if not (getattr(geo_flags, "TileAtlasGeometry", False) and getattr(geo_flags, "TileAtlasCells", False)):
+    # 4. Geometry prerequisites for free-running hits (when CheckGeometry=True)
+    if FreeRunningFlags.Enable and CheckGeometry:
+        from ATLAS import AtlasGeometryFlags
+
+        if not (AtlasGeometryFlags.TileAtlasGeometry and AtlasGeometryFlags.TileAtlasCells):
             raise ValueError("free-running hits require TileAtlasGeometry and TileAtlasCells in AtlasGeometryFlags")
-        if not (getattr(geo_flags, "AtlasEmbCells", False) and getattr(geo_flags, "AtlasHec", False) and getattr(geo_flags, "AtlasEmec", False)):
+        if not (AtlasGeometryFlags.AtlasEmbCells and AtlasGeometryFlags.AtlasHec and AtlasGeometryFlags.AtlasEmec):
             raise ValueError("free-running hits require AtlasEmbCells, AtlasHec, and AtlasEmec in AtlasGeometryFlags")
-        if not getattr(geo_flags, "TileAtlasGap", False):
+        if not AtlasGeometryFlags.TileAtlasGap:
             raise ValueError("free-running hits require TileAtlasGap in AtlasGeometryFlags")
-        if not getattr(geo_flags, "AtlasFcalCells", False):
+        if not AtlasGeometryFlags.AtlasFcalCells:
             raise ValueError("free-running hits require AtlasFcalCells in AtlasGeometryFlags")
-        if not getattr(geo_flags, "AtlasFcalFrozenShowers", False):
+        if not AtlasGeometryFlags.AtlasFcalFrozenShowers:
             raise ValueError("free-running hits require AtlasFcalFrozenShowers in AtlasGeometryFlags")
-        if not getattr(geo_flags, "AtlasG4", False):
+        if not AtlasGeometryFlags.AtlasG4:
             raise ValueError("free-running hits require AtlasG4 in AtlasGeometryFlags")
-        if not getattr(geo_flags, "AtlasRun4", False):
+        if not AtlasGeometryFlags.AtlasRun4:
             raise ValueError("free-running hits require AtlasRun4 in AtlasGeometryFlags")
 
-        if fr_flags.AtlasFormat:
-            if not getattr(geo_flags, "AtlasEmecArgonFraction", False):
+        if FreeRunningFlags.AtlasFormat:
+            if not AtlasGeometryFlags.AtlasEmecArgonFraction:
                 raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.AtlasEmecArgonFraction")
-            if not getattr(geo_flags, "TileAtlasRun4", False):
+            if not AtlasGeometryFlags.TileAtlasRun4:
                 raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.TileAtlasRun4")
-            if not getattr(geo_flags, "AtlasBarrelGapServices", False):
+            if not AtlasGeometryFlags.AtlasBarrelGapServices:
                 raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.AtlasBarrelGapServices")
-            if not getattr(geo_flags, "AtlasFullField", False):
+            if not AtlasGeometryFlags.AtlasFullField:
                 raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.AtlasFullField")
-            if not getattr(geo_flags, "AtlasForwardShielding", False):
+            if not AtlasGeometryFlags.AtlasForwardShielding:
                 raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.AtlasForwardShielding")
-            if not fr_flags.EmecChargeCollection:
-                raise ValueError("FreeRunningFlags.AtlasFormat requires FreeRunningFlags.EmecChargeCollection")
+            if not FreeRunningFlags.DoEmecChargeCollection:
+                raise ValueError("FreeRunningFlags.AtlasFormat requires FreeRunningFlags.DoEmecChargeCollection")
 
 
 def TileBoxCellToolCfg(
-    name: str = "TileBoxCellTool",
+    Name: str = "TileBoxCellTool",
     Sampling: int = 0,
     Segment: int = 0,
     Detector: int = 0,
     ZMin: float = 0.0,
     ZMax: float = 0.0,
+    Z: float = 0.0,
     RMin: float = 0.0,
     RMax: float = 0.0,
-    flags: Optional[CaloHitFlags] = None,
     BcDuration: float = 25.0,
     BcidStart: int = -7,
     BcidEnd: int = 7,
+    EtaBins: Optional[list] = None,
     PhiBins: Optional[list] = None,
     CellEta: Optional[list] = None,
     CellDeltaEta: Optional[list] = None,
@@ -184,26 +183,25 @@ def TileBoxCellToolCfg(
     Creates and configures a TileBoxCellTool instance for ATLAS Tile (r, z) box geometry.
     Simulation properties are captured directly from CaloHitFlags.
     """
-    if flags is None:
-        flags = CaloHitFlags
-
-    tile_dual_readout = (1 if flags.TilePmtSplit == "ushape" else 2) if flags.TileDualReadout else 0
+    tile_dual_readout = (1 if CaloHitFlags.TilePmtSplit == "ushape" else 2) if CaloHitFlags.DoTileDualReadout else 0
 
     return Configurable(
         ROOT.TileBoxCellTool,
-        name,
+        Name,
         Sampling=Sampling,
         Segment=Segment,
         Detector=Detector,
         ZMin=ZMin,
         ZMax=ZMax,
+        Z=Z,
         RMin=RMin,
         RMax=RMax,
-        ActiveEnergyOnly=bool(flags.ActiveEnergyOnly),
+        ActiveEnergyOnly=bool(CaloHitFlags.ActiveEnergyOnly),
         BcDuration=BcDuration,
         BcidStart=BcidStart,
         BcidEnd=BcidEnd,
         TileDualReadout=tile_dual_readout,
+        EtaBins=EtaBins if EtaBins is not None else [],
         PhiBins=PhiBins if PhiBins is not None else [],
         CellEta=CellEta if CellEta is not None else [],
         CellDeltaEta=CellDeltaEta if CellDeltaEta is not None else [],
@@ -234,7 +232,6 @@ def TileBoxCellToolCfg(
 def TileDualReadoutSplitToolCfg(
     name: str = "TileDualReadoutSplitTool",
     Sampling: int = 0,
-    flags: Optional[CaloHitFlags] = None,
     PhiBins: Optional[list] = None,
     UShapePart: int = -1,
     UShapeLayer: int = -1,
@@ -244,10 +241,7 @@ def TileDualReadoutSplitToolCfg(
     Creates and configures a TileDualReadoutSplitTool instance for PMT energy partition.
     TileDualReadout mode is captured directly from CaloHitFlags.
     """
-    if flags is None:
-        flags = CaloHitFlags
-
-    tile_mode = 1 if flags.TilePmtSplit == "ushape" else 2
+    tile_mode = 1 if CaloHitFlags.TilePmtSplit == "ushape" else 2
 
     return Configurable(
         ROOT.TileDualReadoutSplitTool,
@@ -286,18 +280,19 @@ def TilePmtPropagationTimeToolCfg(
 
 
 def LArAccordionToolCfg(
-    name: str = "LArAccordionTool",
+    Name: str = "LArAccordionTool",
     Sampling: int = 0,
     Segment: int = 0,
     Detector: int = 0,
     ZMin: float = 0.0,
     ZMax: float = 0.0,
+    Z: float = 0.0,
     RMin: float = 0.0,
     RMax: float = 0.0,
-    flags: Optional[CaloHitFlags] = None,
     BcDuration: float = 25.0,
     BcidStart: int = -7,
     BcidEnd: int = 7,
+    EtaBins: Optional[list] = None,
     PhiBins: Optional[list] = None,
     CellEta: Optional[list] = None,
     CellDeltaEta: Optional[list] = None,
@@ -318,23 +313,22 @@ def LArAccordionToolCfg(
     Creates and configures a LArAccordionTool instance for ATLAS EMB accordion segmentation.
     ActiveEnergyOnly is captured directly from CaloHitFlags.
     """
-    if flags is None:
-        flags = CaloHitFlags
-
     return Configurable(
         ROOT.LArAccordionTool,
-        name,
+        Name,
         Sampling=Sampling,
         Segment=Segment,
         Detector=Detector,
         ZMin=ZMin,
         ZMax=ZMax,
+        Z=Z,
         RMin=RMin,
         RMax=RMax,
-        ActiveEnergyOnly=bool(flags.ActiveEnergyOnly),
+        ActiveEnergyOnly=bool(CaloHitFlags.ActiveEnergyOnly),
         BcDuration=BcDuration,
         BcidStart=BcidStart,
         BcidEnd=BcidEnd,
+        EtaBins=EtaBins if EtaBins is not None else [],
         PhiBins=PhiBins if PhiBins is not None else [],
         CellEta=CellEta if CellEta is not None else [],
         CellDeltaEta=CellDeltaEta if CellDeltaEta is not None else [],
@@ -354,18 +348,19 @@ def LArAccordionToolCfg(
 
 
 def LArEmecCompartmentToolCfg(
-    name: str = "LArEmecCompartmentTool",
+    Name: str = "LArEmecCompartmentTool",
     Sampling: int = 0,
     Segment: int = 0,
     Detector: int = 0,
     ZMin: float = 0.0,
     ZMax: float = 0.0,
+    Z: float = 0.0,
     RMin: float = 0.0,
     RMax: float = 0.0,
-    flags: Optional[CaloHitFlags] = None,
     BcDuration: float = 25.0,
     BcidStart: int = -7,
     BcidEnd: int = 7,
+    EtaBins: Optional[list] = None,
     PhiBins: Optional[list] = None,
     CellEta: Optional[list] = None,
     CellDeltaEta: Optional[list] = None,
@@ -392,23 +387,22 @@ def LArEmecCompartmentToolCfg(
     Creates and configures a LArEmecCompartmentTool instance for ATLAS EMEC 11-compartment segmentation.
     ActiveEnergyOnly is captured directly from CaloHitFlags.
     """
-    if flags is None:
-        flags = CaloHitFlags
-
     return Configurable(
         ROOT.LArEmecCompartmentTool,
-        name,
+        Name,
         Sampling=Sampling,
         Segment=Segment,
         Detector=Detector,
         ZMin=ZMin,
         ZMax=ZMax,
+        Z=Z,
         RMin=RMin,
         RMax=RMax,
-        ActiveEnergyOnly=bool(flags.ActiveEnergyOnly),
+        ActiveEnergyOnly=bool(CaloHitFlags.ActiveEnergyOnly),
         BcDuration=BcDuration,
         BcidStart=BcidStart,
         BcidEnd=BcidEnd,
+        EtaBins=EtaBins if EtaBins is not None else [],
         PhiBins=PhiBins if PhiBins is not None else [],
         CellEta=CellEta if CellEta is not None else [],
         CellDeltaEta=CellDeltaEta if CellDeltaEta is not None else [],
@@ -434,18 +428,19 @@ def LArEmecCompartmentToolCfg(
 
 
 def LArHecModuleToolCfg(
-    name: str = "LArHecModuleTool",
+    Name: str = "LArHecModuleTool",
     Sampling: int = 0,
     Segment: int = 0,
     Detector: int = 0,
     ZMin: float = 0.0,
     ZMax: float = 0.0,
+    Z: float = 0.0,
     RMin: float = 0.0,
     RMax: float = 0.0,
-    flags: Optional[CaloHitFlags] = None,
     BcDuration: float = 25.0,
     BcidStart: int = -7,
     BcidEnd: int = 7,
+    EtaBins: Optional[list] = None,
     PhiBins: Optional[list] = None,
     CellEta: Optional[list] = None,
     CellDeltaEta: Optional[list] = None,
@@ -466,23 +461,22 @@ def LArHecModuleToolCfg(
     Creates and configures a LArHecModuleTool instance for ATLAS HEC wedge module geometry.
     ActiveEnergyOnly is captured directly from CaloHitFlags.
     """
-    if flags is None:
-        flags = CaloHitFlags
-
     return Configurable(
         ROOT.LArHecModuleTool,
-        name,
+        Name,
         Sampling=Sampling,
         Segment=Segment,
         Detector=Detector,
         ZMin=ZMin,
         ZMax=ZMax,
+        Z=Z,
         RMin=RMin,
         RMax=RMax,
-        ActiveEnergyOnly=bool(flags.ActiveEnergyOnly),
+        ActiveEnergyOnly=bool(CaloHitFlags.ActiveEnergyOnly),
         BcDuration=BcDuration,
         BcidStart=BcidStart,
         BcidEnd=BcidEnd,
+        EtaBins=EtaBins if EtaBins is not None else [],
         PhiBins=PhiBins if PhiBins is not None else [],
         CellEta=CellEta if CellEta is not None else [],
         CellDeltaEta=CellDeltaEta if CellDeltaEta is not None else [],
@@ -503,7 +497,6 @@ def LArHecModuleToolCfg(
 
 def LArEmecChargeCollectionToolCfg(
     name: str = "LArEmecChargeCollectionTool",
-    fr_flags: Optional[FreeRunningFlags] = None,
     EmecCompartment: int = 0,
     EmecFocalShift: float = 0.0,
     ZMin: float = 0.0,
@@ -514,16 +507,13 @@ def LArEmecChargeCollectionToolCfg(
     Creates and configures a LArEmecChargeCollectionTool instance for ATLAS EMEC charge collection.
     Data paths and enablement are captured directly from FreeRunningFlags.
     """
-    if fr_flags is None:
-        fr_flags = FreeRunningFlags
-
     return Configurable(
         ROOT.LArEmecChargeCollectionTool,
         name,
-        EmecChargeCollection=bool(fr_flags.EmecChargeCollection),
-        EmecChargeTables=str(fr_flags.EmecTables),
-        EmecChargeFieldMap=str(fr_flags.EmecFieldMap),
-        EmecChargeHVMap=str(fr_flags.EmecHVMap),
+        EmecChargeCollection=bool(FreeRunningFlags.DoEmecChargeCollection),
+        EmecChargeTables=str(FreeRunningFlags.EmecTables),
+        EmecChargeFieldMap=str(FreeRunningFlags.EmecFieldMap),
+        EmecChargeHVMap=str(FreeRunningFlags.EmecHVMap),
         EmecCompartment=EmecCompartment,
         EmecFocalShift=EmecFocalShift,
         ZMin=ZMin,
@@ -533,26 +523,20 @@ def LArEmecChargeCollectionToolCfg(
 
 
 def LArFCalElectrodeToolCfg(
-    name: str = "LArFCalElectrodeTool",
+    Name: str = "LArFCalElectrodeTool",
     Sampling: int = 0,
     Segment: int = 0,
     Detector: int = 0,
     ZMin: float = 0.0,
     ZMax: float = 0.0,
+    Z: float = 0.0,
     RMin: float = 0.0,
     RMax: float = 0.0,
-    flags: Optional[CaloHitFlags] = None,
     BcDuration: float = 25.0,
     BcidStart: int = -7,
     BcidEnd: int = 7,
+    EtaBins: Optional[list] = None,
     PhiBins: Optional[list] = None,
-    CellEta: Optional[list] = None,
-    CellDeltaEta: Optional[list] = None,
-    ReplaceSection: int = 0,
-    ReplaceTower: int = 0,
-    ReplaceSampling: int = 0,
-    ReplaceRCentre: float = 0.0,
-    ReplaceZCentre: float = 0.0,
     FCalModule: int = 0,
     FCalSide: int = 1,
     FCalGapVolume: str = "",
@@ -572,12 +556,9 @@ def LArFCalElectrodeToolCfg(
     Creates and configures a LArFCalElectrodeTool instance for ATLAS FCAL electrode geometry.
     ActiveEnergyOnly is captured directly from CaloHitFlags.
     """
-    if flags is None:
-        flags = CaloHitFlags
-
     return Configurable(
         ROOT.LArFCalElectrodeTool,
-        name,
+        Name,
         FCalModule=FCalModule,
         FCalSide=FCalSide,
         FCalGapVolume=FCalGapVolume,
@@ -596,7 +577,12 @@ def LArFCalElectrodeToolCfg(
         Segment=Segment,
         ZMin=ZMin,
         ZMax=ZMax,
-        ActiveEnergyOnly=bool(flags.ActiveEnergyOnly),
+        Z=Z,
+        RMin=RMin,
+        RMax=RMax,
+        EtaBins=EtaBins if EtaBins is not None else [],
+        PhiBins=PhiBins if PhiBins is not None else [],
+        ActiveEnergyOnly=bool(CaloHitFlags.ActiveEnergyOnly),
         BcDuration=BcDuration,
         BcidStart=BcidStart,
         BcidEnd=BcidEnd,
@@ -606,7 +592,6 @@ def LArFCalElectrodeToolCfg(
 
 def CaloFreeRunningHitRecorderToolCfg(
     name: str = "CaloFreeRunningHitRecorderTool",
-    fr_flags: Optional[FreeRunningFlags] = None,
     FreeRunningListKey: str = "FreeRunningHits",
     Subdet: int = 0,
     AtlasBarrelEc: int = 1,
@@ -638,14 +623,11 @@ def CaloFreeRunningHitRecorderToolCfg(
     Creates and configures a CaloFreeRunningHitRecorderTool instance for ATLAS 64-bit compact ID hit recording.
     FreeRunningBinning is captured directly from FreeRunningFlags.
     """
-    if fr_flags is None:
-        fr_flags = FreeRunningFlags
-
     return Configurable(
         ROOT.CaloFreeRunningHitRecorderTool,
         name,
         FreeRunningListKey=FreeRunningListKey,
-        FreeRunningBinning=bool(not fr_flags.NoBinning),
+        FreeRunningBinning=bool(not FreeRunningFlags.NoBinning),
         Subdet=Subdet,
         AtlasBarrelEc=AtlasBarrelEc,
         AtlasLArSampling=AtlasLArSampling,

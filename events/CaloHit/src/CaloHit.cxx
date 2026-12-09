@@ -56,6 +56,8 @@ CaloHit::CaloHit( const CaloHit &other ) :
   m_time(other.m_time),
   m_edep(other.m_edep),
   m_tof(other.m_tof),
+  m_edepPmt{other.m_edepPmt[0], other.m_edepPmt[1]},
+  m_dualReadout(other.m_dualReadout),
   m_firstHit(other.m_firstHit),
   m_hash(other.m_hash)
 {

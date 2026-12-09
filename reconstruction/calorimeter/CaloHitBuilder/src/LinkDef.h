@@ -14,6 +14,7 @@
 #pragma link off all functions;
 #pragma link C++ nestedclass;
 
+#pragma link C++ struct CellSpec+;
 #pragma link C++ struct CellIdentification+;
 #pragma link C++ struct CellTiming+;
 #pragma link C++ class ICaloCellIdentifierTool+;

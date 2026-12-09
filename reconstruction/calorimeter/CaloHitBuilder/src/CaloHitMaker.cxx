@@ -2,7 +2,6 @@
 #include "CaloHit/CaloHitCollection.h"
 #include "G4Step.hh"
 #include "G4StepPoint.hh"
-#include "G4ThreeVector.hh"
 #include "G4Track.hh"
 #include "G4Material.hh"
 #include "CLHEP/Units/SystemOfUnits.h"
@@ -14,14 +13,9 @@ CaloHitMaker::CaloHitMaker( std::string name )
   : IMsgService(name), Algorithm()
 {
   declareProperty( "OutputCollectionKey" , m_collectionKey = "Hits" );
-  declareProperty( "SamplingNoiseStd"    , m_noiseStd = 0.0f );
   declareProperty( "DetailedHistograms"  , m_detailedHistograms = false );
   declareProperty( "HistogramPath"       , m_histPath = "Expert" );
   declareProperty( "ActiveEnergyOnly"    , m_activeEnergyOnly = false );
-  declareProperty( "RMin"                , m_rMin = 0.0f );
-  declareProperty( "RMax"                , m_rMax = 0.0f );
-  declareProperty( "ZMin"                , m_zMin = 0.0f );
-  declareProperty( "ZMax"                , m_zMax = 0.0f );
 
   declareProperty( "CellIdentifier"      , m_cellIdentifier = nullptr );
   declareProperty( "EnergyModifiers"     , m_energyModifiers );
@@ -50,7 +44,7 @@ StatusCode CaloHitMaker::pre_execute( SG::EventContext &ctx ) const
 
   if( m_cellIdentifier ){
     auto *cellTool = static_cast<ICaloCellIdentifierTool*>(m_cellIdentifier);
-    return cellTool->preExecute( ctx, collection.ptr() );
+    return cellTool->allocate( ctx, collection.ptr() );
   }
   return StatusCode::SUCCESS;
 }
@@ -72,17 +66,6 @@ bool CaloHitMaker::passFilter( const G4Step *step ) const
       return false;
   }
 
-  if( m_rMin > 0.0f || m_rMax > 0.0f || m_zMin != 0.0f || m_zMax != 0.0f ){
-    const G4StepPoint *postP = step->GetPostStepPoint();
-    const G4ThreeVector rpos = postP ? 0.5 * ( preP->GetPosition() + postP->GetPosition() ) : preP->GetPosition();
-    if( m_rMax > 0.0f ){
-      const float r = rpos.perp();
-      if( r < m_rMin || r > m_rMax ) return false;
-    }
-    if( m_zMin != 0.0f || m_zMax != 0.0f ){
-      if( rpos.z() < m_zMin || rpos.z() > m_zMax ) return false;
-    }
-  }
   return true;
 }
 

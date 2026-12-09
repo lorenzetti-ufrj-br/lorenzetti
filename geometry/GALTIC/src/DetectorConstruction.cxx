@@ -1,4 +1,4 @@
-#include "GALTIC/DetectorConstruction_v1.h"
+#include "GALTIC/DetectorConstruction.h"
 #include "G4Material.hh"
 #include "G4NistManager.hh"
 #include "G4Box.hh"
@@ -6,9 +6,7 @@
 #include "G4LogicalVolume.hh"
 #include "G4PVPlacement.hh"
 #include "G4PVReplica.hh"
-#include "G4GlobalMagFieldMessenger.hh"
 #include "G4ProductionCuts.hh"
-#include "G4AutoDelete.hh"
 #include "G4GeometryManager.hh"
 #include "G4PhysicalVolumeStore.hh"
 #include "G4LogicalVolumeStore.hh"
@@ -17,10 +15,6 @@
 #include "G4Colour.hh"
 #include "G4PhysicalConstants.hh"
 #include "G4SystemOfUnits.hh"
-#include "G4UniformMagField.hh"
-#include "G4ProductionCuts.hh"
-#include "G4TransportationManager.hh"
-#include "G4FieldManager.hh"
 #include "G4RegionStore.hh"
 #include "GALTIC/json.hpp"
 #include <fstream>
@@ -33,11 +27,11 @@ template <typename T> int sign(T val) {
 }
 }
 
-G4ThreadLocal G4GlobalMagFieldMessenger* DetectorConstruction_v1::m_magFieldMessenger = nullptr;
+namespace GALTIC {
 
 
 /**
- * @class DetectorConstruction_v1
+ * @class DetectorConstruction
  * @brief Defines the full detector geometry for the simulation.
  * 
  * This class implements the G4VUserDetectorConstruction interface to build the 
@@ -46,28 +40,37 @@ G4ThreadLocal G4GlobalMagFieldMessenger* DetectorConstruction_v1::m_magFieldMess
  * and vertical calorimeter plates.
  * 
  * Properties:
- * - UseMagneticField: Toggle global magnetic field (2 Tesla).
+ * - MagFieldMode: Magnetic field model ('NONE', 'SOLENOID', or 'ATLAS_MAP').
+ * - FieldBz, SolenoidRIn, SolenoidROut, SolenoidHalfZ, FieldRMax, FieldZMax: Solenoid parameters.
  * - CutOnPhi: Restrict the detector to a phi wedge (used for debugging/visualization).
  */
-DetectorConstruction_v1::DetectorConstruction_v1(std::string name)
+DetectorConstruction::DetectorConstruction(std::string name)
  : 
   IMsgService(name), 
    G4VUserDetectorConstruction(),
    m_checkOverlaps(true)
 {
-  declareProperty( "UseMagneticField"           , m_useMagneticField=true     );
-  declareProperty( "CutOnPhi"                   , m_cutOnPhi=false            );
-  declareProperty( "OutputLevel"                , m_outputLevel=0             ); 
-  declareProperty( "GeometryFile"               , m_geometryFile=""           );
+  declareProperty( "MagFieldMode"   , m_magField.mode = "NONE"                 );
+  declareProperty( "FieldBz"        , m_magField.solenoid.fieldBz = 2.0        );
+  declareProperty( "SolenoidRIn"    , m_magField.solenoid.solenoidRIn = 1200.0 );
+  declareProperty( "SolenoidROut"   , m_magField.solenoid.solenoidROut = 1250.0);
+  declareProperty( "SolenoidHalfZ"  , m_magField.solenoid.solenoidHalfZ = 2650.0);
+  declareProperty( "FieldRMax"      , m_magField.solenoid.fieldRMax = 4500.0   );
+  declareProperty( "FieldZMax"      , m_magField.solenoid.fieldZMax = 6500.0   );
+  declareProperty( "AtlasFieldMap"  , m_magField.atlasFieldMap = ""            );
+  declareProperty( "AtlasFullField" , m_magField.atlasFullField = false        );
+  declareProperty( "CutOnPhi"       , m_cutOnPhi=false                         );
+  declareProperty( "OutputLevel"    , m_outputLevel=0                          ); 
+  declareProperty( "GeometryFile"   , m_geometryFile=""                        );
 }
 
 
-DetectorConstruction_v1::~DetectorConstruction_v1()
+DetectorConstruction::~DetectorConstruction()
 {;}
 
 
 
-bool DetectorConstruction_v1::LoadGeometryFile(const std::string& filepath)
+bool DetectorConstruction::LoadGeometryFile(const std::string& filepath)
 {
   std::ifstream f(filepath);
   if (!f.is_open()) {
@@ -137,7 +140,7 @@ bool DetectorConstruction_v1::LoadGeometryFile(const std::string& filepath)
 
 
 
-G4VPhysicalVolume* DetectorConstruction_v1::Construct()
+G4VPhysicalVolume* DetectorConstruction::Construct()
 {
   if (m_volumes.empty()) {
     if (!m_geometryFile.empty()) {
@@ -154,7 +157,7 @@ G4VPhysicalVolume* DetectorConstruction_v1::Construct()
   DefineMaterials();
   // Define volumes
 
-  G4Material* defaultMaterial  = G4Material::GetMaterial("Vacuum");
+  G4Material* defaultMaterial  = G4Material::GetMaterial("G4_AIR");
 
   //
   // World
@@ -250,10 +253,11 @@ G4VPhysicalVolume* DetectorConstruction_v1::Construct()
 }
 
 
-void DetectorConstruction_v1::DefineMaterials()
+void DetectorConstruction::DefineMaterials()
 {
   // Lead material defined using NIST Manager
   G4NistManager* nistManager = G4NistManager::Instance();
+  nistManager->FindOrBuildMaterial("G4_AIR");
   nistManager->FindOrBuildMaterial("G4_Cu");
   nistManager->FindOrBuildMaterial("G4_Pb");
   nistManager->FindOrBuildMaterial("G4_Fe");
@@ -299,7 +303,7 @@ void DetectorConstruction_v1::DefineMaterials()
  * 
  * @param worldLV Mother logical volume.
  * @param name Unique name for the volume.
- * @param defaultMaterial Envelope material (usually Vacuum).
+ * @param defaultMaterial Envelope material (usually G4_AIR).
  * @param absorberMaterial Absorber material (e.g., Pb, Fe).
  * @param gapMaterial Active material (e.g., LAr, Scintillator).
  * @param nofLayers Number of repeating layers.
@@ -310,7 +314,7 @@ void DetectorConstruction_v1::DefineMaterials()
  * @param center_pos Center position (displacement).
  * @param region G4Region associated with this detector part.
  */
-void DetectorConstruction_v1::CreateHorizontalPlates(  G4LogicalVolume *worldLV, 
+void DetectorConstruction::CreateHorizontalPlates(  G4LogicalVolume *worldLV, 
                                                     std::string name,  
                                                     G4Material *defaultMaterial,
                                                     G4Material *absorberMaterial,
@@ -328,7 +332,7 @@ void DetectorConstruction_v1::CreateHorizontalPlates(  G4LogicalVolume *worldLV,
   if ( ! defaultMaterial || ! absorberMaterial || ! gapMaterial ) {
     G4ExceptionDescription msg;
     msg << "Cannot retrieve materials already defined.";
-    G4Exception("DetectorConstruction_v1::DefineVolumes()", "MyCode0001", FatalException, msg);
+    G4Exception("DetectorConstruction::DefineVolumes()", "MyCode0001", FatalException, msg);
   }
 
 
@@ -451,7 +455,7 @@ void DetectorConstruction_v1::CreateHorizontalPlates(  G4LogicalVolume *worldLV,
 }
 
 
-void DetectorConstruction_v1::CreateVerticalPlates(  G4LogicalVolume *worldLV, 
+void DetectorConstruction::CreateVerticalPlates(  G4LogicalVolume *worldLV, 
                                                   std::string name,  
                                                   G4Material *defaultMaterial,
                                                   G4Material *absorberMaterial,
@@ -469,7 +473,7 @@ void DetectorConstruction_v1::CreateVerticalPlates(  G4LogicalVolume *worldLV,
   if ( ! defaultMaterial || ! absorberMaterial || ! gapMaterial ) {
     G4ExceptionDescription msg;
     msg << "Cannot retrieve materials already defined.";
-    G4Exception("DetectorConstruction_v1::DefineVolumes()", "MyCode0001", FatalException, msg);
+    G4Exception("DetectorConstruction::DefineVolumes()", "MyCode0001", FatalException, msg);
   }
 
   const bool evenNofLayers = !(nofLayers % 2);
@@ -610,26 +614,20 @@ void DetectorConstruction_v1::CreateVerticalPlates(  G4LogicalVolume *worldLV,
 
 
 
-void DetectorConstruction_v1::ConstructSDandField(){
-
-  if (m_useMagneticField){
-    MSG_INFO("Set magnetic field")
-    // Create global magnetic field messenger.
-    // Uniform magnetic field is then created automatically if
-    // the field value is not zero.
-    G4ThreeVector fieldValue(0.0 , 0.0, 2*tesla);
-    m_magFieldMessenger = new G4GlobalMagFieldMessenger(fieldValue);
-    m_magFieldMessenger->SetVerboseLevel(1);
-
-    // Register the field messenger for deleting
-    G4AutoDelete::Register(m_magFieldMessenger); 
+void DetectorConstruction::ConstructSDandField()
+{
+  if (m_magField.mode != "NONE" && !m_magField.mode.empty()) {
+    MSG_INFO("Configuring magnetic field (mode=" << m_magField.mode
+             << ", Bz=" << m_magField.solenoid.fieldBz << " T)");
   }
-
+  MagField::attachMagneticField(m_magField);
 }
 
 
 
-G4Region* DetectorConstruction_v1::GetRegion( std::string name ){
+G4Region* DetectorConstruction::GetRegion( std::string name ){
   auto reg = G4RegionStore::GetInstance()->GetRegion(name, false);
   return reg ? reg : new G4Region(name);
 }
+
+} // namespace GALTIC

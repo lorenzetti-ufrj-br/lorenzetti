@@ -13,12 +13,11 @@ import typer
 
 from GaugiKernel import file_parallel_job, LoggingLevel
 from GaugiKernel.constants import MINUTES
-from G4Kernel import EventReader, ComponentAccumulator
+from G4Kernel import EventReader, ComponentAccumulator, G4Flags
 from RootStreamBuilder import recordable, clear_recorded_items, RootStreamHITMaker
 from CaloHitBuilder import CaloHitBuilder, CaloHitFlags, FreeRunningFlags
 from GeoKernel import DetectorConstructionCfg, DetectorType
-from ATLAS import AtlasGeometryFlags
-from magfield import MagFieldFlags
+from magfield import MagFieldFlags, MagFieldMode
 
 
 @file_parallel_job(ntuple_name="CollectionTree", output_replace=(".EVT.", ".HIT."))
@@ -46,7 +45,7 @@ def main(
 
     # 1. Aplica flags de atalho passadas via CLI
     if enable_magnetic_field:
-        MagFieldFlags.EnableField = True
+        MagFieldFlags.Mode = MagFieldMode.SOLENOID
     if free_running_hits:
         FreeRunningFlags.Enable = True
     if save_all_hits:
@@ -55,17 +54,11 @@ def main(
     # 2. Executa pre_init (customizações do usuário via Python)
     exec(pre_init)
 
-    is_atlas = (detector == DetectorType.ATLAS)
-
     # 3. Resolve defaults e validações dos domínios
-    CaloHitFlags.apply_defaults(is_v2=is_atlas)
-    FreeRunningFlags.apply_defaults(is_v2=is_atlas)
-    if is_atlas:
-        from AtlasCaloHitTools import validate_atlas_hit_flags
-        try:
-            validate_atlas_hit_flags(flags=CaloHitFlags, fr_flags=FreeRunningFlags, geo_flags=AtlasGeometryFlags)
-        except ValueError as e:
-            raise typer.BadParameter(str(e))
+    MagFieldFlags.apply_defaults(Detector=detector)
+    G4Flags.apply_defaults(Detector=detector)
+    CaloHitFlags.apply_defaults(Detector=detector)
+    FreeRunningFlags.apply_defaults(Detector=detector)
 
     # 4. Instancia a geometria via Factory Cfg
     det = DetectorConstructionCfg(detector.value, Detector=detector, Version=version)
@@ -85,9 +78,6 @@ def main(
         NumberOfThreads=number_of_threads,
         OutputFile=output_file,
         Timeout=timeout * MINUTES,
-        NeutronTimeCut=CaloHitFlags.NeutronTimeCut or 0.0,
-        FastSimulation=(AtlasGeometryFlags.AtlasFcalFrozenShowers or AtlasGeometryFlags.AtlasRun4) if is_atlas else False,
-        AtlasG4=AtlasGeometryFlags.AtlasG4 if is_atlas else False,
     )
 
     calorimeter = CaloHitBuilder(
@@ -96,27 +86,16 @@ def main(
         OutputLevel=outputLevel,
         OutputHitsKey=recordable("Hits"),
         OnlyRoI=not CaloHitFlags.SaveAllHits,
-        flags=CaloHitFlags,
-        fr_flags=FreeRunningFlags,
-        FreeRunningNtupleName=("FreeRunningTree" if FreeRunningFlags.KeepHits else "CollectionTree"),
         InputEventKey=recordable("Events"),
     )
     calorimeter.merge(acc)
 
-    if not (FreeRunningFlags.Enable and not FreeRunningFlags.KeepHits):
-        HIT = RootStreamHITMaker(
-            "RootStreamHITMaker",
-            OutputLevel=outputLevel,
-        )
-        acc += HIT
+    if FreeRunningFlags.writes_standard_hits():
+        acc += RootStreamHITMaker("RootStreamHITMaker", OutputLevel=outputLevel)
 
     exec(pre_exec)
     acc.run(number_of_events)
     exec(post_exec)
-
-    if FreeRunningFlags.AtlasFormat:
-        from AtlasCaloHitTools import keep_only_collection_tree
-        keep_only_collection_tree(output_file)
 
 
 if __name__ == "__main__":

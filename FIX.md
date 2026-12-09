@@ -646,7 +646,7 @@ Uma varredura AST completa nos módulos do pipeline identificou **todos** os con
 | `reconstruction/calorimeter/CaloCellBuilder/python/CaloCellBuilder.py:40` | `CaloCellBuilder.__init__` | `name`, `detector` | `Name`, `Detector` |
 | `reconstruction/calorimeter/CaloCellBuilder/python/CaloCellMaker.py:15` | `CaloCellMakerCfg` | `name`, `sampling` | `Name`, `Sampling` |
 
-*(Observação adicional encontrada na varredura: em `ProductionCuts` o 4º corte se chama `PhotonCut`, enquanto em `CaloSamplingLayer.__init__` e no JSON ele se chama `proton_cut` / `"proton"` — padronizar para `ProtonCut` em `ProductionCuts` e `CaloSamplingLayer` para coincidir com `cuts->SetProductionCut(..., "proton")` no C++ `DetectorConstruction_v1.cxx:213`!)*
+*(Observação adicional encontrada na varredura: em `ProductionCuts` o 4º corte se chama `PhotonCut`, enquanto em `CaloSamplingLayer.__init__` e no JSON ele se chama `proton_cut` / `"proton"` — padronizar para `ProtonCut` em `ProductionCuts` e `CaloSamplingLayer` para coincidir com `cuts->SetProductionCut(..., "proton")` no C++ `DetectorConstruction.cxx:213`!)*
 
 #### Exemplos de Refatoração (Como Está vs Como Deve Ficar)
 

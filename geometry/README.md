@@ -21,12 +21,10 @@ geometry/
 │   ├── CMakeLists.txt
 │   ├── README.md                          # GALTIC documentation & layer specifications
 │   ├── GALTIC/                            # C++ public headers (canonical include path: #include "GALTIC/...")
-│   │   ├── DetectorConstruction_v1.h
+│   │   ├── DetectorConstruction.h
 │   │   └── json.hpp                       # nlohmann/json C++ header
 │   ├── src/                               # C++ implementation (LoadGeometryFile direct JSON parser)
-│   ├── python/                            # Consolidated Python modules (Layer.py, GalticCfg.py, DetectorConstruction.py)
-│   ├── data/                              # Canonical galtic_geometry.json and pulse calibration files
-│   ├── scripts/                           # CLI geometry generator (generate_galtic_geometry.py)
+│   ├── python/                            # Python modules (Layer.py, GalticCfg_v1.py, GalticCfg_v2.py, DetectorConstruction.py)
 │   └── tests/                             # Unit tests (test_galtic_json.py)
 ├── ATLAS/                                 # Realistic ATLAS Run 4 Package
 │   ├── CMakeLists.txt
@@ -78,9 +76,9 @@ det = DetectorConstructionCfg("ATLAS")
 ### Direct Package Usage
 
 ```python
-# GALTIC (Parametric):
-from GALTIC import GalticDetectorConstruction, CaloSamplingLayer, Plates
-det = GalticDetectorConstruction("MyGaltic")
+# GALTIC (Parametric, file-driven):
+from GALTIC import DetectorConstruction, CaloSamplingLayer, Plates
+det = DetectorConstruction("MyGaltic", Version=2)
 
 # ATLAS v2 (Modern JSON-driven):
 from ATLAS.v2 import AtlasDetectorConstruction, AtlasEmbBuilder, AtlasTileBuilder

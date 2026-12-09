@@ -72,9 +72,10 @@ import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from enum import Enum
 from math import ceil
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union, get_type_hints
 from typing_extensions import Annotated
 
 import typer
@@ -502,10 +503,20 @@ def parallel_job(_func: Optional[Callable] = None, *, ntuple_name: str = "partic
         sig = inspect.signature(fn)
         injected = {"events", "output_file", "seed"}
 
+        try:
+            resolved_hints = get_type_hints(fn, include_extras=True)
+        except Exception:
+            resolved_hints = {}
+
         worker_params = []
         for name, p in sig.parameters.items():
             if name not in injected:
-                worker_params.append(p.replace(kind=inspect.Parameter.KEYWORD_ONLY))
+                worker_params.append(
+                    p.replace(
+                        kind=inspect.Parameter.KEYWORD_ONLY,
+                        annotation=resolved_hints.get(name, p.annotation),
+                    )
+                )
 
         def job_file_callback(ctx: typer.Context, value: Optional[Path]):
             """Loads overrides from a JSON configuration file if provided."""
@@ -688,6 +699,8 @@ def parallel_job(_func: Optional[Callable] = None, *, ntuple_name: str = "partic
                         elif isinstance(v, (list, tuple)):
                             for item in v:
                                 cmd.extend([cli_flag, str(item)])
+                        elif isinstance(v, Enum):
+                            cmd.extend([cli_flag, str(v.value)])
                         elif v is not None:
                             cmd.extend([cli_flag, str(v)])
 
@@ -1025,10 +1038,20 @@ def file_parallel_job(
         sig = inspect.signature(fn)
         injected = {"input_file", "output_file", "number_of_threads", "input", "output", "threads"}
 
+        try:
+            resolved_hints = get_type_hints(fn, include_extras=True)
+        except Exception:
+            resolved_hints = {}
+
         worker_params = []
         for name, p in sig.parameters.items():
             if name not in injected:
-                worker_params.append(p.replace(kind=inspect.Parameter.KEYWORD_ONLY))
+                worker_params.append(
+                    p.replace(
+                        kind=inspect.Parameter.KEYWORD_ONLY,
+                        annotation=resolved_hints.get(name, p.annotation),
+                    )
+                )
 
         def job_file_callback(ctx: typer.Context, value: Optional[Path]):
             """Loads overrides from a JSON configuration file if provided."""
@@ -1196,6 +1219,8 @@ def file_parallel_job(
                         elif isinstance(v, (list, tuple)):
                             for item in v:
                                 cmd.extend([cli_flag, str(item)])
+                        elif isinstance(v, Enum):
+                            cmd.extend([cli_flag, str(v.value)])
                         elif v is not None:
                             cmd.extend([cli_flag, str(v)])
 

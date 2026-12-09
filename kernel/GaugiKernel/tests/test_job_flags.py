@@ -18,9 +18,10 @@ except ImportError:
     sys.modules["ROOT"] = unittest.mock.MagicMock()
 
 from GaugiKernel import JobFlags
+from G4Kernel import G4Flags
 from GeoKernel import DetectorFlags, DetectorType
 from ATLAS import AtlasGeometryFlags
-from magfield import MagFieldFlags
+from magfield import MagFieldFlags, MagFieldMode
 from CaloHitBuilder import CaloHitFlags, FreeRunningFlags
 from CaloCellBuilder import CaloFlags, CrossTalkFlags, AnomalyFlags
 from CaloClusterBuilder import CaloClusterFlags
@@ -124,13 +125,44 @@ class TestCaloHitAndFreeRunningFlags(unittest.TestCase):
         FreeRunningFlags.reset()
 
     def test_calo_hit_flags_defaults(self):
-        CaloHitFlags.apply_defaults(is_v2=True)
+        CaloHitFlags.apply_defaults(Detector=DetectorType.ATLAS)
         self.assertTrue(CaloHitFlags.ActiveEnergyOnly)
-        self.assertTrue(CaloHitFlags.BirksLaw)
-        self.assertEqual(CaloHitFlags.NeutronTimeCut, 150.0)
+        self.assertTrue(CaloHitFlags.DoBirksLaw)
+        self.assertTrue(CaloHitFlags.DoTofCorrection)
+        self.assertTrue(CaloHitFlags.DoTileDualReadout)
+
+        CaloHitFlags.reset()
+        CaloHitFlags.apply_defaults(Detector=DetectorType.GALTIC)
+        self.assertFalse(CaloHitFlags.ActiveEnergyOnly)
+        self.assertFalse(CaloHitFlags.DoBirksLaw)
+        self.assertFalse(CaloHitFlags.DoTofCorrection)
+        self.assertFalse(CaloHitFlags.DoTileDualReadout)
+
+    def test_g4_flags_defaults(self):
+        G4Flags.reset()
+        G4Flags.apply_defaults(Detector=DetectorType.GALTIC)
+        self.assertEqual(G4Flags.PhysicsList, "FTFP_BERT")
+        self.assertEqual(G4Flags.NeutronTimeCut, 200.0)
+        self.assertTrue(G4Flags.KillNeutrinos)
+        self.assertTrue(G4Flags.KillLowEnergyPhotons)
+        self.assertTrue(G4Flags.NeutronRussianRoulette)
+        self.assertFalse(G4Flags.PhotonRussianRoulette)
+        self.assertEqual(G4Flags.MaxTrackSteps, 1000000)
+        self.assertEqual(G4Flags.PrintSteps, 100)
+
+        G4Flags.reset()
+        G4Flags.apply_defaults(Detector=DetectorType.ATLAS)
+        self.assertEqual(G4Flags.NeutronTimeCut, 150.0)
+        self.assertTrue(G4Flags.KillNeutrinos)
+        self.assertTrue(G4Flags.KillLowEnergyPhotons)
+        self.assertTrue(G4Flags.NeutronRussianRoulette)
+        self.assertTrue(G4Flags.PhotonRussianRoulette)
+        self.assertEqual(G4Flags.MaxTrackSteps, 1000000)
+        self.assertEqual(G4Flags.PrintSteps, 100)
+        G4Flags.reset()
 
     def test_free_running_flags_paths(self):
-        FreeRunningFlags.apply_defaults(is_v2=True)
+        FreeRunningFlags.apply_defaults(Detector=DetectorType.ATLAS)
         self.assertIn("EmecTables-ATLAS-P2-RUN4-01-01-00.csv", FreeRunningFlags.EmecTables)
 
 
@@ -138,14 +170,28 @@ class TestMagFieldFlags(unittest.TestCase):
     def setUp(self):
         MagFieldFlags.reset()
 
-    def test_solenoid_default_on_v2_when_general_field_off(self):
-        MagFieldFlags.apply_defaults(is_v2=True)
-        self.assertTrue(MagFieldFlags.EnableSolenoidOnly)
+    def tearDown(self):
+        MagFieldFlags.reset()
 
-    def test_solenoid_default_off_when_general_field_on(self):
-        MagFieldFlags.EnableField = True
-        MagFieldFlags.apply_defaults(is_v2=True)
-        self.assertFalse(MagFieldFlags.EnableSolenoidOnly)
+    def test_defaults_by_detector(self):
+        MagFieldFlags.apply_defaults(Detector=DetectorType.ATLAS)
+        self.assertEqual(MagFieldFlags.Mode, MagFieldMode.SOLENOID)
+
+        MagFieldFlags.reset()
+        MagFieldFlags.apply_defaults(Detector=DetectorType.GALTIC)
+        self.assertEqual(MagFieldFlags.Mode, MagFieldMode.NONE)
+
+    def test_explicit_mode_override_retained(self):
+        MagFieldFlags.Mode = MagFieldMode.SOLENOID
+        MagFieldFlags.FieldBz = 3.8
+        MagFieldFlags.apply_defaults(Detector=DetectorType.GALTIC)
+        self.assertEqual(MagFieldFlags.Mode, MagFieldMode.SOLENOID)
+        self.assertEqual(MagFieldFlags.FieldBz, 3.8)
+
+    def test_atlas_map_mode_and_invalid_rejected(self):
+        self.assertEqual(MagFieldMode.fromstring("atlas_map"), MagFieldMode.ATLAS_MAP)
+        with self.assertRaises(ValueError):
+            MagFieldMode.fromstring("UNIFORM")
 
 
 class TestDetectorFlags(unittest.TestCase):

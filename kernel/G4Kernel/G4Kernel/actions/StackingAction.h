@@ -15,7 +15,7 @@ class G4LogicalVolume;
  * 2. kill photons of total energy below 50 eV (always, in the code);
  * 3. neutron Russian roulette: a neutron of weight below 10 and kinetic energy below 2 MeV survives with probability 1/10, with
  *    weight 10 (ApplyNRR, NRRThreshold 2 MeV, NRRWeight 10);
- * 4. photon Russian roulette: the same for a photon born in a volume of the LAr tree (AtlasG4Settings::larTreeVolumes) with kinetic
+ * 4. photon Russian roulette: the same for a photon born in a volume of the LAr tree (G4SimulationSettings::larTreeVolumes) with kinetic
  *    energy below 0.5 MeV (ApplyPRR, PRRThreshold 0.5 MeV, PRRWeight 10); primaries (no origin touchable) are not touched.
  * The secondaries inherit the weight (Geant4), and the hit makers multiply the deposits by it.
  */

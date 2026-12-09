@@ -17,6 +17,17 @@ from GeoKernel.Layer import (
     compute_phi_bins,
     compute_eta_bins,
 )
+from GeoKernel.Readout import (
+    ReadoutType,
+    AtlasReadoutId,
+    CellReadout,
+    GridReadout,
+    BoxRZReadout,
+    AccordionReadout,
+    WheelCompartmentReadout,
+    WedgeModuleReadout,
+    TubeElectrodeReadout,
+)
 from GeoKernel.DetectorFlags import DetectorFlags, DetectorType
 from GeoKernel.DetectorConstructionCfg import (
     DetectorConstructionCfg,
@@ -38,6 +49,15 @@ __all__ = [
     "DeadMaterialVolume",
     "compute_phi_bins",
     "compute_eta_bins",
+    "ReadoutType",
+    "AtlasReadoutId",
+    "CellReadout",
+    "GridReadout",
+    "BoxRZReadout",
+    "AccordionReadout",
+    "WheelCompartmentReadout",
+    "WedgeModuleReadout",
+    "TubeElectrodeReadout",
     "DetectorType",
     "DetectorFlags",
     "DetectorConstructionCfg",

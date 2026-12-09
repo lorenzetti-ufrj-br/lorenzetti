@@ -27,19 +27,11 @@ LArFCalElectrodeTool::LArFCalElectrodeTool( std::string name )
   declareProperty( "FCalCopyJ"        , m_fcalCopyJ );
   declareProperty( "FCalCopyX"        , m_fcalCopyX );
   declareProperty( "FCalCopyY"        , m_fcalCopyY );
-  declareProperty( "ActiveEnergyOnly" , m_activeEnergyOnly = false );
-  declareProperty( "BcDuration"       , m_bc_duration = 25.0f );
-  declareProperty( "BcidStart"        , m_bcid_start = -7 );
-  declareProperty( "BcidEnd"          , m_bcid_end = 7 );
-  declareProperty( "Sampling"         , m_sampling = 0 );
-  declareProperty( "Detector"         , m_detector = 0 );
-  declareProperty( "Segment"          , m_segment = 0 );
-  declareProperty( "ZMin"             , m_zMin = 0.0 );
-  declareProperty( "ZMax"             , m_zMax = 0.0 );
 }
 
 StatusCode LArFCalElectrodeTool::initialize()
 {
+  if( ICaloCellIdentifierTool::initialize().isFailure() ) return StatusCode::FAILURE;
   if( m_fcalModule > 0 ){
     if( m_fcalModule > 3 || m_fcalGapVolume.empty() || m_fcalCopyEtaIndex.empty() ||
         m_fcalCopyPhiIndex.size() != m_fcalCopyEtaIndex.size() || m_fcalCopyEta.size() != m_fcalCopyEtaIndex.size() ||
@@ -79,29 +71,30 @@ StatusCode LArFCalElectrodeTool::initialize()
   return StatusCode::SUCCESS;
 }
 
-StatusCode LArFCalElectrodeTool::finalize()
+bool LArFCalElectrodeTool::forEachCell( const std::function<bool(const CellSpec &)> &fn ) const
 {
-  return StatusCode::SUCCESS;
-}
-
-StatusCode LArFCalElectrodeTool::preExecute( SG::EventContext &, xAOD::CaloHitCollection *collection ) const
-{
-  if( !collection ) return StatusCode::FAILURE;
   for( const auto &c : m_fcalTileCentre ){
     auto itW = m_fcalTileWidth.find( c.first );
     if( itW == m_fcalTileWidth.end() ) continue;
     const auto &w = itW->second;
     const unsigned bin = 16 * c.first.first + c.first.second;
-    auto *hit = new xAOD::CaloHit( c.second.first, c.second.second, w.first, w.second, hash(bin),
-                                   (CaloSampling)m_sampling, (Detector)m_detector,
-                                   m_bc_duration, m_bcid_start, m_bcid_end );
-    if( !collection->insert( hit->hash(), hit ) ){
-      MSG_FATAL( "It is not possible to include hit hash ("<< hit->hash() << ") into the collection. hash already exist." );
-      delete hit;
-      return StatusCode::FAILURE;
-    }
+    CellSpec spec{
+      c.second.first,
+      c.second.second,
+      w.first,
+      w.second,
+      m_z,
+      hash( bin ),
+      (CaloSampling)m_sampling,
+      (Detector)m_detector,
+      m_bc_duration,
+      m_bcid_start,
+      m_bcid_end,
+      false
+    };
+    if( !fn( spec ) ) return false;
   }
-  return StatusCode::SUCCESS;
+  return true;
 }
 
 bool LArFCalElectrodeTool::isShowerSpot( const G4Step *step ) const
@@ -143,17 +136,6 @@ bool LArFCalElectrodeTool::fcalTileID( double x, double y, int &eta, int &phi ) 
   eta = it->second.first;
   phi = it->second.second;
   return true;
-}
-
-unsigned long int LArFCalElectrodeTool::hash( unsigned bin ) const
-{
-  if( m_zMin > 0 ){
-    return ( (m_sampling + 1*17 ) * 1e7 + m_segment * 1e6 + bin);
-  }else if( m_zMax < 0 ){
-    return ( (m_sampling + 2*17 ) * 1e7 + m_segment * 1e6 + bin);
-  }else{
-    return ( (m_sampling + 0*17 ) * 1e7 + m_segment * 1e6 + bin);
-  }
 }
 
 CellIdentification LArFCalElectrodeTool::identify( const G4Step *step ) const

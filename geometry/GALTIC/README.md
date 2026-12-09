@@ -2,7 +2,7 @@
 
 The `geometry/GALTIC/` package implements the **General Argon Liquid and Tile Integrated Calorimeter (GALTIC)** for the **Lorenzetti** simulation framework. GALTIC is a high-performance parametric $4\pi$ calorimeter model designed for ultra-fast simulation, algorithmic benchmarking, trigger development, and machine learning workflows.
 
-GALTIC is **100% self-contained and declarative**, decoupling geometry definition from runtime simulation through its Single Source of Truth: [`galtic_geometry.json`](data/galtic_geometry.json).
+GALTIC is **100% file-driven and declarative**, decoupling geometry and electronics/Optimal Filter definitions from runtime simulation through its canonical JSON specifications (`build/data/GALTIC/galtic_v1_geometry.json` and `galtic_v2_geometry.json`, downloaded at configure time via `gaugi_download`).
 
 ---
 
@@ -12,11 +12,11 @@ The calorimeter geometry features fine $\eta \times \phi$ cell readout granulari
 
 | 3D Isometric Cutaway View | Frontal ($x-y$) Cross-Section |
 | :---: | :---: |
-| ![Detector Cutaway View](doc/cut_view.png) | ![Detector Front View](doc/front_view.png) |
+| ![Detector Cutaway View](docs/cut_view.png) | ![Detector Front View](docs/front_view.png) |
 
 | Longitudinal ($z-r$) Lateral Profile |
 | :---: |
-| ![Detector Lateral View](doc/lateral_view.png) |
+| ![Detector Lateral View](docs/lateral_view.png) |
 
 ---
 
@@ -24,7 +24,7 @@ The calorimeter geometry features fine $\eta \times \phi$ cell readout granulari
 
 ```mermaid
 flowchart TD
-    World["World Volume (Air / Vacuum)"]
+    World["World Volume (G4_AIR)"]
     
     subgraph TrackingRegion ["Inner Tracking Region"]
         Tracker["Beam Pipe & Tracking Cavity<br/>(Silicon Pixel / Strip envelope)"]
@@ -78,32 +78,26 @@ The calorimeter comprises 27 active sampling layers and 7 passive dead material 
 
 ## 4. Consolidated Package Structure
 
-All GALTIC Python logic is consolidated into **two core files** (`Layer.py` and `GalticCfg.py`), with direct C++ JSON parsing (`json.hpp`):
+GALTIC is strictly file-driven at runtime (`DetectorConstruction.py` + `Layer.py`), while `GalticCfg_v1.py` and `GalticCfg_v2.py` act as self-contained geometry generators (runnable directly via `python3 GalticCfg_v*.py`):
 
 ```text
 geometry/GALTIC/
-├── CMakeLists.txt                         # Builds GALTIC C++ library and installs Python/data
+├── CMakeLists.txt                         # Builds GALTIC C++ library, installs Python, downloads JSON/pulse assets
 ├── README.md                              # This specification file
 ├── GALTIC/                                # C++ Public Headers
-│   ├── DetectorConstruction_v1.h          # Geant4 UserDetectorConstruction engine
+│   ├── DetectorConstruction.h             # Geant4 UserDetectorConstruction engine (G4_AIR World)
 │   └── json.hpp                           # nlohmann/json header (zero external dependencies)
 ├── src/                                   # C++ Implementation
-│   ├── DetectorConstruction_v1.cxx        # Direct JSON parser (LoadGeometryFile) and solid builder
+│   ├── DetectorConstruction.cxx           # Direct JSON parser (LoadGeometryFile) and solid builder
 │   └── LinkDef.h                          # ROOT dictionary bindings
-├── python/                                # Consolidated Python Module
-│   ├── __init__.py                        # Exports GalticDetectorConstruction, Layer, GalticCfg
-│   ├── Layer.py                           # [CORE] CaloSamplingLayer, DeadMaterialVolume, and Fluent Builders
-│   ├── GalticCfg.py                       # [CORE] 100% of subdetector parameters and dimensions
-│   └── DetectorConstruction.py           # Orchestrator (save, load, Geant4 compilation, PDF export)
-├── data/                                  # Canonical Geometry and Pulse Calibration Assets
-│   ├── galtic_geometry.json               # Canonical Single Source of Truth (SSOT)
-│   ├── pulseLar.dat                       # LAr electronic pulse calibration (self-contained)
-│   └── pulseTile.dat                      # Tile electronic pulse calibration (self-contained)
-├── scripts/
-│   ├── generate_galtic_geometry.py        # CLI generator to rebuild galtic_geometry.json
-│   └── run_vis.py                         # Geant4 Qt/OpenGL interactive visualizer
+├── python/                                # Python Module
+│   ├── __init__.py                        # Exports DetectorConstruction, Layer builders, GalticCfg_v1/v2
+│   ├── Layer.py                           # Re-exports GeoKernel primitives + strict fluent builders (no default OF weights)
+│   ├── GalticCfg_v1.py                    # Version=1 geometry generator (runnable directly via __main__)
+│   ├── GalticCfg_v2.py                    # Version=2 geometry generator (runnable directly via __main__)
+│   └── DetectorConstruction.py            # Strictly file-driven orchestrator (load, save, summary, Geant4 compile)
 └── tests/
-    └── test_galtic_json.py                # Unit tests for builders, serialization, and roundtrip
+    └── test_galtic_json.py                # Unit tests for builders, strict validation, JSON round-trip, and G4_AIR World
 ```
 
 ---
@@ -113,8 +107,8 @@ geometry/GALTIC/
 Unlike legacy implementations that iterated through 34 volumes via PyROOT invoking `AddVolume(...)` repeatedly, GALTIC builds the Geant4 geometry directly in C++ from the canonical JSON file:
 
 ```cpp
-// Direct 1 ms C++ JSON parsing in DetectorConstruction_v1.cxx
-bool DetectorConstruction_v1::LoadGeometryFile(const std::string& filepath) {
+// Direct 1 ms C++ JSON parsing in DetectorConstruction.cxx
+bool GALTIC::DetectorConstruction::LoadGeometryFile(const std::string& filepath) {
     std::ifstream file(filepath);
     nlohmann::json j;
     file >> j;
@@ -135,21 +129,27 @@ det.compile()  # Injects GeometryFile property; Geant4 constructs volumes in C++
 ### Instantiation via `DetectorConstructionCfg` (Recommended)
 
 ```python
-from GeoKernel import DetectorConstructionCfg
+from GeoKernel import DetectorConstructionCfg, DetectorType
 
-# Factory automatically configures GALTIC:
-det = DetectorConstructionCfg("ATLAS", version="GALTIC")
+# Factory automatically loads build/data/GALTIC/galtic_v2_geometry.json:
+det = DetectorConstructionCfg("GALTIC", Detector=DetectorType.GALTIC, Version=2)
 det.compile()
 ```
 
-### Direct Python Instantiation
+### Direct Python Instantiation & Regenerating JSONs
 
 ```python
-from GALTIC import GalticDetectorConstruction
+from GALTIC import DetectorConstruction
 
-# Instantiates from default canonical JSON (or custom file path):
-det = GalticDetectorConstruction("MyGaltic", geometry_file="geometry/GALTIC/data/galtic_geometry.json")
+# Loads directly from default canonical JSON (or an explicit GeometryFile path):
+det = DetectorConstruction("MyGaltic", Version=2)
 det.summary()
+```
+
+```bash
+# Regenerate canonical JSON geometry files and display summary tables:
+python3 geometry/GALTIC/python/GalticCfg_v1.py -o galtic_v1_geometry.json
+python3 geometry/GALTIC/python/GalticCfg_v2.py -o galtic_v2_geometry.json
 ```
 
 ### Interactive 3D Web Visualization & Technical Vector Drawings
@@ -158,8 +158,8 @@ Launch the modern WebGL 3D visualizer or export 100% mathematically vectorized P
 
 ```bash
 # Launch FastAPI / Three.js 3D web visualizer:
-visualizer_trf.py --geometry geometry/GALTIC/data/galtic_geometry.json --port 8080
+visualizer_trf.py --geometry build/data/GALTIC/galtic_v2_geometry.json --port 8080
 
 # Export vector drawing (R-Z cross-section):
-visualizer_trf.py --geometry geometry/GALTIC/data/galtic_geometry.json --export-pdf rz_cut.pdf --view rz
+visualizer_trf.py --geometry build/data/GALTIC/galtic_v2_geometry.json --export-pdf rz_cut.pdf --view rz
 ```

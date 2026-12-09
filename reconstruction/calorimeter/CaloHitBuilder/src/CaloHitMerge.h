@@ -71,9 +71,6 @@ private:
 
   /*! Input truth particle container key */
   std::string m_truthKey;
-
-  /*! Specific cell hashes to always keep even if outside RoI */
-  std::vector<int> m_cellHashes;
 };
 
 #endif

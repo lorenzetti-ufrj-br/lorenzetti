@@ -38,14 +38,9 @@ private:
   bool passFilter( const G4Step *step ) const;
 
   std::string m_collectionKey = "Hits";
-  float m_noiseStd = 0.0f;
   bool  m_detailedHistograms = false;
   std::string m_histPath = "Expert";
   bool  m_activeEnergyOnly = false;
-  float m_rMin = 0.0f;
-  float m_rMax = 0.0f;
-  float m_zMin = 0.0f;
-  float m_zMax = 0.0f;
 
   Gaugi::Tool*               m_cellIdentifier = nullptr;
   std::vector<Gaugi::Tool*>  m_energyModifiers;

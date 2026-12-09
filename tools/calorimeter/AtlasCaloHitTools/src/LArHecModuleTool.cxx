@@ -8,19 +8,6 @@
 LArHecModuleTool::LArHecModuleTool( std::string name )
   : IMsgService(name), ICaloCellIdentifierTool(name)
 {
-  declareProperty( "Sampling"         , m_sampling = 0 );
-  declareProperty( "Segment"          , m_segment = 0 );
-  declareProperty( "Detector"         , m_detector = 0 );
-  declareProperty( "ZMin"             , m_zMin = 0.0f );
-  declareProperty( "ZMax"             , m_zMax = 0.0f );
-  declareProperty( "RMin"             , m_rMin = 0.0f );
-  declareProperty( "RMax"             , m_rMax = 0.0f );
-  declareProperty( "ActiveEnergyOnly" , m_activeEnergyOnly = false );
-  declareProperty( "BcDuration"       , m_bc_duration = 25.0f );
-  declareProperty( "BcidStart"        , m_bcid_start = -7 );
-  declareProperty( "BcidEnd"          , m_bcid_end = 7 );
-
-  declareProperty( "PhiBins"          , m_phiBins );
   declareProperty( "CellEta"          , m_cellEta );
   declareProperty( "CellDeltaEta"     , m_cellDeltaEta );
   declareProperty( "CellBoxRMin"      , m_cellBoxRMin );
@@ -37,35 +24,33 @@ LArHecModuleTool::LArHecModuleTool( std::string name )
   declareProperty( "PhiShift"         , m_phiShift = 0.0f );
 }
 
-StatusCode LArHecModuleTool::initialize()
+bool LArHecModuleTool::forEachCell( const std::function<bool(const CellSpec &)> &fn ) const
 {
-  m_nPhiBins = m_phiBins.empty() ? 0 : m_phiBins.size() - 1;
-  return StatusCode::SUCCESS;
-}
+  if( m_phiBins.size() < 2 || m_cellEta.empty() ) return true;
 
-StatusCode LArHecModuleTool::preExecute( SG::EventContext &, xAOD::CaloHitCollection *collection ) const
-{
-  if( !collection ) return StatusCode::FAILURE;
-  if( m_phiBins.size() < 2 || m_cellEta.empty() ) return StatusCode::SUCCESS;
+  const float deltaPhi = std::abs( m_phiBins[1] - m_phiBins[0] );
 
-  float deltaPhi = std::abs(m_phiBins[1] - m_phiBins[0]);
-
-  for ( unsigned cell = 0; cell < m_cellEta.size(); ++cell ){
-    for ( unsigned phiBin = 0; phiBin < m_nPhiBins; ++phiBin ){
-      float phiCenter = m_phiBins[phiBin] + deltaPhi / 2;
-      unsigned bin = m_nPhiBins * cell + phiBin;
-      auto *hit = new xAOD::CaloHit( m_cellEta[cell], phiCenter, m_cellDeltaEta[cell], deltaPhi, hash(bin),
-                                     (CaloSampling)m_sampling,
-                                     (Detector)m_detector,
-                                     m_bc_duration, m_bcid_start, m_bcid_end );
-      if( !collection->insert( hit->hash(), hit) ){
-        MSG_FATAL( "It is not possible to include hit hash ("<< hit->hash() << ") into the collection. hash already exist.");
-        delete hit;
-        return StatusCode::FAILURE;
-      }
+  for( unsigned cell = 0; cell < m_cellEta.size(); ++cell ){
+    for( unsigned phiBin = 0; phiBin < m_nPhiBins; ++phiBin ){
+      const unsigned bin = m_nPhiBins * cell + phiBin;
+      CellSpec spec{
+        m_cellEta[cell],
+        m_phiBins[phiBin] + deltaPhi / 2.0f,
+        m_cellDeltaEta[cell],
+        deltaPhi,
+        m_z,
+        hash( bin ),
+        (CaloSampling)m_sampling,
+        (Detector)m_detector,
+        m_bc_duration,
+        m_bcid_start,
+        m_bcid_end,
+        false
+      };
+      if( !fn( spec ) ) return false;
     }
   }
-  return StatusCode::SUCCESS;
+  return true;
 }
 
 CellIdentification LArHecModuleTool::identify( const G4Step *step ) const
@@ -142,30 +127,4 @@ float LArHecModuleTool::cellRadius( float radius, float phi ) const
   int module = (int)std::floor( phi0 / width );
   if( module >= m_cellRadiusModules ) module = m_cellRadiusModules - 1;
   return (float)( radius * std::cos( phi0 - (module + 0.5) * width ) );
-}
-
-int LArHecModuleTool::find( const std::vector<float> &vec, float value ) const
-{
-  auto binIterator = std::adjacent_find( vec.begin(), vec.end(), [=](float left, float right){ return left < value and value <= right; } );
-  if ( binIterator == vec.end() ) return -1;
-  return binIterator - vec.begin();
-}
-
-int LArHecModuleTool::findPhi( float phi ) const
-{
-  int bin = find( m_phiBins, phi );
-  if( bin < 0 ) bin = find( m_phiBins, phi + 2 * M_PI );
-  if( bin < 0 ) bin = find( m_phiBins, phi - 2 * M_PI );
-  return bin;
-}
-
-unsigned long int LArHecModuleTool::hash( unsigned bin ) const
-{
-  if( m_zMin > 0 ){
-    return ( (m_sampling + 1*17 ) * 1e7 + m_segment * 1e6 + bin);
-  }else if( m_zMax < 0 ){
-    return ( (m_sampling + 2*17 ) * 1e7 + m_segment * 1e6 + bin);
-  }else{
-    return ( (m_sampling + 0*17 ) * 1e7 + m_segment * 1e6 + bin);
-  }
 }

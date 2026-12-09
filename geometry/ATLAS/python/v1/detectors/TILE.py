@@ -6,6 +6,7 @@ from GaugiKernel.constants import m,cm,mm,MeV,pi
 from CaloCell.CaloDefs import Detector, CaloSampling
 
 from ATLAS.v1.legacy import Calorimeter, PhysicalVolume, Plates, SensitiveDetector, ProductionCuts, get_data_dir
+from GeoKernel.Readout import AtlasReadoutId, BoxRZReadout
 
 import os
 import math
@@ -334,9 +335,9 @@ def getTileBarrelCfg(atlas_geometry=False, atlas_cells=False):
     if atlas_cells:
         if not atlas_geometry:
             raise ValueError("The ATLAS tile cells (atlas_cells) need the ATLAS-like tile geometry (atlas_geometry).")
-        tilecal1_sv.Cells = getAtlasTileCells("TileCal1")
-        tilecal2_sv.Cells = getAtlasTileCells("TileCal2")
-        tilecal3_sv.Cells = getAtlasTileCells("TileCal3")
+        tilecal1_sv.Readout = _makeBoxRZReadout(tilecal1_sv, getAtlasTileCells("TileCal1"))
+        tilecal2_sv.Readout = _makeBoxRZReadout(tilecal2_sv, getAtlasTileCells("TileCal2"))
+        tilecal3_sv.Readout = _makeBoxRZReadout(tilecal3_sv, getAtlasTileCells("TileCal3"))
 
 
 
@@ -473,9 +474,9 @@ def getTileExtendedCfg(left_side=False, atlas_geometry=False, atlas_cells=False,
     if atlas_cells:
         if not atlas_geometry:
             raise ValueError("The ATLAS tile cells (atlas_cells) need the ATLAS-like tile geometry (atlas_geometry).")
-        tilecalExt1_sv.Cells = getAtlasTileCells("TileExt1", sign, atlas_gap)
-        tilecalExt2_sv.Cells = getAtlasTileCells("TileExt2", sign, atlas_gap)
-        tilecalExt3_sv.Cells = getAtlasTileCells("TileExt3", sign, atlas_gap)
+        tilecalExt1_sv.Readout = _makeBoxRZReadout(tilecalExt1_sv, getAtlasTileCells("TileExt1", sign, atlas_gap))
+        tilecalExt2_sv.Readout = _makeBoxRZReadout(tilecalExt2_sv, getAtlasTileCells("TileExt2", sign, atlas_gap))
+        tilecalExt3_sv.Readout = _makeBoxRZReadout(tilecalExt3_sv, getAtlasTileCells("TileExt3", sign, atlas_gap))
 
 
     # Configure the electronic frontend and the detector parameters
@@ -542,6 +543,42 @@ def _gapCell(name, sign, r, z, extra=None):
     return table
 
 
+def _makeBoxRZReadout(sv, table):
+    """Converts a Tile cell dictionary into a typed BoxRZReadout."""
+    return BoxRZReadout(
+        EtaBins=list(sv.EtaBins),
+        PhiBins=list(sv.PhiBins),
+        PhiShift=float(sv.PhiShift),
+        Segment=int(sv.Segment),
+        AtlasId=AtlasReadoutId(
+            Section=list(table.get("AtlasSection", [])),
+            Tower=list(table.get("AtlasTower", [])),
+            TileSampling=list(table.get("AtlasSampling", [])),
+        ),
+        CellEta=list(table.get("Eta", [])),
+        CellDeltaEta=list(table.get("DeltaEta", [])),
+        BoxRMin=list(table.get("BoxRMin", [])),
+        BoxRMax=list(table.get("BoxRMax", [])),
+        BoxZMin=list(table.get("BoxZMin", [])),
+        BoxZMax=list(table.get("BoxZMax", [])),
+        BoxCell=list(table.get("BoxCell", [])),
+        RCentre=list(table.get("RCentre", [])),
+        ZCentre=list(table.get("ZCentre", [])),
+        NPmt=list(table.get("NPmt", [])),
+        SpecialModule=list(table.get("SpecialModule", [])),
+        SpecialNPmt=list(table.get("SpecialNPmt", [])),
+        UShapePart=int(table.get("UShapePart", -1)),
+        UShapeLayer=int(table.get("UShapeLayer", -1)),
+        ReplaceSection=int(table.get("ReplaceSection", 0)),
+        ReplaceTower=int(table.get("ReplaceTower", 0)),
+        ReplaceSampling=int(table.get("ReplaceSampling", 0)),
+        ReplaceRCentre=float(table.get("ReplaceRCentre", 0.0)),
+        ReplaceZCentre=float(table.get("ReplaceZCentre", 0.0)),
+        ReplaceCollectionKey=str(table.get("ReplaceCollectionKey", "")),
+        ReplaceHashBase=int(table.get("ReplaceHashBase", 0)),
+    )
+
+
 def getAtlasTileGapCfg(left_side=False):
     """
     The ATLAS gap and crack scintillators (E1-E4) and the active ITC (C10, D4) on one side, as Calorimeter samplings with the
@@ -553,8 +590,9 @@ def getAtlasTileGapCfg(left_side=False):
     out = []
     def calo(sv, key, sampling):
         # eta edges of the cell itself, for the monitoring histograms (the default 0.1 grid leaves E1 with a single edge)
-        eta, deta = sv.Cells['Eta'][0], sv.Cells['DeltaEta'][0]
+        eta, deta = sv.Readout.CellEta[0], sv.Readout.CellDeltaEta[0]
         sv.EtaBins = [round(eta - deta/2, 5), round(eta + deta/2, 5)]; sv.EtaMin = sv.EtaBins[0]; sv.EtaMax = sv.EtaBins[-1]
+        sv.Readout.EtaBins = list(sv.EtaBins)
         return Calorimeter( sv, -6, 4, -3, CollectionKey = key + "_" + side_name, Detector = Detector.TILE, Sampling = sampling,
                             Shaper = basepath + "/pulseTile.dat", Noise = 20*MeV, Samples = 7,
                             OFWeightsEnergy = [-0.3781, -0.3572, 0.1808, 0.8125, 0.2767, -0.2056, -0.3292],
@@ -566,14 +604,14 @@ def getAtlasTileGapCfg(left_side=False):
                 period - TILE_ATLAS_TILE - TILE_ATLAS_CLEARANCE, TILE_ATLAS_TILE, TILE_ATLAS_CLEARANCE, d4['r'], d4['z'], sign)
     d5 = getAtlasTileCells("TileExt3", sign, atlas_gap=True); i5 = [n.rstrip('+-') for n in d5['Names']].index('D5')
     sv = SensitiveDetector( pv, DeltaEta = 0.1, DeltaPhi = pi/32, Segment = 5 )
-    sv.Cells = _gapCell('D4', sign, d4['r'], d4['z'],
+    sv.Readout = _makeBoxRZReadout(sv, _gapCell('D4', sign, d4['r'], d4['z'],
                         dict(UShapePart=0, UShapeLayer=1, SpecialModule=[14 if sign > 0 else 17], SpecialNPmt=[0],
                              ReplaceSection=2, ReplaceTower=d5['AtlasTower'][i5], ReplaceSampling=d5['AtlasSampling'][i5],
                              ReplaceRCentre=d5['RCentre'][i5], ReplaceZCentre=d5['ZCentre'][i5],
                              # the hit of D5 in the normal chain: the collection of TileExt3 on this side (segment 0) and the
                              # hash of its D5 without the phi bin (CaloHitMaker::hash, bin = 64 cell + phi)
                              ReplaceCollectionKey="Collection_TileExt3_" + side_name,
-                             ReplaceHashBase=int((CaloSampling.TileExt3 + 17*(1 if sign > 0 else 2))*10**7 + 64*i5)))
+                             ReplaceHashBase=int((CaloSampling.TileExt3 + 17*(1 if sign > 0 else 2))*10**7 + 64*i5))))
     out.append( calo(sv, "Collection_TileGapD4", CaloSampling.TileExt3) )
     # C10: 5 periods and a last thin period (rows 1 and 3); the maker volume is an envelope over both; ATLAS U-shape of the
     # long barrel, A layer (tile rows 1-3); one PMT in modules 39-42 and 55-58 (pmt 0 on side C, pmt 1 on side A)
@@ -582,8 +620,8 @@ def getAtlasTileGapCfg(left_side=False):
                  envelope=True)
     sv = SensitiveDetector( env, DeltaEta = 0.1, DeltaPhi = pi/32, Segment = 5 )
     special = list(range(38, 42)) + list(range(54, 58))
-    sv.Cells = _gapCell('C10', sign, c10['r'], c10['z'],
-                        dict(UShapePart=0, UShapeLayer=0, SpecialModule=special, SpecialNPmt=[-1 if sign > 0 else 1]*len(special)))
+    sv.Readout = _makeBoxRZReadout(sv, _gapCell('C10', sign, c10['r'], c10['z'],
+                        dict(UShapePart=0, UShapeLayer=0, SpecialModule=special, SpecialNPmt=[-1 if sign > 0 else 1]*len(special))))
     out.append( calo(sv, "Collection_TileGapC10", CaloSampling.TileExt2) )
     # E1-E4: one PMT (pmt 0)
     for seg, (box, name, material) in enumerate(((TILE_ATLAS_GAP_GAP, 'E1', "PLASTIC SCINTILLATOR"),
@@ -595,7 +633,7 @@ def getAtlasTileGapCfg(left_side=False):
         pv = _gapPv(f"TILE::Gap::{name}::" + side_name, "Vacuum", material, 1, z[1] - box['scint'][1],
                     box['scint'][1] - box['scint'][0], 0, r, z, sign)
         sv = SensitiveDetector( pv, DeltaEta = 0.1, DeltaPhi = pi/32, Segment = 5 + seg )
-        sv.Cells = _gapCell(name, sign, r, box['scint'])
+        sv.Readout = _makeBoxRZReadout(sv, _gapCell(name, sign, r, box['scint']))
         out.append( calo(sv, f"Collection_TileGap{name}", CaloSampling.TileExt1) )
     return out
 

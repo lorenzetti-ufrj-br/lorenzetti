@@ -36,7 +36,7 @@ All flag dataclasses inherit from `JobFlags` (`to_dict()`, `from_dict()`, `to_js
     "AtlasForwardShielding": false
   },
   "CaloHitFlags": {
-    "BirksLaw": true,
+    "DoBirksLaw": true,
     "NeutronTimeCut": 150.0
   }
 }
@@ -108,11 +108,11 @@ Controls hit response, birks law, time of flight, and dual readout.
 | Flag | Type | Default (v2) | Description |
 | :--- | :---: | :---: | :--- |
 | `ActiveEnergyOnly` | `bool` | `True` | Keep only energy deposited in active media (scintillator, LAr). |
-| `BirksLaw` | `bool` | `True` | Apply Birks' law in scintillator and liquid argon. |
-| `AtlasHitTime` | `bool` | `True` | Use TOF-corrected global time for bunch-crossing assignment. |
-| `TileDualReadout` | `bool` | `True` | Enable two PMTs per Tile cell. |
+| `DoBirksLaw` | `bool` | `True` | Apply Birks' law in scintillator and liquid argon. |
+| `DoTofCorrection` | `bool` | `True` | Use TOF-corrected global time for bunch-crossing assignment. |
+| `DoTileDualReadout` | `bool` | `True` | Enable two PMTs per Tile cell. |
 | `TilePmtSplit` | `str` | `"ushape"` | Energy sharing between PMTs (`"ushape"` or `"linear"`). |
-| `NeutronTimeCut` | `float`| `150.0` (v2) / `0.0` (v1) | Time threshold in ns to terminate neutrons. |
+| `NeutronTimeCut` | `float`| `150.0` (ATLAS) / `0.0` (GALTIC) | Time threshold in ns to terminate neutrons. |
 | `SaveAllHits` | `bool` | `False` | Save all hits regardless of Region of Interest (RoI). |
 
 ---
@@ -126,7 +126,7 @@ Controls free-running calorimeter hits in the exact layout of the ATLAS HITS ntu
 | `AtlasFormat` | `bool` | `False` | Compress and filter LAr hits exactly as `FilterHit_tf`. |
 | `KeepHits` | `bool` | `False` | Retain standard HIT stream alongside free-running hits. |
 | `NoBinning` | `bool` | `False` | Record one hit per Geant4 step without ATLAS time bins. |
-| `EmecChargeCollection` | `bool` | `False` | Athena 23.0.14 charge collection and electric field for EMEC. |
+| `DoEmecChargeCollection` | `bool` | `False` | Athena 23.0.14 charge collection and electric field for EMEC. |
 | `EmecTables` | `str` | `""` | Path to EMEC tables CSV (`EmecTables-ATLAS-P2-RUN4-01-01-00.csv`). |
 | `EmecFieldMap` | `str` | `""` | Path to EMEC electric field map (`ec.fieldzv03`). |
 | `EmecHVMap` | `str` | `""` | Path to EMEC HV map (`HVEMECMap_v02.dat`). |

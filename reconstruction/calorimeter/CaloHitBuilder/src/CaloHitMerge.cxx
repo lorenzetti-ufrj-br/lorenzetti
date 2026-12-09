@@ -8,7 +8,6 @@
 #include "TVector3.h"
 #include <cstdlib>
 #include <cmath>
-#include <algorithm>
 
 #include "TCanvas.h"
 #include "TH1F.h"
@@ -45,7 +44,6 @@ CaloHitMerge::CaloHitMerge( std::string name ) :
   declareProperty( "PhiWindow"              , m_phiWindow=0.4f              );
   declareProperty( "TruthKey"               , m_truthKey="Particles"        );
   declareProperty( "InputTruthKey"          , m_truthKey                    );
-  declareProperty( "CellHashes"             , m_cellHashes={}               );
   declareProperty( "OutputLevel"            , m_outputLevel=1               );
 }
 
@@ -118,7 +116,6 @@ StatusCode CaloHitMerge::post_execute( EventContext &ctx ) const
       hasParticles = true;
     }
   }
-  bool keepCells = !m_cellHashes.empty();
 
   for ( auto key : m_collectionKeys ){
 
@@ -145,58 +142,23 @@ StatusCode CaloHitMerge::post_execute( EventContext &ctx ) const
       }
 
       // Check if Region of Interest (RoI) filtering is enabled
-      if (m_onlyRoI) {
+      if (m_onlyRoI && hasParticles) {
         bool match = false;
-        if (hasParticles) {
-          for (const auto &par : *particles) {
-            float deltaEta = std::abs(par->eta() - const_hit->eta());
-            float deltaPhi = std::abs(CaloPhiRange::diff(par->phi(), const_hit->phi()));
-            if (deltaEta < m_etaWindow / 2.0f && deltaPhi < m_phiWindow / 2.0f) {
-              match = true;
-              break;
-            }
-          }
-        }
-
-        if (!match && keepCells) {
-          if (std::find(m_cellHashes.begin(), m_cellHashes.end(), static_cast<int>(const_hit->hash())) != m_cellHashes.end()) {
+        for (const auto &par : *particles) {
+          float deltaEta = std::abs(par->eta() - const_hit->eta());
+          float deltaPhi = std::abs(CaloPhiRange::diff(par->phi(), const_hit->phi()));
+          if (deltaEta < m_etaWindow / 2.0f && deltaPhi < m_phiWindow / 2.0f) {
             match = true;
+            break;
           }
         }
-
-        if (!match && (hasParticles || keepCells)) {
+        if (!match) {
           continue; // Skip hit outside RoI
         }
       }
       
-      // Create the truth cell 
-      auto hit = new xAOD::CaloHit( const_hit->eta(),
-                                    const_hit->phi(),
-                                    const_hit->deltaEta(),
-                                    const_hit->deltaPhi(),
-                                    const_hit->hash(),
-                                    const_hit->sampling(),
-                                    const_hit->detector(),
-                                    const_hit->bc_duration(),
-                                    const_hit->bcid_start(),
-                                    const_hit->bcid_end()
-                                    );
-
-
-      hit->setDualReadout( const_hit->dualReadout() );
-      for ( int bcid = hit->bcid_start();  bcid <= hit->bcid_end(); ++bcid )
-      {
-        if( const_hit->dualReadout() ){ // energy of each PMT (tile dual readout)
-          hit->edepPmt( 0, bcid, const_hit->edepPmt(0, bcid) );
-          hit->edepPmt( 1, bcid, const_hit->edepPmt(1, bcid) );
-        }
-        hit->edep( bcid, const_hit->edep(bcid) ); // truth energy for each bunch crossing
-        hit->tof ( bcid, const_hit->tof(bcid) );  // truth time for each bunch crossing 
-                                                  // (in fact, this time is the time from the signal at the
-                                                  // moment its energy holds above 1*sigma noise threshold)
-      }
-      etot+=hit->edep();
-
+      auto hit = const_hit->copy();
+      etot += hit->edep();
       container->push_back( hit );
       
     }// Loop over all hits 
