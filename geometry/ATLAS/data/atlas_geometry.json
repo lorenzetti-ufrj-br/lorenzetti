@@ -1,8 +1,8 @@
 {
   "metadata": {
-    "version": "2.0",
+    "version": "1.0",
     "detector": "ATLAS",
-    "description": "ATLAS Calorimeter official canonical geometry specification (v2)"
+    "description": "ATLAS Calorimeter official canonical geometry specification"
   },
   "volumes": [
     {
@@ -26,7 +26,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "0",
         "collection_key": "Collection_LAr_PSB",
         "delta_eta": 0.025,
@@ -39,8 +39,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -83,7 +95,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "2",
         "collection_key": "Collection_LAr_EMB1",
         "delta_eta": 0.003125,
@@ -96,8 +108,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -140,7 +164,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "3",
         "collection_key": "Collection_LAr_EMB2",
         "delta_eta": 0.025,
@@ -153,8 +177,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -197,7 +233,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "4",
         "collection_key": "Collection_LAr_EMB3",
         "delta_eta": 0.05,
@@ -210,8 +246,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -263,12 +311,28 @@
         "segment": 0,
         "noise": 30.0,
         "shaper": "pulseTile.dat",
-        "n_samples": 5,
-        "bunch_id_start": -21,
-        "bunch_id_end": 3,
-        "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "n_samples": 7,
+        "bunch_id_start": -6,
+        "bunch_id_end": 4,
+        "start_sampling_bc": -3,
+        "of_weights_energy": [
+          0.0,
+          0.0,
+          0.172,
+          0.656,
+          0.172,
+          0.0,
+          0.0
+        ],
+        "of_weights_time": [
+          0.0,
+          0.0,
+          -0.5,
+          0.0,
+          0.5,
+          0.0,
+          0.0
+        ]
       },
       "readouts": [
         {
@@ -320,12 +384,28 @@
         "segment": 0,
         "noise": 30.0,
         "shaper": "pulseTile.dat",
-        "n_samples": 5,
-        "bunch_id_start": -21,
-        "bunch_id_end": 3,
-        "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "n_samples": 7,
+        "bunch_id_start": -6,
+        "bunch_id_end": 4,
+        "start_sampling_bc": -3,
+        "of_weights_energy": [
+          0.0,
+          0.0,
+          0.172,
+          0.656,
+          0.172,
+          0.0,
+          0.0
+        ],
+        "of_weights_time": [
+          0.0,
+          0.0,
+          -0.5,
+          0.0,
+          0.5,
+          0.0,
+          0.0
+        ]
       },
       "readouts": [
         {
@@ -377,12 +457,28 @@
         "segment": 0,
         "noise": 35.0,
         "shaper": "pulseTile.dat",
-        "n_samples": 5,
-        "bunch_id_start": -21,
-        "bunch_id_end": 3,
-        "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "n_samples": 7,
+        "bunch_id_start": -6,
+        "bunch_id_end": 4,
+        "start_sampling_bc": -3,
+        "of_weights_energy": [
+          0.0,
+          0.0,
+          0.172,
+          0.656,
+          0.172,
+          0.0,
+          0.0
+        ],
+        "of_weights_time": [
+          0.0,
+          0.0,
+          -0.5,
+          0.0,
+          0.5,
+          0.0,
+          0.0
+        ]
       },
       "readouts": [
         {
@@ -434,12 +530,28 @@
         "segment": 0,
         "noise": 30.0,
         "shaper": "pulseTile.dat",
-        "n_samples": 5,
-        "bunch_id_start": -21,
-        "bunch_id_end": 3,
-        "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "n_samples": 7,
+        "bunch_id_start": -6,
+        "bunch_id_end": 4,
+        "start_sampling_bc": -3,
+        "of_weights_energy": [
+          0.0,
+          0.0,
+          0.172,
+          0.656,
+          0.172,
+          0.0,
+          0.0
+        ],
+        "of_weights_time": [
+          0.0,
+          0.0,
+          -0.5,
+          0.0,
+          0.5,
+          0.0,
+          0.0
+        ]
       },
       "readouts": [
         {
@@ -491,12 +603,28 @@
         "segment": 0,
         "noise": 30.0,
         "shaper": "pulseTile.dat",
-        "n_samples": 5,
-        "bunch_id_start": -21,
-        "bunch_id_end": 3,
-        "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "n_samples": 7,
+        "bunch_id_start": -6,
+        "bunch_id_end": 4,
+        "start_sampling_bc": -3,
+        "of_weights_energy": [
+          0.0,
+          0.0,
+          0.172,
+          0.656,
+          0.172,
+          0.0,
+          0.0
+        ],
+        "of_weights_time": [
+          0.0,
+          0.0,
+          -0.5,
+          0.0,
+          0.5,
+          0.0,
+          0.0
+        ]
       },
       "readouts": [
         {
@@ -548,12 +676,28 @@
         "segment": 0,
         "noise": 35.0,
         "shaper": "pulseTile.dat",
-        "n_samples": 5,
-        "bunch_id_start": -21,
-        "bunch_id_end": 3,
-        "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "n_samples": 7,
+        "bunch_id_start": -6,
+        "bunch_id_end": 4,
+        "start_sampling_bc": -3,
+        "of_weights_energy": [
+          0.0,
+          0.0,
+          0.172,
+          0.656,
+          0.172,
+          0.0,
+          0.0
+        ],
+        "of_weights_time": [
+          0.0,
+          0.0,
+          -0.5,
+          0.0,
+          0.5,
+          0.0,
+          0.0
+        ]
       },
       "readouts": [
         {
@@ -605,12 +749,28 @@
         "segment": 0,
         "noise": 30.0,
         "shaper": "pulseTile.dat",
-        "n_samples": 5,
-        "bunch_id_start": -21,
-        "bunch_id_end": 3,
-        "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "n_samples": 7,
+        "bunch_id_start": -6,
+        "bunch_id_end": 4,
+        "start_sampling_bc": -3,
+        "of_weights_energy": [
+          0.0,
+          0.0,
+          0.172,
+          0.656,
+          0.172,
+          0.0,
+          0.0
+        ],
+        "of_weights_time": [
+          0.0,
+          0.0,
+          -0.5,
+          0.0,
+          0.5,
+          0.0,
+          0.0
+        ]
       },
       "readouts": [
         {
@@ -662,12 +822,28 @@
         "segment": 0,
         "noise": 30.0,
         "shaper": "pulseTile.dat",
-        "n_samples": 5,
-        "bunch_id_start": -21,
-        "bunch_id_end": 3,
-        "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "n_samples": 7,
+        "bunch_id_start": -6,
+        "bunch_id_end": 4,
+        "start_sampling_bc": -3,
+        "of_weights_energy": [
+          0.0,
+          0.0,
+          0.172,
+          0.656,
+          0.172,
+          0.0,
+          0.0
+        ],
+        "of_weights_time": [
+          0.0,
+          0.0,
+          -0.5,
+          0.0,
+          0.5,
+          0.0,
+          0.0
+        ]
       },
       "readouts": [
         {
@@ -719,12 +895,28 @@
         "segment": 0,
         "noise": 35.0,
         "shaper": "pulseTile.dat",
-        "n_samples": 5,
-        "bunch_id_start": -21,
-        "bunch_id_end": 3,
-        "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "n_samples": 7,
+        "bunch_id_start": -6,
+        "bunch_id_end": 4,
+        "start_sampling_bc": -3,
+        "of_weights_energy": [
+          0.0,
+          0.0,
+          0.172,
+          0.656,
+          0.172,
+          0.0,
+          0.0
+        ],
+        "of_weights_time": [
+          0.0,
+          0.0,
+          -0.5,
+          0.0,
+          0.5,
+          0.0,
+          0.0
+        ]
       },
       "readouts": [
         {
@@ -767,7 +959,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "1",
         "collection_key": "Collection_LAr_PSE_A",
         "delta_eta": 0.025,
@@ -780,8 +972,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -824,7 +1028,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "11",
         "collection_key": "Collection_EMEC1_0A",
         "delta_eta": 0.00325,
@@ -837,8 +1041,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -914,7 +1130,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "12",
         "collection_key": "Collection_EMEC2_0A",
         "delta_eta": 0.025,
@@ -927,8 +1143,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -982,7 +1210,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "13",
         "collection_key": "Collection_EMEC3_0A",
         "delta_eta": 0.05,
@@ -995,8 +1223,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1050,7 +1290,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "1",
         "collection_key": "Collection_LAr_PSE_B",
         "delta_eta": 0.025,
@@ -1063,8 +1303,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1107,7 +1359,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "11",
         "collection_key": "Collection_EMEC1_0B",
         "delta_eta": 0.00325,
@@ -1120,8 +1372,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1197,7 +1461,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "12",
         "collection_key": "Collection_EMEC2_0B",
         "delta_eta": 0.025,
@@ -1210,8 +1474,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1265,7 +1541,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "2",
         "sampling": "13",
         "collection_key": "Collection_EMEC3_0B",
         "delta_eta": 0.05,
@@ -1278,8 +1554,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1333,7 +1621,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "3",
         "sampling": "60",
         "collection_key": "Collection_HEC0_0A",
         "delta_eta": 0.1,
@@ -1346,8 +1634,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1401,7 +1701,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "3",
         "sampling": "14",
         "collection_key": "Collection_HEC1_0A",
         "delta_eta": 0.1,
@@ -1414,8 +1714,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1469,7 +1781,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "3",
         "sampling": "15",
         "collection_key": "Collection_HEC2_0A",
         "delta_eta": 0.1,
@@ -1482,8 +1794,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1537,7 +1861,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "3",
         "sampling": "16",
         "collection_key": "Collection_HEC3_0A",
         "delta_eta": 0.1,
@@ -1550,8 +1874,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1605,7 +1941,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "3",
         "sampling": "60",
         "collection_key": "Collection_HEC0_0B",
         "delta_eta": 0.1,
@@ -1618,8 +1954,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1673,7 +2021,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "3",
         "sampling": "14",
         "collection_key": "Collection_HEC1_0B",
         "delta_eta": 0.1,
@@ -1686,8 +2034,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1741,7 +2101,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "3",
         "sampling": "15",
         "collection_key": "Collection_HEC2_0B",
         "delta_eta": 0.1,
@@ -1754,8 +2114,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1809,7 +2181,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "3",
         "sampling": "16",
         "collection_key": "Collection_HEC3_0B",
         "delta_eta": 0.1,
@@ -1822,8 +2194,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1877,7 +2261,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "5",
         "sampling": "61",
         "collection_key": "Collection_LAr_FCAL1_A",
         "delta_eta": 0.2,
@@ -1890,8 +2274,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1934,7 +2330,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "6",
         "sampling": "62",
         "collection_key": "Collection_LAr_FCAL2_A",
         "delta_eta": 0.2,
@@ -1947,8 +2343,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -1991,7 +2399,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "6",
         "sampling": "63",
         "collection_key": "Collection_LAr_FCAL3_A",
         "delta_eta": 0.2,
@@ -2004,8 +2412,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -2048,7 +2468,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "5",
         "sampling": "61",
         "collection_key": "Collection_LAr_FCAL1_B",
         "delta_eta": 0.2,
@@ -2061,8 +2481,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -2105,7 +2537,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "6",
         "sampling": "62",
         "collection_key": "Collection_LAr_FCAL2_B",
         "delta_eta": 0.2,
@@ -2118,8 +2550,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -2162,7 +2606,7 @@
         ]
       },
       "readout": {
-        "detector": "0",
+        "detector": "6",
         "sampling": "63",
         "collection_key": "Collection_LAr_FCAL3_B",
         "delta_eta": 0.2,
@@ -2175,8 +2619,20 @@
         "bunch_id_start": -21,
         "bunch_id_end": 3,
         "start_sampling_bc": -2,
-        "of_weights_energy": [],
-        "of_weights_time": []
+        "of_weights_energy": [
+          -8.5358e-05,
+          0.265132,
+          0.594162,
+          0.389505,
+          0.124353
+        ],
+        "of_weights_time": [
+          -8.5358e-05,
+          -12.870312690734863,
+          -27.39136505126953,
+          8.075883865356445,
+          13.768877029418945
+        ]
       },
       "readouts": [
         {
@@ -2218,12 +2674,17 @@
           0.0
         ]
       },
-      "in_solenoid_field": false,
       "cuts": {
         "electron": 1.0,
         "positron": 1.0,
         "gamma": 1.0,
         "proton": 1.0
+      },
+      "magnetic_field": {
+        "type": "SOLENOID",
+        "bz": 2.0,
+        "field_r_max": 4500.0,
+        "field_z_max": 6500.0
       },
       "polycone": {
         "z": [
@@ -2260,7 +2721,6 @@
           0.0
         ]
       },
-      "in_solenoid_field": true,
       "cuts": {
         "electron": 1.0,
         "positron": 1.0,
@@ -2288,7 +2748,6 @@
           0.0
         ]
       },
-      "in_solenoid_field": false,
       "cuts": {
         "electron": 1.0,
         "positron": 1.0,
@@ -2316,7 +2775,6 @@
           0.0
         ]
       },
-      "in_solenoid_field": false,
       "cuts": {
         "electron": 1.0,
         "positron": 1.0,
@@ -2344,7 +2802,6 @@
           3422.5
         ]
       },
-      "in_solenoid_field": false,
       "cuts": {
         "electron": 1.0,
         "positron": 1.0,
@@ -2372,7 +2829,6 @@
           3175.0
         ]
       },
-      "in_solenoid_field": false,
       "cuts": {
         "electron": 1.0,
         "positron": 1.0,
@@ -2400,7 +2856,6 @@
           -3422.5
         ]
       },
-      "in_solenoid_field": false,
       "cuts": {
         "electron": 1.0,
         "positron": 1.0,
@@ -2428,7 +2883,6 @@
           -3175.0
         ]
       },
-      "in_solenoid_field": false,
       "cuts": {
         "electron": 1.0,
         "positron": 1.0,

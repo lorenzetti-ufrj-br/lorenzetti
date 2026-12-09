@@ -226,6 +226,12 @@ class TestGalticGeometry(unittest.TestCase):
                 self.assertEqual(len(det_loaded.samplings), len(det.samplings))
                 self.assertEqual(len(det_loaded.dead_materials), len(det.dead_materials))
 
+                solenoids = [dm for dm in det_loaded.dead_materials if dm.Name == "DM::Solenoid"]
+                self.assertEqual(len(solenoids), 1, f"Missing DM::Solenoid in GALTIC v{version}")
+                self.assertIsNotNone(solenoids[0].MagneticField)
+                self.assertEqual(solenoids[0].MagneticField["type"], "SOLENOID")
+                self.assertAlmostEqual(solenoids[0].MagneticField["bz"], 2.0)
+
                 all_keys = []
                 for s1, s2 in zip(det.samplings, det_loaded.samplings):
                     self.assertEqual(s1.Name, s2.Name)
@@ -269,14 +275,15 @@ class TestGalticGeometry(unittest.TestCase):
         "ROOT C++ library not loaded",
     )
     def test_detector_construction_compile_and_construct_with_g4_air_world(self) -> None:
-        """Verifies GALTIC DetectorConstruction compile() and C++ Geant4 Construct uses G4_AIR for World."""
-        det = DetectorConstruction(Name="TestCompileConstruct", Version=2)
+        """Verifies GALTIC DetectorConstruction compile(), C++ Geant4 Construct (G4_AIR), and volume-bound solenoid field."""
+        det = DetectorConstruction(Name="TestCompileConstruct", Version=2, EnableMagneticField=True)
         det.compile()
         pv = det._c_ptr.Construct()
         self.assertIsNotNone(pv)
         self.assertEqual(pv.GetName(), "World")
         self.assertEqual(pv.GetLogicalVolume().GetMaterial().GetName(), "G4_AIR")
         self.assertFalse(hasattr(det._c_ptr, "AddVolume"))
+        det._c_ptr.ConstructSDandField()
 
 
 if __name__ == "__main__":

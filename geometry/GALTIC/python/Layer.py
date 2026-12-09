@@ -7,7 +7,7 @@ GALTIC-specific fluent builders without hardcoded electronic defaults or
 Optimal Filter weight vectors.
 """
 
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from CaloCell.CaloDefs import CaloSampling, Detector
@@ -581,6 +581,7 @@ class DeadMaterialBuilder:
         self._center = (0.0, 0.0, 0.0)
         self._absorber_mat, self._gap_mat = "G4_Al", "Vacuum"
         self._plates = Plates.Horizontal
+        self._magnetic_field: Optional[Dict[str, Any]] = None
 
     def geometry(
         self,
@@ -603,6 +604,22 @@ class DeadMaterialBuilder:
         self._absorber_mat, self._gap_mat, self._plates = str(Absorber), str(Gap), Plates
         return self
 
+    def magnetic_field(
+        self,
+        Bz: float = 2.0,
+        FieldRMax: float = 4500.0,
+        FieldZMax: float = 6500.0,
+        FieldType: str = "SOLENOID",
+    ) -> "DeadMaterialBuilder":
+        """Associates a solenoid magnetic field definition with this physical volume."""
+        self._magnetic_field = {
+            "type": str(FieldType).upper(),
+            "bz": float(Bz),
+            "field_r_max": float(FieldRMax),
+            "field_z_max": float(FieldZMax),
+        }
+        return self
+
     def build(self) -> DeadMaterialVolume:
         """Builds a DeadMaterialVolume with appropriate absorber thickness."""
         thickness = (
@@ -620,4 +637,5 @@ class DeadMaterialBuilder:
             Center=self._center,
             AbsorberMaterial=self._absorber_mat,
             GapMaterial=self._gap_mat,
+            MagneticField=self._magnetic_field,
         )

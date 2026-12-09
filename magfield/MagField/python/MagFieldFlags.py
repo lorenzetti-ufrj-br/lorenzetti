@@ -37,28 +37,22 @@ class MagFieldMode(str, Enum):
 
 @dataclass(init=False)
 class MagFieldFlags(JobFlags):
-    """Steering flags for detector magnetic field configuration."""
+    """Steering flags for detector magnetic field configuration.
 
-    # Active magnetic field model (NONE, SOLENOID, or ATLAS_MAP)
+    Solenoid coil dimensions (RIn, ROut, HalfZ) and evaluation envelope
+    (FieldRMax, FieldZMax) are declared directly on the physical solenoid
+    volume (DM::Solenoid) in the detector geometry JSON. These flags provide
+    runtime activation and optional overrides.
+    """
+
+    # Master switch to enable/disable the magnetic field (defaults: True for ATLAS, False for GALTIC)
+    Enable: Optional[bool] = None
+
+    # Active magnetic field model (NONE, SOLENOID, or ATLAS_MAP); None resolves from Enable + geometry JSON
     Mode: Optional[MagFieldMode] = None
 
-    # Central axial field Bz(0, 0) in Tesla (used by SOLENOID)
-    FieldBz: float = 2.0
-
-    # Coil inner radius in mm (used by SOLENOID; matches GALTIC v2 inner cryostat wall)
-    SolenoidRIn: float = 1200.0
-
-    # Coil outer radius in mm (used by SOLENOID)
-    SolenoidROut: float = 1250.0
-
-    # Coil half-length in mm (used by SOLENOID)
-    SolenoidHalfZ: float = 2650.0
-
-    # Radial evaluation envelope in mm (field returns 0 beyond this radius)
-    FieldRMax: float = 4500.0
-
-    # Longitudinal |z| evaluation envelope in mm (field returns 0 beyond |z|)
-    FieldZMax: float = 6500.0
+    # Optional runtime override for central axial field Bz(0, 0) in Tesla (None = use geometry JSON)
+    FieldBz: Optional[float] = None
 
     # Path to ATLAS 3D field map ROOT file (used by ATLAS_MAP; falls back to LORENZETTI_FIELD_MAP)
     AtlasFieldMap: str = ""
@@ -68,10 +62,17 @@ class MagFieldFlags(JobFlags):
 
     @classmethod
     def resolved_mode(cls) -> MagFieldMode:
-        """Returns the normalized MagFieldMode (defaults to NONE when unset)."""
-        if cls.Mode is None:
-            return MagFieldMode.NONE
-        return MagFieldMode.fromstring(cls.Mode)
+        """Returns the normalized MagFieldMode (defaults to NONE when disabled/unset)."""
+        if cls.Mode is not None:
+            return MagFieldMode.fromstring(cls.Mode)
+        if cls.Enable:
+            return MagFieldMode.SOLENOID
+        return MagFieldMode.NONE
+
+    @classmethod
+    def resolved_enable(cls) -> bool:
+        """Returns whether the magnetic field is enabled."""
+        return cls.resolved_mode() != MagFieldMode.NONE
 
     @classmethod
     def resolved_atlas_map(cls) -> str:
@@ -84,7 +85,13 @@ class MagFieldFlags(JobFlags):
         from GeoKernel.DetectorFlags import DetectorType
 
         is_atlas = DetectorType.fromstring(Detector) == DetectorType.ATLAS
-        if cls.Mode is None:
-            cls.Mode = MagFieldMode.SOLENOID if is_atlas else MagFieldMode.NONE
-        else:
+        if cls.Mode is not None:
             cls.Mode = MagFieldMode.fromstring(cls.Mode)
+            if cls.Enable is None:
+                cls.Enable = cls.Mode != MagFieldMode.NONE
+            elif not cls.Enable:
+                cls.Mode = MagFieldMode.NONE
+        else:
+            if cls.Enable is None:
+                cls.Enable = is_atlas
+            cls.Mode = MagFieldMode.SOLENOID if cls.Enable else MagFieldMode.NONE

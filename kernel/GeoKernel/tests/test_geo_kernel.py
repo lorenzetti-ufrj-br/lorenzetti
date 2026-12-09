@@ -151,22 +151,30 @@ class TestGeoKernelPrimitives(unittest.TestCase):
 
     def test_dead_material_volume_serialization(self):
         dm = DeadMaterialVolume(
-            Name="DM::Cryo::Inner",
+            Name="DM::Solenoid",
             AbsorberMaterial="G4_Al",
-            RMin=1150.0,
-            RMax=1160.0,
-            ZSize=5800.0,
-            InSolenoidField=True,
+            RMin=1200.0,
+            RMax=1250.0,
+            ZSize=5300.0,
+            MagneticField={
+                "type": "SOLENOID",
+                "bz": 2.0,
+                "field_r_max": 4500.0,
+                "field_z_max": 6500.0,
+            },
         )
         d = dm.to_dict()
-        self.assertEqual(d["name"], "DM::Cryo::Inner")
-        self.assertEqual(d["geometry"]["rmin"], 1150.0)
-        self.assertTrue(d["in_solenoid_field"])
+        self.assertEqual(d["name"], "DM::Solenoid")
+        self.assertEqual(d["geometry"]["rmin"], 1200.0)
+        self.assertEqual(d["magnetic_field"]["type"], "SOLENOID")
+        self.assertAlmostEqual(d["magnetic_field"]["bz"], 2.0)
 
         restored = DeadMaterialVolume.from_dict(d)
-        self.assertEqual(restored.Name, "DM::Cryo::Inner")
-        self.assertEqual(restored.r_min, 1150.0)
-        self.assertTrue(restored.InSolenoidField)
+        self.assertEqual(restored.Name, "DM::Solenoid")
+        self.assertEqual(restored.r_min, 1200.0)
+        self.assertIsNotNone(restored.MagneticField)
+        self.assertEqual(restored.MagneticField["type"], "SOLENOID")
+        self.assertAlmostEqual(restored.MagneticField["bz"], 2.0)
 
     def test_detector_type_enum_and_flags(self):
         self.assertEqual(DetectorFlags.Detector, DetectorType.GALTIC)
@@ -199,10 +207,9 @@ class TestGeoKernelPrimitives(unittest.TestCase):
             self.assertEqual(det2.Version, 2)
 
     def test_magfield_flag_propagation(self):
-        """Verifies MagFieldFlags.Mode and solenoid parameters propagate to GALTIC DetectorConstruction."""
+        """Verifies MagFieldFlags.Enable propagates to GALTIC and ATLAS_MAP is rejected."""
         if GalticDetectorConstruction is not None:
-            MagFieldFlags.Mode = MagFieldMode.SOLENOID
-            MagFieldFlags.FieldBz = 2.5
+            MagFieldFlags.Enable = True
             det = DetectorConstructionCfg(
                 Name="TestGalticMagField",
                 Detector=DetectorType.GALTIC,
@@ -211,9 +218,16 @@ class TestGeoKernelPrimitives(unittest.TestCase):
                 CheckOverlaps=False,
             )
             self.assertIsInstance(det, GalticDetectorConstruction)
-            self.assertEqual(det.MagFieldMode, "SOLENOID")
-            self.assertAlmostEqual(det.FieldBz, 2.5, places=4)
+            self.assertTrue(det.EnableMagneticField)
             self.assertFalse(det.CheckOverlaps)
+
+            MagFieldFlags.Mode = MagFieldMode.ATLAS_MAP
+            with self.assertRaises(ValueError):
+                DetectorConstructionCfg(
+                    Name="TestGalticBadMode",
+                    Detector=DetectorType.GALTIC,
+                    Version=2,
+                )
 
     def test_invalid_detector_and_version_rejected(self):
         """Verifies that legacy strings ('v1', 'v2') and non-integer versions are rejected."""
@@ -229,18 +243,13 @@ class TestGeoKernelPrimitives(unittest.TestCase):
             DetectorConstructionCfg("TestOutOfRangeVer", Detector=DetectorType.GALTIC, Version=3)
 
     def test_construct_atlas_versions(self):
-        """Constructs ATLAS Version=1 and Version=2 via DetectorType enum."""
+        """Constructs ATLAS Version=1 via DetectorType enum and rejects unsupported versions."""
         try:
-            import ATLAS.v1
+            import ATLAS
             det1 = DetectorConstructionCfg("TestAtlasV1", Detector=DetectorType.ATLAS, Version=1)
-            self.assertIsInstance(det1, ATLAS.v1.DetectorConstruction)
-        except ImportError:
-            pass
-
-        try:
-            import ATLAS.v2
-            det2 = DetectorConstructionCfg("TestAtlasV2", Detector=DetectorType.ATLAS, Version=2)
-            self.assertIsInstance(det2, ATLAS.v2.DetectorConstruction)
+            self.assertIsInstance(det1, ATLAS.DetectorConstruction)
+            with self.assertRaises(ValueError):
+                DetectorConstructionCfg("TestAtlasV2", Detector=DetectorType.ATLAS, Version=2)
         except ImportError:
             pass
 

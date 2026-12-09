@@ -40,28 +40,20 @@ namespace GALTIC {
  * and vertical calorimeter plates.
  * 
  * Properties:
- * - MagFieldMode: Magnetic field model ('NONE', 'SOLENOID', or 'ATLAS_MAP').
- * - FieldBz, SolenoidRIn, SolenoidROut, SolenoidHalfZ, FieldRMax, FieldZMax: Solenoid parameters.
+ * - EnableMagneticField: Master switch to activate the magnetic field declared on DM::Solenoid.
  * - CutOnPhi: Restrict the detector to a phi wedge (used for debugging/visualization).
  */
 DetectorConstruction::DetectorConstruction(std::string name)
  : 
   IMsgService(name), 
    G4VUserDetectorConstruction(),
-   m_checkOverlaps(true)
+   m_checkOverlaps(true),
+   m_hasJsonMagneticField(false)
 {
-  declareProperty( "MagFieldMode"   , m_magField.mode = "NONE"                 );
-  declareProperty( "FieldBz"        , m_magField.solenoid.fieldBz = 2.0        );
-  declareProperty( "SolenoidRIn"    , m_magField.solenoid.solenoidRIn = 1200.0 );
-  declareProperty( "SolenoidROut"   , m_magField.solenoid.solenoidROut = 1250.0);
-  declareProperty( "SolenoidHalfZ"  , m_magField.solenoid.solenoidHalfZ = 2650.0);
-  declareProperty( "FieldRMax"      , m_magField.solenoid.fieldRMax = 4500.0   );
-  declareProperty( "FieldZMax"      , m_magField.solenoid.fieldZMax = 6500.0   );
-  declareProperty( "AtlasFieldMap"  , m_magField.atlasFieldMap = ""            );
-  declareProperty( "AtlasFullField" , m_magField.atlasFullField = false        );
-  declareProperty( "CutOnPhi"       , m_cutOnPhi=false                         );
-  declareProperty( "OutputLevel"    , m_outputLevel=0                          ); 
-  declareProperty( "GeometryFile"   , m_geometryFile=""                        );
+  declareProperty( "EnableMagneticField" , m_enableMagneticField = false   );
+  declareProperty( "CutOnPhi"            , m_cutOnPhi=false                );
+  declareProperty( "OutputLevel"         , m_outputLevel=0                 ); 
+  declareProperty( "GeometryFile"        , m_geometryFile=""               );
 }
 
 
@@ -85,6 +77,9 @@ bool DetectorConstruction::LoadGeometryFile(const std::string& filepath)
       return false;
     }
     m_volumes.clear();
+    m_hasJsonMagneticField = false;
+    m_magFieldVolumeName.clear();
+    m_magField.mode = "NONE";
     for (const auto& vol : j["volumes"]) {
       Volume v;
       v.name = vol.value("name", "");
@@ -127,6 +122,18 @@ bool DetectorConstruction::LoadGeometryFile(const std::string& filepath)
         v.photonCut = cuts.value("proton", 1.0);
       } else {
         v.electronCut = v.positronCut = v.gammaCut = v.photonCut = 1.0;
+      }
+      if (vol.contains("magnetic_field") && vol["magnetic_field"].is_object()) {
+        const auto& mf = vol["magnetic_field"];
+        m_hasJsonMagneticField = true;
+        m_magFieldVolumeName = v.name;
+        m_magField.mode = mf.value("type", "SOLENOID");
+        m_magField.solenoid.fieldBz = mf.value("bz", 2.0);
+        m_magField.solenoid.solenoidRIn = v.rMin;
+        m_magField.solenoid.solenoidROut = v.rMax;
+        m_magField.solenoid.solenoidHalfZ = v.zSize / 2.0;
+        m_magField.solenoid.fieldRMax = mf.value("field_r_max", 4500.0);
+        m_magField.solenoid.fieldZMax = mf.value("field_z_max", 6500.0);
       }
       m_volumes.push_back(v);
     }
@@ -616,10 +623,18 @@ void DetectorConstruction::CreateVerticalPlates(  G4LogicalVolume *worldLV,
 
 void DetectorConstruction::ConstructSDandField()
 {
-  if (m_magField.mode != "NONE" && !m_magField.mode.empty()) {
-    MSG_INFO("Configuring magnetic field (mode=" << m_magField.mode
-             << ", Bz=" << m_magField.solenoid.fieldBz << " T)");
+  if (!m_enableMagneticField) {
+    return;
   }
+  if (!m_hasJsonMagneticField) {
+    MSG_FATAL("EnableMagneticField=true, but no volume in '"
+              << m_geometryFile << "' defines a 'magnetic_field' section (e.g. DM::Solenoid).");
+  }
+  MSG_INFO("Configuring " << m_magField.mode << " magnetic field from volume '"
+           << m_magFieldVolumeName << "' (Bz=" << m_magField.solenoid.fieldBz
+           << " T, R=[" << m_magField.solenoid.solenoidRIn << ", "
+           << m_magField.solenoid.solenoidROut << "] mm, HalfZ="
+           << m_magField.solenoid.solenoidHalfZ << " mm)");
   MagField::attachMagneticField(m_magField);
 }
 

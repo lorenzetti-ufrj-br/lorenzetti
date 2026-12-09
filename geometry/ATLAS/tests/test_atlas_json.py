@@ -13,7 +13,8 @@ for p in [_ROOT, os.path.join(_ROOT, "geometry"), os.path.join(_ROOT, "geometry/
         sys.path.insert(0, p)
 
 from CaloCell.CaloDefs import CaloSampling
-from ATLAS.v2 import (
+import ATLAS.Layer as atlas_layer_mod
+from ATLAS import (
     AtlasDetectorConstruction,
     DetectorConstruction,
     CaloSamplingLayer,
@@ -33,15 +34,29 @@ from ATLAS.v2 import (
 class TestAtlasV2Geometry(unittest.TestCase):
     """Test suite for ATLAS v2 parametric geometry components and C++ engine."""
 
+    def test_no_default_of_weight_constants_in_layer(self):
+        """Ensures hardcoded OF weight constants are removed from ATLAS.Layer."""
+        for attr in ("_LAR_OF_ENERGY", "_LAR_OF_TIME", "_TILE_OF_ENERGY", "_TILE_OF_TIME"):
+            self.assertFalse(hasattr(atlas_layer_mod, attr), f"{attr} should be removed from ATLAS.Layer")
+
     def test_layer_builders(self):
-        """Tests individual fluent layer builders."""
+        """Tests individual fluent layer builders with explicit electronics and missing-electronics validation."""
         emb = (
             AtlasEmbBuilder("LAr::EMB1", CaloSampling.EMB1)
             .radii(1500.0, 1580.0)
             .z_length(6330.0)
             .accordion(lead_th=1.53, lar_gap=4.5, n_layers=16)
             .granularity(d_eta=0.003125, d_phi=0.02454)
-            .electronics(noise_mev=40.0, pulse_file="pulseLar.dat")
+            .electronics(
+                noise_mev=40.0,
+                pulse_file="pulseLar.dat",
+                NSamples=5,
+                BunchIdStart=-21,
+                BunchIdEnd=3,
+                StartSamplingBC=-2,
+                OFWeightsEnergy=[0.1, 0.2, 0.4, 0.2, 0.1],
+                OFWeightsTime=[0.0, -1.0, 0.0, 1.0, 0.0],
+            )
             .build()
         )
         self.assertEqual(emb.sampling, int(CaloSampling.EMB1))
@@ -51,12 +66,24 @@ class TestAtlasV2Geometry(unittest.TestCase):
         self.assertEqual(emb.delta_eta, 0.003125)
         self.assertEqual(emb.plates, Plates.Horizontal)
 
+        with self.assertRaises(ValueError):
+            AtlasEmbBuilder("BadEMB", CaloSampling.EMB1).radii(1500.0, 1580.0).build()
+
         tile = (
             AtlasTileBuilder("Tile::Bar0", CaloSampling.TileCal1)
             .radii(2280.0, 2600.0)
             .z_span(-2820.0, 2820.0)
             .cells(d_eta=0.1, d_phi=0.1)
-            .electronics(noise_mev=30.0, pulse_file="pulseTile.dat")
+            .electronics(
+                noise_mev=30.0,
+                pulse_file="pulseTile.dat",
+                NSamples=7,
+                BunchIdStart=-6,
+                BunchIdEnd=4,
+                StartSamplingBC=-3,
+                OFWeightsEnergy=[0.0, 0.0, 0.2, 0.6, 0.2, 0.0, 0.0],
+                OFWeightsTime=[0.0, 0.0, -0.5, 0.0, 0.5, 0.0, 0.0],
+            )
             .build()
         )
         self.assertEqual(tile.sampling, int(CaloSampling.TileCal1))
@@ -96,6 +123,12 @@ class TestAtlasV2Geometry(unittest.TestCase):
             det_loaded = AtlasDetectorConstruction(Name="LoadedAtlas", GeometryFile=tmp_path)
             self.assertEqual(len(det_loaded.samplings), len(det.samplings))
             self.assertEqual(len(det_loaded.dead_materials), len(det.dead_materials))
+
+            solenoids = [dm for dm in det_loaded.dead_materials if dm.Name == "DM::Solenoid"]
+            self.assertEqual(len(solenoids), 1)
+            self.assertIsNotNone(solenoids[0].MagneticField)
+            self.assertEqual(solenoids[0].MagneticField["type"], "SOLENOID")
+            self.assertAlmostEqual(solenoids[0].MagneticField["bz"], 2.0)
 
             for s1, s2 in zip(det.samplings, det_loaded.samplings):
                 self.assertEqual(s1.Name, s2.Name)
@@ -140,12 +173,14 @@ class TestAtlasV2Geometry(unittest.TestCase):
         self.assertAlmostEqual(hec0.readout_segments[1].delta_eta, 0.2)
 
     def test_detector_construction_compile_and_construct(self):
-        """Verifies AtlasDetectorConstruction compile() and C++ Geant4 Construct."""
-        det = AtlasDetectorConstruction("TestAtlasConstruct")
+        """Verifies AtlasDetectorConstruction compile(), C++ Geant4 Construct (G4_AIR), and volume-bound solenoid field."""
+        det = AtlasDetectorConstruction("TestAtlasConstruct", EnableMagneticField=True)
         det.compile()
         pv = det._c_ptr.Construct()
         self.assertIsNotNone(pv)
         self.assertEqual(pv.GetName(), "World")
+        self.assertEqual(pv.GetLogicalVolume().GetMaterial().GetName(), "G4_AIR")
+        det._c_ptr.ConstructSDandField()
 
 
 if __name__ == "__main__":

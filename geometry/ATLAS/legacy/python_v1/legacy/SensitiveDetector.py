@@ -5,6 +5,7 @@ __all__ = [ "SensitiveDetector", "atlasLArPhiShift"]
 from GaugiKernel import Logger
 from GaugiKernel.macros import MSG_FATAL
 from GaugiKernel.constants import um
+from GeoKernel.Readout import GridReadout
 
 import numpy as np
 
@@ -46,6 +47,8 @@ class SensitiveDetector(Logger):
 
         self.pv = pv
         self.Segment = Segment
+        self.BirksLArK = 0.05832
+        self.PhiShift = 0.0
         self.PhiBins = np.round( np.arange( -np.pi, np.pi+self.DeltaPhi, step = self.DeltaPhi ), 4 ).tolist()
 
         # Create eta bins given the detector z position
@@ -70,6 +73,13 @@ class SensitiveDetector(Logger):
           self.EtaBins = np.concatenate( (left_eta_bins, right_eta_bins[1::]) ).tolist()
           self.EtaMin = self.EtaBins[0]; self.EtaMax = self.EtaBins[-1]
 
+        self.Readout = GridReadout(
+            EtaBins=self.EtaBins,
+            PhiBins=self.PhiBins,
+            PhiShift=self.PhiShift,
+            Segment=self.Segment,
+        )
+
 
     def volume(self):
       return self.pv
@@ -86,5 +96,5 @@ def atlasLArPhiShift( sv, shift ):
     dphi = 2 * np.pi / n
     sv.PhiBins = [ round(-np.pi + k * dphi + shift, 7) for k in range(n + 1) ]
     sv.PhiShift = shift
-
-
+    sv.Readout.PhiBins = sv.PhiBins
+    sv.Readout.PhiShift = shift

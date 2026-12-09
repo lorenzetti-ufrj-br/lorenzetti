@@ -20,7 +20,6 @@ except ImportError:
 from GaugiKernel import JobFlags
 from G4Kernel import G4Flags
 from GeoKernel import DetectorFlags, DetectorType
-from ATLAS import AtlasGeometryFlags
 from magfield import MagFieldFlags, MagFieldMode
 from CaloHitBuilder import CaloHitFlags, FreeRunningFlags
 from CaloCellBuilder import CaloFlags, CrossTalkFlags, AnomalyFlags
@@ -38,7 +37,6 @@ class DummyFlags(JobFlags):
 class TestJobFlags(unittest.TestCase):
     def setUp(self):
         DummyFlags.reset()
-        AtlasGeometryFlags.reset()
         MagFieldFlags.reset()
         CaloHitFlags.reset()
         FreeRunningFlags.reset()
@@ -93,30 +91,6 @@ class TestJobFlags(unittest.TestCase):
         self.assertFalse(inst.FlagA)
         self.assertEqual(inst.FlagB, "dict_val")
         self.assertFalse(hasattr(inst, "UnknownKey"))
-
-
-class TestAtlasGeometryFlags(unittest.TestCase):
-    def setUp(self):
-        AtlasGeometryFlags.reset()
-
-    def test_apply_defaults_v2(self):
-        self.assertIsNone(AtlasGeometryFlags.AtlasEmb)
-        AtlasGeometryFlags.apply_defaults(is_v2=True)
-        self.assertTrue(AtlasGeometryFlags.AtlasEmb)
-        self.assertTrue(AtlasGeometryFlags.TileAtlasGeometry)
-        self.assertTrue(AtlasGeometryFlags.AtlasRun4)
-
-    def test_apply_defaults_v1(self):
-        self.assertIsNone(AtlasGeometryFlags.AtlasEmb)
-        AtlasGeometryFlags.apply_defaults(is_v2=False)
-        self.assertFalse(AtlasGeometryFlags.AtlasEmb)
-        self.assertFalse(AtlasGeometryFlags.TileAtlasGeometry)
-
-    def test_pre_init_override_retained_after_apply_defaults(self):
-        AtlasGeometryFlags.AtlasEmb = False
-        AtlasGeometryFlags.apply_defaults(is_v2=True)
-        self.assertFalse(AtlasGeometryFlags.AtlasEmb)
-        self.assertTrue(AtlasGeometryFlags.TileAtlasGeometry)
 
 
 class TestCaloHitAndFreeRunningFlags(unittest.TestCase):
@@ -175,16 +149,19 @@ class TestMagFieldFlags(unittest.TestCase):
 
     def test_defaults_by_detector(self):
         MagFieldFlags.apply_defaults(Detector=DetectorType.ATLAS)
+        self.assertTrue(MagFieldFlags.Enable)
         self.assertEqual(MagFieldFlags.Mode, MagFieldMode.SOLENOID)
 
         MagFieldFlags.reset()
         MagFieldFlags.apply_defaults(Detector=DetectorType.GALTIC)
+        self.assertFalse(MagFieldFlags.Enable)
         self.assertEqual(MagFieldFlags.Mode, MagFieldMode.NONE)
 
-    def test_explicit_mode_override_retained(self):
-        MagFieldFlags.Mode = MagFieldMode.SOLENOID
+    def test_explicit_enable_and_override_retained(self):
+        MagFieldFlags.Enable = True
         MagFieldFlags.FieldBz = 3.8
         MagFieldFlags.apply_defaults(Detector=DetectorType.GALTIC)
+        self.assertTrue(MagFieldFlags.Enable)
         self.assertEqual(MagFieldFlags.Mode, MagFieldMode.SOLENOID)
         self.assertEqual(MagFieldFlags.FieldBz, 3.8)
 

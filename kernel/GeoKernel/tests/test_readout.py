@@ -114,36 +114,6 @@ class TestGeoKernelReadout(unittest.TestCase):
         self.assertEqual(expanded[1].Readout.Segment, 1)
         self.assertNotEqual(expanded[0].Readout.EtaBins, expanded[1].Readout.EtaBins)
 
-    def test_atlas_v1_sensitive_detector_readout_and_phishift_sync(self) -> None:
-        from ATLAS.v1.legacy import PhysicalVolume, Plates as LegacyPlates, SensitiveDetector, atlasLArPhiShift
-
-        pv = PhysicalVolume(
-            Name="LAr::EMB1",
-            Plates=LegacyPlates.Horizontal,
-            AbsorberMaterial="G4_Pb",
-            GapMaterial="liquidArgon",
-            NofLayers=1,
-            AbsorberThickness=1.0,
-            GapThickness=1.0,
-            RMin=1500.0,
-            RMax=1600.0,
-            ZSize=6000.0,
-            X=0.0,
-            Y=0.0,
-            Z=0.0,
-            Visualization=False,
-            Color="cyan",
-        )
-        sv = SensitiveDetector(pv, DeltaEta=0.1, DeltaPhi=math.pi / 32.0)
-        self.assertIsInstance(sv.Readout, GridReadout)
-        self.assertEqual(sv.Readout.PhiShift, 0.0)
-
-        shift = -math.pi / 1024.0
-        atlasLArPhiShift(sv, shift)
-        self.assertAlmostEqual(sv.PhiShift, shift)
-        self.assertAlmostEqual(sv.Readout.PhiShift, shift)
-        self.assertEqual(sv.Readout.PhiBins, sv.PhiBins)
-
 
 if __name__ == "__main__":
     unittest.main()

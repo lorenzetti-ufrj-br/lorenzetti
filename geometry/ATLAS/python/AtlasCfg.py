@@ -6,10 +6,12 @@ NOTE on geometry comparison (v1 vs v2):
 - v2 centralizes all definitions into this file and exports them to JSON (`geometry/ATLAS/data/atlas_geometry.json`).
 """
 
-from typing import List
+from typing import Any, Dict, List
+import argparse
+import os
 import numpy as np
 from CaloCell.CaloDefs import CaloSampling
-from ATLAS.v2.Layer import (
+from ATLAS.Layer import (
     CaloSamplingLayer,
     DeadMaterialVolume,
     AtlasEmbBuilder,
@@ -21,6 +23,33 @@ from ATLAS.v2.Layer import (
 )
 
 __all__ = ["getAtlasAllSamplings", "getAtlasAllDeadMaterials"]
+
+# Explicit LAr / Tile readout profiles written into atlas_geometry.json
+_LAR_ELECTRONICS: Dict[str, Any] = {
+    "pulse_file": "pulseLar.dat",
+    "NSamples": 5,
+    "BunchIdStart": -21,
+    "BunchIdEnd": 3,
+    "StartSamplingBC": -2,
+    "OFWeightsEnergy": [-0.0000853580, 0.265132, 0.594162, 0.389505, 0.124353],
+    "OFWeightsTime": [
+        -0.0000853580,
+        -12.870312690734863,
+        -27.39136505126953,
+        8.075883865356445,
+        13.768877029418945,
+    ],
+}
+
+_TILE_ELECTRONICS: Dict[str, Any] = {
+    "pulse_file": "pulseTile.dat",
+    "NSamples": 7,
+    "BunchIdStart": -6,
+    "BunchIdEnd": 4,
+    "StartSamplingBC": -3,
+    "OFWeightsEnergy": [0.0, 0.0, 0.1720, 0.6560, 0.1720, 0.0, 0.0],
+    "OFWeightsTime": [0.0, 0.0, -0.5, 0.0, 0.5, 0.0, 0.0],
+}
 
 
 def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
@@ -40,7 +69,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
         .z_length(6330.0)
         .accordion(lead_th=0.01, lar_gap=11.0, n_layers=1)
         .granularity(d_eta=0.025, d_phi=np.pi / 32.0)
-        .electronics(noise_mev=90.0, pulse_file="pulseLar.dat")
+        .electronics(noise_mev=90.0, **_LAR_ELECTRONICS)
         .build()
     )
 
@@ -58,7 +87,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
         .z_length(6330.0)
         .accordion(lead_th=1.51, lar_gap=4.49, n_layers=16)
         .granularity(d_eta=0.003125, d_phi=0.02454)  # Tiras finas
-        .electronics(noise_mev=40.0, pulse_file="pulseLar.dat")
+        .electronics(noise_mev=40.0, **_LAR_ELECTRONICS)
         .build()
     )
     samplings.append(
@@ -67,7 +96,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
         .z_length(6330.0)
         .accordion(lead_th=1.70, lar_gap=4.30, n_layers=55)
         .granularity(d_eta=0.025, d_phi=0.02454)
-        .electronics(noise_mev=30.0, pulse_file="pulseLar.dat")
+        .electronics(noise_mev=30.0, **_LAR_ELECTRONICS)
         .build()
     )
     samplings.append(
@@ -76,7 +105,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
         .z_length(6330.0)
         .accordion(lead_th=1.70, lar_gap=4.30, n_layers=9)
         .granularity(d_eta=0.05, d_phi=0.02454)
-        .electronics(noise_mev=25.0, pulse_file="pulseLar.dat")
+        .electronics(noise_mev=25.0, **_LAR_ELECTRONICS)
         .build()
     )
 
@@ -91,7 +120,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
         .radii(2280.0, 2600.0)
         .z_span(-2820.0, 2820.0)
         .cells(d_eta=0.1, d_phi=0.1)
-        .electronics(noise_mev=30.0, pulse_file="pulseTile.dat")
+        .electronics(noise_mev=30.0, **_TILE_ELECTRONICS)
         .build()
     )
     samplings.append(
@@ -99,7 +128,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
         .radii(2600.0, 3140.0)
         .z_span(-2820.0, 2820.0)
         .cells(d_eta=0.1, d_phi=0.1)
-        .electronics(noise_mev=30.0, pulse_file="pulseTile.dat")
+        .electronics(noise_mev=30.0, **_TILE_ELECTRONICS)
         .build()
     )
     samplings.append(
@@ -107,7 +136,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
         .radii(3140.0, 3820.0)
         .z_span(-2820.0, 2820.0)
         .cells(d_eta=0.2, d_phi=0.1)
-        .electronics(noise_mev=35.0, pulse_file="pulseTile.dat")
+        .electronics(noise_mev=35.0, **_TILE_ELECTRONICS)
         .build()
     )
 
@@ -128,7 +157,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .radii(2280.0, 2600.0)
             .z_span(zmin, zmax)
             .cells(d_eta=0.1, d_phi=0.1)
-            .electronics(noise_mev=30.0, pulse_file="pulseTile.dat")
+            .electronics(noise_mev=30.0, **_TILE_ELECTRONICS)
             .build()
         )
         samplings.append(
@@ -136,7 +165,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .radii(2600.0, 3140.0)
             .z_span(zmin, zmax)
             .cells(d_eta=0.1, d_phi=0.1)
-            .electronics(noise_mev=30.0, pulse_file="pulseTile.dat")
+            .electronics(noise_mev=30.0, **_TILE_ELECTRONICS)
             .build()
         )
         samplings.append(
@@ -144,7 +173,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .radii(3140.0, 3820.0)
             .z_span(zmin, zmax)
             .cells(d_eta=0.2, d_phi=0.1)
-            .electronics(noise_mev=35.0, pulse_file="pulseTile.dat")
+            .electronics(noise_mev=35.0, **_TILE_ELECTRONICS)
             .build()
         )
 
@@ -187,7 +216,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .materials(absorber="Vacuum", gap="liquidArgon")
             .layers_and_absorber(n_layers=1, lead_th=0.01, lar_gap=4.99)
             .granularity(d_eta=0.025, d_phi=np.pi / 32.0)
-            .electronics(noise_mev=26.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=26.0, **_LAR_ELECTRONICS)
             .build()
         )
 
@@ -200,7 +229,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(z_emec1_min, z_emec1_max)
             .layers_and_absorber(n_layers=16, lead_th=2.27, lar_gap=3.73)
             .granularity(d_eta=0.00325, d_phi=np.pi / 32.0)
-            .electronics(noise_mev=26.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=26.0, **_LAR_ELECTRONICS)
             .add_segment(segment=0, delta_eta=0.00325, delta_phi=np.pi / 32.0, eta_min=None, eta_max=1.80)
             .add_segment(segment=1, delta_eta=0.025, delta_phi=np.pi / 32.0, eta_min=1.80, eta_max=2.00)
             .add_segment(segment=2, delta_eta=0.006, delta_phi=np.pi / 32.0, eta_min=2.00, eta_max=2.37)
@@ -217,7 +246,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(z_emec2_min, z_emec2_max)
             .layers_and_absorber(n_layers=55, lead_th=2.27, lar_gap=3.73)
             .granularity(d_eta=0.025, d_phi=np.pi / 128.0)
-            .electronics(noise_mev=60.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=60.0, **_LAR_ELECTRONICS)
             .add_segment(segment=0, delta_eta=0.025, delta_phi=np.pi / 128.0, eta_min=None, eta_max=2.50)
             .add_segment(segment=1, delta_eta=0.100, delta_phi=np.pi / 32.0, eta_min=2.50, eta_max=3.20)
             .build()
@@ -232,7 +261,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(z_emec3_min, z_emec3_max)
             .layers_and_absorber(n_layers=9, lead_th=2.41, lar_gap=3.59)
             .granularity(d_eta=0.050, d_phi=np.pi / 128.0)
-            .electronics(noise_mev=40.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=40.0, **_LAR_ELECTRONICS)
             .add_segment(segment=0, delta_eta=0.050, delta_phi=np.pi / 128.0, eta_min=None, eta_max=2.50)
             .add_segment(segment=1, delta_eta=0.100, delta_phi=np.pi / 32.0, eta_min=2.50, eta_max=3.20)
             .build()
@@ -270,7 +299,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(z_hec0_min, z_hec0_max)
             .copper_plates(copper_th=25.0, lar_gap=8.5, n_layers=8)
             .granularity(d_eta=0.1, d_phi=np.pi / 32.0)
-            .electronics(noise_mev=250.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=250.0, **_LAR_ELECTRONICS)
             .add_segment(segment=0, delta_eta=0.1, delta_phi=np.pi / 32.0, eta_min=None, eta_max=2.50)
             .add_segment(segment=1, delta_eta=0.2, delta_phi=np.pi / 16.0, eta_min=2.50, eta_max=3.30)
             .build()
@@ -281,7 +310,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(z_hec1_min, z_hec1_max)
             .copper_plates(copper_th=25.0, lar_gap=8.5, n_layers=16)
             .granularity(d_eta=0.1, d_phi=np.pi / 32.0)
-            .electronics(noise_mev=250.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=250.0, **_LAR_ELECTRONICS)
             .add_segment(segment=0, delta_eta=0.1, delta_phi=np.pi / 32.0, eta_min=None, eta_max=2.50)
             .add_segment(segment=1, delta_eta=0.2, delta_phi=np.pi / 16.0, eta_min=2.50, eta_max=3.30)
             .build()
@@ -292,7 +321,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(z_hec2_min, z_hec2_max)
             .copper_plates(copper_th=50.0, lar_gap=8.5, n_layers=8)
             .granularity(d_eta=0.1, d_phi=np.pi / 32.0)
-            .electronics(noise_mev=250.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=250.0, **_LAR_ELECTRONICS)
             .add_segment(segment=0, delta_eta=0.1, delta_phi=np.pi / 32.0, eta_min=None, eta_max=2.50)
             .add_segment(segment=1, delta_eta=0.2, delta_phi=np.pi / 16.0, eta_min=2.50, eta_max=3.30)
             .build()
@@ -303,7 +332,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(z_hec3_min, z_hec3_max)
             .copper_plates(copper_th=50.0, lar_gap=8.5, n_layers=8)
             .granularity(d_eta=0.2, d_phi=np.pi / 16.0)
-            .electronics(noise_mev=250.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=250.0, **_LAR_ELECTRONICS)
             .add_segment(segment=0, delta_eta=0.1, delta_phi=np.pi / 32.0, eta_min=None, eta_max=2.50)
             .add_segment(segment=1, delta_eta=0.2, delta_phi=np.pi / 16.0, eta_min=2.50, eta_max=3.30)
             .build()
@@ -332,7 +361,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(zmin1, zmax1)
             .material_and_gap(absorber_mat="G4_Cu", abso_th=20.0, lar_gap=1.0, n_layers=15)
             .granularity(d_eta=0.2, d_phi=0.2)
-            .electronics(noise_mev=80.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=80.0, **_LAR_ELECTRONICS)
             .build()
         )
         samplings.append(
@@ -341,7 +370,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(zmin2, zmax2)
             .material_and_gap(absorber_mat="G4_W", abso_th=20.0, lar_gap=1.0, n_layers=15)
             .granularity(d_eta=0.2, d_phi=0.2)
-            .electronics(noise_mev=90.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=90.0, **_LAR_ELECTRONICS)
             .build()
         )
         samplings.append(
@@ -350,7 +379,7 @@ def getAtlasAllSamplings() -> List[CaloSamplingLayer]:
             .z_span(zmin3, zmax3)
             .material_and_gap(absorber_mat="G4_W", abso_th=20.0, lar_gap=1.0, n_layers=15)
             .granularity(d_eta=0.2, d_phi=0.2)
-            .electronics(noise_mev=100.0, pulse_file="pulseLar.dat")
+            .electronics(noise_mev=100.0, **_LAR_ELECTRONICS)
             .build()
         )
 
@@ -379,18 +408,17 @@ def getAtlasAllDeadMaterials() -> List[DeadMaterialVolume]:
             r_min=[1229.0, 1229.0],
             r_max=[1275.0, 1275.0],
             material="G4_Al",
-            in_solenoid_field=False,
         )
+        .magnetic_field(Bz=2.0, FieldRMax=4500.0, FieldZMax=6500.0)
         .build()
     )
 
     # 2. Parede Quente Interna do Criostato do Barril (Warm Inner Wall)
     # NOTE: v1 em `geometry/ATLAS/python/v1/detectors/AtlasBarrelFront.py#L57`:
-    #   DM::Barrel::WarmInnerWall::Central: R=[1150, 1160] mm, |Z|<=2900 mm, in_field=True.
+    #   DM::Barrel::WarmInnerWall::Central: R=[1150, 1160] mm, |Z|<=2900 mm.
     dead_materials.append(
         AtlasDeadMaterialBuilder("DM::Cryo::Barrel::InnerWarm")
         .tubular(rmin=1150.0, rmax=1160.0, z_size=5800.0, material="G4_Al")
-        .in_solenoid_field(True)
         .build()
     )
 
@@ -427,3 +455,23 @@ def getAtlasAllDeadMaterials() -> List[DeadMaterialVolume]:
         )
 
     return dead_materials
+
+
+if __name__ == "__main__":
+    default_out = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "../data/atlas_geometry.json")
+    )
+    parser = argparse.ArgumentParser(description="Generate canonical ATLAS v1 geometry JSON.")
+    parser.add_argument("-o", "--output", default=default_out, help="Output JSON file path.")
+    args = parser.parse_args()
+
+    from ATLAS.DetectorConstruction import DetectorConstruction
+
+    det = DetectorConstruction(Name="ATLAS", GeometryFile="")
+    for s in getAtlasAllSamplings():
+        det.add_layer(s)
+    for dm in getAtlasAllDeadMaterials():
+        det.add_dead_material(dm)
+    det.summary()
+    det.save(args.output)
+    print(f"\nSaved ATLAS v1 geometry ({len(det.samplings)} samplings, {len(det.dead_materials)} dead materials) to: {args.output}")

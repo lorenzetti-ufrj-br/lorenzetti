@@ -44,15 +44,7 @@ class DetectorConstruction(Configurable):
         self,
         Name: str = "GALTIC",
         Version: int = 1,
-        MagFieldMode: str = "NONE",
-        FieldBz: float = 2.0,
-        SolenoidRIn: float = 1200.0,
-        SolenoidROut: float = 1250.0,
-        SolenoidHalfZ: float = 2650.0,
-        FieldRMax: float = 4500.0,
-        FieldZMax: float = 6500.0,
-        AtlasFieldMap: str = "",
-        AtlasFullField: bool = False,
+        EnableMagneticField: bool = False,
         CutOnPhi: bool = False,
         GeometryFile: Optional[str] = None,
         CheckOverlaps: bool = True,
@@ -63,15 +55,7 @@ class DetectorConstruction(Configurable):
         Args:
             Name: Instance name.
             Version: Geometry version integer (1 or 2).
-            MagFieldMode: Magnetic field model ('NONE', 'SOLENOID', or 'ATLAS_MAP').
-            FieldBz: Central axial field Bz(0, 0) in Tesla (SOLENOID mode).
-            SolenoidRIn: Coil inner radius in mm (SOLENOID mode).
-            SolenoidROut: Coil outer radius in mm (SOLENOID mode).
-            SolenoidHalfZ: Coil half-length in mm (SOLENOID mode).
-            FieldRMax: Radial evaluation envelope in mm (SOLENOID mode).
-            FieldZMax: Longitudinal |z| evaluation envelope in mm (SOLENOID mode).
-            AtlasFieldMap: Path to ATLAS 3D field map ROOT file (ATLAS_MAP mode).
-            AtlasFullField: Full-world ATLAS map toggle (ATLAS_MAP mode).
+            EnableMagneticField: Enables the magnetic field declared on DM::Solenoid in JSON.
             CutOnPhi: Restrict phi range.
             GeometryFile: Optional path to JSON geometry file. Pass "" for an empty container
                 to be populated programmatically via add_layer()/add_dead_material().
@@ -98,15 +82,7 @@ class DetectorConstruction(Configurable):
         super().__init__(
             ROOT.GALTIC.DetectorConstruction,
             Name,
-            MagFieldMode=str(MagFieldMode),
-            FieldBz=float(FieldBz),
-            SolenoidRIn=float(SolenoidRIn),
-            SolenoidROut=float(SolenoidROut),
-            SolenoidHalfZ=float(SolenoidHalfZ),
-            FieldRMax=float(FieldRMax),
-            FieldZMax=float(FieldZMax),
-            AtlasFieldMap=str(AtlasFieldMap),
-            AtlasFullField=bool(AtlasFullField),
+            EnableMagneticField=bool(EnableMagneticField),
             CutOnPhi=CutOnPhi,
             GeometryFile=self.geometry_file,
         )
@@ -268,8 +244,14 @@ class DetectorConstruction(Configurable):
             dm_table.add_column("Rmax (mm)", justify="right", style="green", no_wrap=True, footer="-")
             dm_table.add_column("Z_size (mm)", justify="right", style="cyan", no_wrap=True, footer="-")
             dm_table.add_column("Z (mm)", justify="right", style="cyan", no_wrap=True, footer="-")
+            dm_table.add_column("Magnetic Field", justify="center", style="bold red", no_wrap=True, footer="-")
 
             for dm in self.dead_materials:
+                mf_str = "-"
+                if dm.MagneticField:
+                    mf_type = dm.MagneticField.get("type", "SOLENOID")
+                    mf_bz = dm.MagneticField.get("bz", 0.0)
+                    mf_str = f"{mf_type} ({mf_bz:.2f} T)"
                 dm_table.add_row(
                     dm.Name,
                     dm.Plates.name,
@@ -279,5 +261,6 @@ class DetectorConstruction(Configurable):
                     f"{dm.RMax:.1f}",
                     f"{dm.ZSize:.1f}",
                     f"{dm.Z:.1f}",
+                    mf_str,
                 )
             console.print(dm_table)

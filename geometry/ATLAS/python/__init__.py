@@ -1,19 +1,37 @@
 """
-ATLAS - High-fidelity realistic ATLAS detector package.
-Provides both v1 (imperative legacy) and v2 (modern declarative JSON).
+ATLAS - High-fidelity declarative JSON ATLAS detector package (v1).
 """
 
-from ATLAS.AtlasGeometryFlags import AtlasGeometryFlags
-from ATLAS import v1
-from ATLAS import v2
-from ATLAS.v1 import legacy
-from ATLAS.v1 import AtlasDetectorConstruction, DetectorConstruction
+from ATLAS.DetectorConstruction import AtlasDetectorConstruction, DetectorConstruction
+from ATLAS.Layer import (
+    CaloSamplingLayer,
+    DeadMaterialVolume,
+    Plates,
+    ProductionCuts,
+    ReadoutSegment,
+    AtlasEmbBuilder,
+    AtlasTileBuilder,
+    AtlasEmecBuilder,
+    AtlasHecBuilder,
+    AtlasFcalBuilder,
+    AtlasDeadMaterialBuilder,
+)
+from ATLAS.AtlasCfg import getAtlasAllSamplings, getAtlasAllDeadMaterials
 
 __all__ = [
-    "AtlasGeometryFlags",
     "AtlasDetectorConstruction",
     "DetectorConstruction",
-    "v1",
-    "v2",
-    "legacy",
+    "CaloSamplingLayer",
+    "DeadMaterialVolume",
+    "Plates",
+    "ProductionCuts",
+    "ReadoutSegment",
+    "AtlasEmbBuilder",
+    "AtlasTileBuilder",
+    "AtlasEmecBuilder",
+    "AtlasHecBuilder",
+    "AtlasFcalBuilder",
+    "AtlasDeadMaterialBuilder",
+    "getAtlasAllSamplings",
+    "getAtlasAllDeadMaterials",
 ]

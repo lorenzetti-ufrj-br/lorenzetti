@@ -1,4 +1,4 @@
-#include "ATLAS/DetectorConstruction_v2.h"
+#include "ATLAS/DetectorConstruction.h"
 #include "ATLAS/json.hpp"
 
 #include "G4Material.hh"
@@ -7,46 +7,44 @@
 #include "G4Polycone.hh"
 #include "G4LogicalVolume.hh"
 #include "G4PVPlacement.hh"
-#include "G4GlobalMagFieldMessenger.hh"
-#include "G4AutoDelete.hh"
 #include "G4GeometryManager.hh"
 #include "G4PhysicalVolumeStore.hh"
 #include "G4LogicalVolumeStore.hh"
 #include "G4SolidStore.hh"
 #include "G4ProductionCuts.hh"
 #include "G4RegionStore.hh"
-#include "G4UniformMagField.hh"
-#include "G4FieldManager.hh"
 #include "G4PhysicalConstants.hh"
 #include "G4SystemOfUnits.hh"
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 
 namespace ATLAS {
 
-G4ThreadLocal G4GlobalMagFieldMessenger* DetectorConstruction_v2::m_magFieldMessenger = nullptr;
-
-DetectorConstruction_v2::DetectorConstruction_v2(std::string name)
+DetectorConstruction::DetectorConstruction(std::string name)
     : IMsgService(name),
       G4VUserDetectorConstruction(),
       m_checkOverlaps(true),
       m_absorberPV(nullptr),
       m_gapPV(nullptr),
-      m_solenoidLV(nullptr)
+      m_hasJsonMagneticField(false)
 {
-    declareProperty("UseMagneticField", m_useMagneticField = false);
-    declareProperty("UseSolenoidField", m_useSolenoidField = true);
-    declareProperty("CutOnPhi", m_cutOnPhi = false);
-    declareProperty("OutputLevel", m_outputLevel = 0);
-    declareProperty("GeometryFile", m_geometryFile = "");
+    declareProperty("EnableMagneticField", m_enableMagneticField = true);
+    declareProperty("MagFieldMode",        m_magFieldModeOverride = "");
+    declareProperty("FieldBz",             m_fieldBzOverride = 0.0);
+    declareProperty("AtlasFieldMap",       m_magField.atlasFieldMap = "");
+    declareProperty("AtlasFullField",      m_magField.atlasFullField = false);
+    declareProperty("CutOnPhi",            m_cutOnPhi = false);
+    declareProperty("OutputLevel",         m_outputLevel = 0);
+    declareProperty("GeometryFile",        m_geometryFile = "");
 }
 
-DetectorConstruction_v2::~DetectorConstruction_v2()
+DetectorConstruction::~DetectorConstruction()
 {
 }
 
-bool DetectorConstruction_v2::LoadGeometryFile(const std::string& filepath)
+bool DetectorConstruction::LoadGeometryFile(const std::string& filepath)
 {
     std::ifstream f(filepath);
     if (!f.is_open()) {
@@ -61,6 +59,28 @@ bool DetectorConstruction_v2::LoadGeometryFile(const std::string& filepath)
             return false;
         }
         m_volumes.clear();
+        m_mixtures.clear();
+        m_hasJsonMagneticField = false;
+        m_magFieldVolumeName.clear();
+        m_magField.mode = "NONE";
+
+        if (j.contains("mixtures") && j["mixtures"].is_array()) {
+            for (const auto& mix : j["mixtures"]) {
+                Mixture m;
+                m.name = mix.value("name", "");
+                m.density = mix.value("density", 1.0);
+                if (mix.contains("elements") && mix["elements"].is_object()) {
+                    for (auto it = mix["elements"].begin(); it != mix["elements"].end(); ++it) {
+                        m.symbols.push_back(it.key());
+                        m.fractions.push_back(it.value().get<double>());
+                    }
+                }
+                if (!m.name.empty() && !m.symbols.empty()) {
+                    m_mixtures.push_back(std::move(m));
+                }
+            }
+        }
+
         for (const auto& vol : j["volumes"]) {
             Volume v;
             v.name = vol.value("name", "");
@@ -81,7 +101,13 @@ bool DetectorConstruction_v2::LoadGeometryFile(const std::string& filepath)
                 v.gapMaterial = "";
             }
 
-            v.inSolenoidField = vol.value("in_solenoid_field", false);
+            if (vol.contains("absorber_split") && vol["absorber_split"].is_object()) {
+                const auto& sp = vol["absorber_split"];
+                v.absorberSplit.enabled = true;
+                v.absorberSplit.zSplit = sp.value("z_split", 0.0);
+                v.absorberSplit.material = sp.value("absorber", v.absorberMaterial);
+                v.absorberSplit.thickness = sp.value("thickness", v.absoThickness);
+            }
 
             if (vol.contains("geometry")) {
                 const auto& geom = vol["geometry"];
@@ -127,6 +153,31 @@ bool DetectorConstruction_v2::LoadGeometryFile(const std::string& filepath)
             } else {
                 v.electronCut = v.positronCut = v.gammaCut = v.photonCut = 1.0;
             }
+            if (vol.contains("magnetic_field") && vol["magnetic_field"].is_object()) {
+                const auto& mf = vol["magnetic_field"];
+                m_hasJsonMagneticField = true;
+                m_magFieldVolumeName = v.name;
+                m_magField.mode = mf.value("type", "SOLENOID");
+                m_magField.solenoid.fieldBz = mf.value("bz", 2.0);
+                if (v.plates == 2 && !v.polyconePlanes.z.empty()
+                    && !v.polyconePlanes.rmin.empty() && !v.polyconePlanes.rmax.empty()) {
+                    const auto [zMinIt, zMaxIt] = std::minmax_element(
+                        v.polyconePlanes.z.begin(), v.polyconePlanes.z.end());
+                    const double rIn = *std::min_element(
+                        v.polyconePlanes.rmin.begin(), v.polyconePlanes.rmin.end()) / mm;
+                    const double rOut = *std::max_element(
+                        v.polyconePlanes.rmax.begin(), v.polyconePlanes.rmax.end()) / mm;
+                    m_magField.solenoid.solenoidRIn = rIn;
+                    m_magField.solenoid.solenoidROut = rOut;
+                    m_magField.solenoid.solenoidHalfZ = 0.5 * ((*zMaxIt - *zMinIt) / mm);
+                } else {
+                    m_magField.solenoid.solenoidRIn = v.rMin;
+                    m_magField.solenoid.solenoidROut = v.rMax;
+                    m_magField.solenoid.solenoidHalfZ = v.zSize / 2.0;
+                }
+                m_magField.solenoid.fieldRMax = mf.value("field_r_max", 4500.0);
+                m_magField.solenoid.fieldZMax = mf.value("field_z_max", 6500.0);
+            }
             m_volumes.push_back(v);
         }
         MSG_INFO("Successfully loaded " << m_volumes.size() << " volumes from " << filepath);
@@ -137,7 +188,7 @@ bool DetectorConstruction_v2::LoadGeometryFile(const std::string& filepath)
     }
 }
 
-G4VPhysicalVolume* DetectorConstruction_v2::Construct()
+G4VPhysicalVolume* DetectorConstruction::Construct()
 {
     if (m_volumes.empty()) {
         if (!m_geometryFile.empty()) {
@@ -146,7 +197,7 @@ G4VPhysicalVolume* DetectorConstruction_v2::Construct()
                 MSG_FATAL("Failed to load geometry file: " << m_geometryFile);
             }
         } else {
-            MSG_FATAL("No geometry file specified for ATLAS DetectorConstruction_v2 and no volumes loaded!");
+            MSG_FATAL("No geometry file specified for ATLAS DetectorConstruction and no volumes loaded!");
         }
     }
 
@@ -154,7 +205,7 @@ G4VPhysicalVolume* DetectorConstruction_v2::Construct()
     return DefineVolumes();
 }
 
-void DetectorConstruction_v2::DefineMaterials()
+void DetectorConstruction::DefineMaterials()
 {
     auto* nistManager = G4NistManager::Instance();
     nistManager->FindOrBuildMaterial("G4_Pb");
@@ -181,45 +232,55 @@ void DetectorConstruction_v2::DefineMaterials()
         new G4Material("Vacuum", z = 1., a = 1.01 * g / mole, density = universe_mean_density,
                        kStateGas, 2.73 * kelvin, 3.e-18 * pascal);
     }
+
+    for (const auto& m : m_mixtures) {
+        if (G4Material::GetMaterial(m.name, false)) continue;
+        auto* mat = new G4Material(m.name, m.density * g / cm3, static_cast<G4int>(m.symbols.size()));
+        for (size_t i = 0; i < m.symbols.size(); ++i) {
+            auto* el = nistManager->FindOrBuildElement(m.symbols[i]);
+            if (!el) {
+                MSG_FATAL("Unknown element symbol '" << m.symbols[i] << "' in mixture '" << m.name << "'");
+            }
+            mat->AddElement(el, m.fractions[i]);
+        }
+    }
 }
 
-G4VPhysicalVolume* DetectorConstruction_v2::DefineVolumes()
+G4VPhysicalVolume* DetectorConstruction::DefineVolumes()
 {
+    auto* worldMaterial = G4Material::GetMaterial("G4_AIR");
     auto* defaultMaterial = G4Material::GetMaterial("Vacuum");
 
     auto* worldS = new G4Tubs("World", 0, 6 * m, 10 * m, 0 * deg,
                               (!m_cutOnPhi) ? (360 * deg) : (235 * deg));
-    auto* worldLV = new G4LogicalVolume(worldS, defaultMaterial, "World");
+    auto* worldLV = new G4LogicalVolume(worldS, worldMaterial, "World");
     auto* worldPV = new G4PVPlacement(0, G4ThreeVector(), worldLV, "World", 0, false, 0, m_checkOverlaps);
-
-    // Solenoid volume envelope if UseSolenoidField is active (R < 1.228 m, |z| < 2.9 m to represent the warm bore field)
-    if (m_useSolenoidField) {
-        auto* solS = new G4Tubs("SolenoidEnvelope", 0, 1.228 * m, 2.9 * m, 0 * deg,
-                                (!m_cutOnPhi) ? (360 * deg) : (235 * deg));
-        m_solenoidLV = new G4LogicalVolume(solS, defaultMaterial, "SolenoidEnvelope");
-        new G4PVPlacement(0, G4ThreeVector(), m_solenoidLV, "SolenoidEnvelope", worldLV, false, 0, m_checkOverlaps);
-    }
 
     for (const auto& vol : m_volumes) {
         auto* region = GetRegion(vol.name);
         G4Material* absorberMat = G4Material::GetMaterial(vol.absorberMaterial);
         G4Material* gapMat = G4Material::GetMaterial(vol.gapMaterial);
 
-        G4LogicalVolume* motherLV = (vol.inSolenoidField && m_solenoidLV) ? m_solenoidLV : worldLV;
-
         if (vol.plates == 0) {
-            CreateHorizontalPlates(motherLV, vol, defaultMaterial, absorberMat, gapMat, region);
+            CreateHorizontalPlates(worldLV, vol, defaultMaterial, absorberMat, gapMat, region);
         } else if (vol.plates == 1) {
-            CreateVerticalPlates(motherLV, vol, defaultMaterial, absorberMat, gapMat, region);
+            CreateVerticalPlates(worldLV, vol, defaultMaterial, absorberMat, gapMat, region);
         } else if (vol.plates == 2) {
-            CreatePolycone(motherLV, vol, absorberMat, region);
+            CreatePolycone(worldLV, vol, absorberMat, region);
         }
+
+        auto* cuts = new G4ProductionCuts();
+        cuts->SetProductionCut(vol.gammaCut * mm, "gamma");
+        cuts->SetProductionCut(vol.electronCut * mm, "e-");
+        cuts->SetProductionCut(vol.positronCut * mm, "e+");
+        cuts->SetProductionCut(vol.photonCut * mm, "proton");
+        region->SetProductionCuts(cuts);
     }
 
     return worldPV;
 }
 
-void DetectorConstruction_v2::CreateHorizontalPlates(G4LogicalVolume* worldLV,
+void DetectorConstruction::CreateHorizontalPlates(G4LogicalVolume* worldLV,
                                                      const Volume& vol,
                                                      G4Material* defaultMaterial,
                                                      G4Material* absorberMaterial,
@@ -243,6 +304,13 @@ void DetectorConstruction_v2::CreateHorizontalPlates(G4LogicalVolume* worldLV,
     new G4PVPlacement(0, center_pos, calorLV, vol.name, worldLV, false, 0, m_checkOverlaps);
     region->AddRootLogicalVolume(calorLV);
 
+    const bool hasSplit = vol.absorberSplit.enabled
+                          && (vol.absorberSplit.zSplit * mm > 0.0)
+                          && (vol.absorberSplit.zSplit * mm < calorZ / 2.0);
+    G4Material* absorberMat2 = hasSplit ? G4Material::GetMaterial(vol.absorberSplit.material) : nullptr;
+    const G4double absoThickness2 = hasSplit ? (vol.absorberSplit.thickness * mm) : absoThickness;
+    const G4double zSplit = hasSplit ? (vol.absorberSplit.zSplit * mm) : 0.0;
+
     for (int i = 0; i < vol.nofLayers; ++i) {
         G4double rmin_layer = calorRmin + i * layerThickness;
         G4double rmax_layer = calorRmin + (i + 1) * layerThickness;
@@ -251,21 +319,54 @@ void DetectorConstruction_v2::CreateHorizontalPlates(G4LogicalVolume* worldLV,
         auto* layerLV = new G4LogicalVolume(layerS, defaultMaterial, vol.name + "_Layer");
         new G4PVPlacement(0, G4ThreeVector(), layerLV, vol.name + "_Layer", calorLV, false, i, m_checkOverlaps);
 
-        if (absoThickness > 1e-5) {
-            auto* absoS = new G4Tubs(vol.name + "_Abso", rmin_layer, rmin_layer + absoThickness, calorZ / 2.0, 0 * deg, dPhi);
-            auto* absoLV = new G4LogicalVolume(absoS, absorberMaterial, vol.name + "_Abso");
-            m_absorberPV = new G4PVPlacement(0, G4ThreeVector(), absoLV, vol.name + "_Abso", layerLV, false, i, m_checkOverlaps);
-        }
+        if (!hasSplit) {
+            if (absoThickness > 1e-5) {
+                auto* absoS = new G4Tubs(vol.name + "_Abso", rmin_layer, rmin_layer + absoThickness, calorZ / 2.0, 0 * deg, dPhi);
+                auto* absoLV = new G4LogicalVolume(absoS, absorberMaterial, vol.name + "_Abso");
+                m_absorberPV = new G4PVPlacement(0, G4ThreeVector(), absoLV, vol.name + "_Abso", layerLV, false, i, m_checkOverlaps);
+            }
 
-        if (gapThickness > 1e-5) {
-            auto* gapS = new G4Tubs(vol.name + "_Gap", rmin_layer + absoThickness, rmax_layer, calorZ / 2.0, 0 * deg, dPhi);
-            auto* gapLV = new G4LogicalVolume(gapS, gapMaterial, vol.name + "_Gap");
-            m_gapPV = new G4PVPlacement(0, G4ThreeVector(), gapLV, vol.name + "_Gap", layerLV, false, i, m_checkOverlaps);
+            if (gapThickness > 1e-5) {
+                auto* gapS = new G4Tubs(vol.name + "_Gap", rmin_layer + absoThickness, rmax_layer, calorZ / 2.0, 0 * deg, dPhi);
+                auto* gapLV = new G4LogicalVolume(gapS, gapMaterial, vol.name + "_Gap");
+                m_gapPV = new G4PVPlacement(0, G4ThreeVector(), gapLV, vol.name + "_Gap", layerLV, false, i, m_checkOverlaps);
+            }
+        } else {
+            const G4double endHalfZ = 0.5 * (calorZ / 2.0 - zSplit);
+            const G4double endCenterZ = zSplit + endHalfZ;
+            const G4double gapThickness2 = layerThickness - absoThickness2;
+
+            // Central region |z| < zSplit
+            if (absoThickness > 1e-5) {
+                auto* absoS = new G4Tubs(vol.name + "_Abso", rmin_layer, rmin_layer + absoThickness, zSplit, 0 * deg, dPhi);
+                auto* absoLV = new G4LogicalVolume(absoS, absorberMaterial, vol.name + "_Abso");
+                m_absorberPV = new G4PVPlacement(0, G4ThreeVector(), absoLV, vol.name + "_Abso", layerLV, false, i, m_checkOverlaps);
+            }
+            if (gapThickness > 1e-5) {
+                auto* gapS = new G4Tubs(vol.name + "_Gap", rmin_layer + absoThickness, rmax_layer, zSplit, 0 * deg, dPhi);
+                auto* gapLV = new G4LogicalVolume(gapS, gapMaterial, vol.name + "_Gap");
+                m_gapPV = new G4PVPlacement(0, G4ThreeVector(), gapLV, vol.name + "_Gap", layerLV, false, i, m_checkOverlaps);
+            }
+
+            // End regions |z| > zSplit (both +z and -z)
+            for (int side : {-1, 1}) {
+                const G4ThreeVector pos(0.0, 0.0, side * endCenterZ);
+                if (absoThickness2 > 1e-5 && absorberMat2) {
+                    auto* abso2S = new G4Tubs(vol.name + "_Abso", rmin_layer, rmin_layer + absoThickness2, endHalfZ, 0 * deg, dPhi);
+                    auto* abso2LV = new G4LogicalVolume(abso2S, absorberMat2, vol.name + "_Abso");
+                    m_absorberPV = new G4PVPlacement(0, pos, abso2LV, vol.name + "_Abso", layerLV, false, i, m_checkOverlaps);
+                }
+                if (gapThickness2 > 1e-5) {
+                    auto* gap2S = new G4Tubs(vol.name + "_Gap", rmin_layer + absoThickness2, rmax_layer, endHalfZ, 0 * deg, dPhi);
+                    auto* gap2LV = new G4LogicalVolume(gap2S, gapMaterial, vol.name + "_Gap");
+                    m_gapPV = new G4PVPlacement(0, pos, gap2LV, vol.name + "_Gap", layerLV, false, i, m_checkOverlaps);
+                }
+            }
         }
     }
 }
 
-void DetectorConstruction_v2::CreateVerticalPlates(G4LogicalVolume* worldLV,
+void DetectorConstruction::CreateVerticalPlates(G4LogicalVolume* worldLV,
                                                    const Volume& vol,
                                                    G4Material* defaultMaterial,
                                                    G4Material* absorberMaterial,
@@ -309,7 +410,7 @@ void DetectorConstruction_v2::CreateVerticalPlates(G4LogicalVolume* worldLV,
     }
 }
 
-void DetectorConstruction_v2::CreatePolycone(G4LogicalVolume* worldLV,
+void DetectorConstruction::CreatePolycone(G4LogicalVolume* worldLV,
                                              const Volume& vol,
                                              G4Material* material,
                                              G4Region* region)
@@ -327,31 +428,41 @@ void DetectorConstruction_v2::CreatePolycone(G4LogicalVolume* worldLV,
     region->AddRootLogicalVolume(lv);
 }
 
-G4Region* DetectorConstruction_v2::GetRegion(const std::string& name)
+G4Region* DetectorConstruction::GetRegion(const std::string& name)
 {
     auto* reg = G4RegionStore::GetInstance()->GetRegion(name, false);
     return reg ? reg : new G4Region(name);
 }
 
-void DetectorConstruction_v2::ConstructSDandField()
+void DetectorConstruction::ConstructSDandField()
 {
-    if (m_useMagneticField) {
-        MSG_INFO("Set global magnetic field (2 Tesla)");
-        G4ThreeVector fieldValue(0.0, 0.0, 2 * tesla);
-        m_magFieldMessenger = new G4GlobalMagFieldMessenger(fieldValue);
-        m_magFieldMessenger->SetVerboseLevel(1);
-        G4AutoDelete::Register(m_magFieldMessenger);
+    if (!m_enableMagneticField) {
+        return;
     }
 
-    if (m_useSolenoidField && m_solenoidLV) {
-        MSG_INFO("Set solenoid magnetic field (2 Tesla inside solenoid envelope)");
-        auto* solenoidField = new G4UniformMagField(G4ThreeVector(0.0, 0.0, 2 * tesla));
-        auto* fieldManager = new G4FieldManager();
-        fieldManager->SetDetectorField(solenoidField);
-        fieldManager->CreateChordFinder(solenoidField);
-        m_solenoidLV->SetFieldManager(fieldManager, true);
-        G4AutoDelete::Register(solenoidField);
+    MagField::FieldConfig cfg = m_magField;
+    if (!m_magFieldModeOverride.empty()) {
+        cfg.mode = m_magFieldModeOverride;
     }
+    if (cfg.mode.empty() || cfg.mode == "NONE") {
+        return;
+    }
+    if (cfg.mode == "SOLENOID") {
+        if (!m_hasJsonMagneticField) {
+            MSG_FATAL("EnableMagneticField=true with mode=SOLENOID, but no volume in '"
+                      << m_geometryFile << "' defines a 'magnetic_field' section (e.g. DM::Solenoid).");
+        }
+        if (m_fieldBzOverride != 0.0) {
+            cfg.solenoid.fieldBz = m_fieldBzOverride;
+        }
+        MSG_INFO("Configuring SOLENOID magnetic field from volume '" << m_magFieldVolumeName
+                 << "' (Bz=" << cfg.solenoid.fieldBz << " T, R=["
+                 << cfg.solenoid.solenoidRIn << ", " << cfg.solenoid.solenoidROut
+                 << "] mm, HalfZ=" << cfg.solenoid.solenoidHalfZ << " mm)");
+    } else {
+        MSG_INFO("Configuring magnetic field (mode=" << cfg.mode << ")");
+    }
+    MagField::attachMagneticField(cfg);
 }
 
 } // namespace ATLAS

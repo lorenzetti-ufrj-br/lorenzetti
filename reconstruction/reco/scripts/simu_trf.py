@@ -45,7 +45,7 @@ def main(
 
     # 1. Aplica flags de atalho passadas via CLI
     if enable_magnetic_field:
-        MagFieldFlags.Mode = MagFieldMode.SOLENOID
+        MagFieldFlags.Enable = True
     if free_running_hits:
         FreeRunningFlags.Enable = True
     if save_all_hits:

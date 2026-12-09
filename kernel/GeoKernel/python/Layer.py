@@ -684,7 +684,7 @@ class DeadMaterialVolume(Logger):
         AbsorberMaterial: str = "G4_Al",
         GapMaterial: str = "Vacuum",
         Color: str = "gray",
-        InSolenoidField: bool = False,
+        MagneticField: Optional[Dict[str, Any]] = None,
         PolyconePlanes: Optional[Dict[str, List[float]]] = None,
         ElectronCut: float = 1.0,
         PositronCut: float = 1.0,
@@ -709,7 +709,7 @@ class DeadMaterialVolume(Logger):
         self.GapMaterial = str(GapMaterial)
         self.Material = self.AbsorberMaterial
         self.Color = str(Color)
-        self.InSolenoidField = bool(InSolenoidField)
+        self.MagneticField: Optional[Dict[str, Any]] = dict(MagneticField) if MagneticField else None
         self.PolyconePlanes = PolyconePlanes
         self.Visualization = True
         self.Cuts = ProductionCuts(
@@ -769,8 +769,8 @@ class DeadMaterialVolume(Logger):
             },
             "cuts": self.Cuts.to_dict(),
         }
-        if self.InSolenoidField:
-            d["in_solenoid_field"] = True
+        if self.MagneticField is not None:
+            d["magnetic_field"] = dict(self.MagneticField)
         if self.PolyconePlanes:
             d["polycone"] = self.PolyconePlanes
         return d
@@ -805,7 +805,7 @@ class DeadMaterialVolume(Logger):
             AbsorberMaterial=mats.get("absorber", Data.get("material", "G4_Al")),
             GapMaterial=mats.get("gap", "Vacuum"),
             Color=geom.get("color", "gray"),
-            InSolenoidField=Data.get("in_solenoid_field", False),
+            MagneticField=Data.get("magnetic_field", None),
             PolyconePlanes=Data.get("polycone", Data.get("polycone_planes", None)),
             ElectronCut=cuts.get("electron", cuts.get("electron_cut", 1.0)),
             PositronCut=cuts.get("positron", cuts.get("positron_cut", 1.0)),

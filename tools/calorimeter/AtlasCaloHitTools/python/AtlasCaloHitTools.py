@@ -106,38 +106,10 @@ def validate_atlas_hit_flags(CheckGeometry: bool = False) -> None:
                 "Allowed options are 'ushape' or 'linear'."
             )
 
-    # 4. Geometry prerequisites for free-running hits (when CheckGeometry=True)
-    if FreeRunningFlags.Enable and CheckGeometry:
-        from ATLAS import AtlasGeometryFlags
-
-        if not (AtlasGeometryFlags.TileAtlasGeometry and AtlasGeometryFlags.TileAtlasCells):
-            raise ValueError("free-running hits require TileAtlasGeometry and TileAtlasCells in AtlasGeometryFlags")
-        if not (AtlasGeometryFlags.AtlasEmbCells and AtlasGeometryFlags.AtlasHec and AtlasGeometryFlags.AtlasEmec):
-            raise ValueError("free-running hits require AtlasEmbCells, AtlasHec, and AtlasEmec in AtlasGeometryFlags")
-        if not AtlasGeometryFlags.TileAtlasGap:
-            raise ValueError("free-running hits require TileAtlasGap in AtlasGeometryFlags")
-        if not AtlasGeometryFlags.AtlasFcalCells:
-            raise ValueError("free-running hits require AtlasFcalCells in AtlasGeometryFlags")
-        if not AtlasGeometryFlags.AtlasFcalFrozenShowers:
-            raise ValueError("free-running hits require AtlasFcalFrozenShowers in AtlasGeometryFlags")
-        if not AtlasGeometryFlags.AtlasG4:
-            raise ValueError("free-running hits require AtlasG4 in AtlasGeometryFlags")
-        if not AtlasGeometryFlags.AtlasRun4:
-            raise ValueError("free-running hits require AtlasRun4 in AtlasGeometryFlags")
-
-        if FreeRunningFlags.AtlasFormat:
-            if not AtlasGeometryFlags.AtlasEmecArgonFraction:
-                raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.AtlasEmecArgonFraction")
-            if not AtlasGeometryFlags.TileAtlasRun4:
-                raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.TileAtlasRun4")
-            if not AtlasGeometryFlags.AtlasBarrelGapServices:
-                raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.AtlasBarrelGapServices")
-            if not AtlasGeometryFlags.AtlasFullField:
-                raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.AtlasFullField")
-            if not AtlasGeometryFlags.AtlasForwardShielding:
-                raise ValueError("FreeRunningFlags.AtlasFormat requires AtlasGeometryFlags.AtlasForwardShielding")
-            if not FreeRunningFlags.DoEmecChargeCollection:
-                raise ValueError("FreeRunningFlags.AtlasFormat requires FreeRunningFlags.DoEmecChargeCollection")
+    # 4. Free-running AtlasFormat prerequisite
+    if FreeRunningFlags.Enable and FreeRunningFlags.AtlasFormat:
+        if not FreeRunningFlags.DoEmecChargeCollection:
+            raise ValueError("FreeRunningFlags.AtlasFormat requires FreeRunningFlags.DoEmecChargeCollection")
 
 
 def TileBoxCellToolCfg(

@@ -393,11 +393,17 @@ def getGalticHECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
 
 
 def getGalticDeadMaterialsCfg() -> List[DeadMaterialVolume]:
-    """Returns all passive dead material volumes in version 2 (cryostats and crack supports)."""
+    """Returns all passive dead material volumes in version 2 (solenoid, cryostats, and crack supports)."""
     return [
         DeadMaterialBuilder("DM::Cryo::Inner1")
-        .geometry(RMin=1200.0, RMax=1250.0, ZSize=6800.0)
+        .geometry(RMin=1150.0, RMax=1170.0, ZSize=6800.0)
         .materials(Absorber="G4_Al", Gap="Vacuum")
+        .build(),
+
+        DeadMaterialBuilder("DM::Solenoid")
+        .geometry(RMin=1200.0, RMax=1250.0, ZSize=5300.0)
+        .materials(Absorber="G4_Al", Gap="Vacuum")
+        .magnetic_field(Bz=2.0, FieldRMax=4500.0, FieldZMax=6500.0)
         .build(),
 
         DeadMaterialBuilder("DM::Cryo::Inner2")

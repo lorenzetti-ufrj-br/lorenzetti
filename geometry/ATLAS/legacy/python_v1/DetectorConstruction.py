@@ -4,9 +4,10 @@ __all__ = [
 ]
 
 
+import os
 import ROOT
 
-from typing import List
+from typing import Any, List
 from prettytable import PrettyTable
 from pprint import pprint
 from tqdm import tqdm
@@ -14,6 +15,7 @@ from tqdm import tqdm
 from GaugiKernel.constants import *
 from GaugiKernel import Cpp
 from GaugiKernel.macros import *
+from GeoKernel.DetectorFlags import DetectorType
 
 from ATLAS.v1.legacy import Plates, ProductionCuts
 from CaloCell.CaloDefs import CaloSampling
@@ -46,10 +48,17 @@ def flatten(nested_list : List) -> List:
 
 class AtlasDetectorConstruction( Cpp ):
 
+  DetectorType: DetectorType = DetectorType.ATLAS
+
   def __init__( self, 
                 name              : str, 
-                UseMagneticField  : bool=False,
-                UseSolenoidField  : bool=False,
+                MagFieldMode      : str="SOLENOID",
+                FieldBz           : float=2.0,
+                SolenoidRIn       : float=1200.0,
+                SolenoidROut      : float=1250.0,
+                SolenoidHalfZ     : float=2650.0,
+                FieldRMax         : float=4500.0,
+                FieldZMax         : float=6500.0,
                 CutOnPhi          : bool=False,
                 TileAtlasGeometry : bool=False,
                 TileAtlasCells    : bool=False,
@@ -88,11 +97,16 @@ class AtlasDetectorConstruction( Cpp ):
       raise ValueError("AtlasEmecArgonFraction needs AtlasEmec.")
     _emec.EMEC_ATLAS_ARGON_FRACTION = bool(AtlasEmecArgonFraction)
 
-    self.setProperty( "UseMagneticField", UseMagneticField  )
-    # 2 T field only inside the ATLAS central solenoid volume (R < 1.23 m, |z| < 2.9 m);
-    # cannot be combined with UseMagneticField (2 T in the whole world).
-    self.setProperty( "UseSolenoidField", UseSolenoidField  )
-    self.setProperty( "CutOnPhi"        , CutOnPhi          )
+    self.setProperty( "MagFieldMode"   , str(MagFieldMode)    )
+    self.setProperty( "FieldBz"        , float(FieldBz)       )
+    self.setProperty( "SolenoidRIn"    , float(SolenoidRIn)   )
+    self.setProperty( "SolenoidROut"   , float(SolenoidROut)  )
+    self.setProperty( "SolenoidHalfZ"  , float(SolenoidHalfZ) )
+    self.setProperty( "FieldRMax"      , float(FieldRMax)     )
+    self.setProperty( "FieldZMax"      , float(FieldZMax)     )
+    self.setProperty( "AtlasFieldMap"  , str(AtlasFieldMap)   )
+    self.setProperty( "AtlasFullField" , bool(AtlasFullField) )
+    self.setProperty( "CutOnPhi"       , CutOnPhi             )
 
     self.samplings = []
     self.volumes = []
@@ -107,7 +121,6 @@ class AtlasDetectorConstruction( Cpp ):
     atlas_barrel_front = AtlasEmbCells and AtlasMaterialInFront
     if atlas_barrel_front:
       self.mixtures.update( ATLAS_BARREL_FRONT_MIXTURES )
-      self.setProperty( "SolenoidFieldRadius", ATLAS_BARREL_FRONT_FIELD_RADIUS )
     # With it and AtlasBarrelCryostat, the outer part of the barrel cryostat is also that of ATLAS, piece by piece
     # (geometry/python/v1/AtlasBarrelCryostat.py; F41 conserto 14b).
     atlas_cryostat_pieces = atlas_barrel_front and AtlasBarrelCryostat
@@ -199,8 +212,10 @@ class AtlasDetectorConstruction( Cpp ):
       self.volumes.extend( getAtlasFcalCfg(cells=AtlasFcalCells) )
     if AtlasFcalCells:
       if not AtlasFcalElectrodes:
+        from GaugiKernel.DataPath import get_package_data_dir
         _local_v2_data = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data'))
-        for _candidate_dir in (os.environ.get('LORENZETTI_GEOMETRY_V2_DATA_DIR'),
+        for _candidate_dir in (get_package_data_dir('ATLAS'),
+                               os.environ.get('LORENZETTI_GEOMETRY_V2_DATA_DIR'),
                                os.environ.get('LORENZETTI_GEOMETRY_DATA_DIR'),
                                _local_v2_data):
           if _candidate_dir and os.path.exists(os.path.join(_candidate_dir, 'LArFCalElectrodes-06.csv')):
@@ -216,7 +231,6 @@ class AtlasDetectorConstruction( Cpp ):
       raise ValueError("AtlasFcalFrozenShowers needs AtlasFcalCells.")
     self.setProperty( "FCalFrozenShowers", AtlasFcalFrozenShowers )
     if AtlasFcalFrozenShowers:
-      import os
       _local_v2_data = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data'))
       _default_libdir = os.path.join(_local_v2_data, 'LArG4ShowerLibData', 'MC23_v1')
       for _candidate_dir in (os.environ.get('LORENZETTI_GEOMETRY_V2_DATA_DIR'),
@@ -232,6 +246,7 @@ class AtlasDetectorConstruction( Cpp ):
       self.volumes.extend( getAtlasEmecVolumesCfg(left_side=True) )
     self.samplings = flatten(self.samplings)
     self.AtlasG4 = AtlasG4
+    self.NeedsFastSimulation = bool(AtlasFcalFrozenShowers or AtlasRun4)
     # With AtlasEmbCells the end-cap presampler is that of ATLAS (|z| = 3622-3626 mm, in a cavity of DM::Crack::EM, with the
     # cells of the dictionary; geometry/python/v1/ECAL.py) instead of the one of EMEC.py.
     if AtlasEmbCells:
@@ -244,39 +259,24 @@ class AtlasDetectorConstruction( Cpp ):
     if AtlasRun4:
       if not (AtlasEmec and AtlasHec and AtlasEmbCells and AtlasFcalCells and AtlasEndcapCryostat):
         raise ValueError("AtlasRun4 needs AtlasEmec, AtlasHec, AtlasEmbCells, AtlasFcalCells and AtlasEndcapCryostat.")
-      from GeoV2.detectors.AtlasRun4 import shiftLArEndcap
+      from ATLAS.v1.detectors.AtlasRun4 import shiftLArEndcap
       shiftLArEndcap( self.volumes, self.samplings, self.fcal_modules )
       # The end-cap cryostats are those of the ATLAS geometry, imported with the inner detector and the beam pipe from the GeoModel dump
       # AtlasRun4Geometry (default: LORENZETTI_ATLAS_RUN4_GEOMETRY; geometry/scripts/atlas_run4_dumpgeo.sh writes it): the block of the
       # EM crack, the cylinders of the end-cap cryostat of AtlasEndcapCryostat and the liquid argon between the HEC wheels (the bath of the
       # cryostat, LAr::Endcap::Cryostat::EmecHecLAr, in ATLAS) leave
       self.volumes = [ v for v in self.volumes if not v.Name.startswith( ('DM::Crack::EM', 'DM::EndcapCryostat', 'DM::HEC::WheelGap') ) ]
-      import os
       geometry = AtlasRun4Geometry or os.environ.get( 'LORENZETTI_ATLAS_RUN4_GEOMETRY', '' )
       if not geometry:
         raise ValueError("AtlasRun4 needs the GeoModel dump of the ATLAS geometry (AtlasRun4Geometry or LORENZETTI_ATLAS_RUN4_GEOMETRY).")
       self.setProperty( "AtlasRun4", True )
       self.setProperty( "AtlasRun4Geometry", geometry )
-      # The field of the ATLAS simulation: the map of the production (default: LORENZETTI_FIELD_MAP), instead of UseSolenoidField or
-      # UseMagneticField
-      fieldmap = AtlasFieldMap or os.environ.get( 'LORENZETTI_FIELD_MAP', '' )
-      if not fieldmap:
-        raise ValueError("AtlasRun4 needs the field map of ATLAS (AtlasFieldMap or LORENZETTI_FIELD_MAP; bfieldmap_7730_20400_14m.root).")
-      if UseMagneticField:
-        raise ValueError("AtlasRun4 has the field of ATLAS: UseMagneticField cannot be set.")
-      self.setProperty( "AtlasFieldMap", fieldmap )
     # The ATLAS material outside the calorimeters (F41 conserto 32), from the same dump: the whole MuonSys and the girders, fingers,
     # saddles and end plates of the tile calorimeter. Needs AtlasRun4.
     if AtlasForwardShielding:
       if not AtlasRun4:
         raise ValueError("AtlasForwardShielding needs AtlasRun4 (the GeoModel dump of the ATLAS geometry of the simulation).")
       self.setProperty( "AtlasForwardShielding", True )
-    # The field of the ATLAS simulation as in the production (F41 conserto 33): the map in the whole world and only the muons in the field
-    # inside the barrel EM calorimeter. Needs AtlasForwardShielding (outside the calorimeters there is the ATLAS material).
-    if AtlasFullField:
-      if not AtlasForwardShielding:
-        raise ValueError("AtlasFullField needs AtlasForwardShielding (the ATLAS material outside the calorimeters).")
-      self.setProperty( "AtlasFullField", True )
     # The dead material of ATLAS in the gap between the barrel and the extended barrel (F41 conserto 34), imported from the same dump instead
     # of the services of conserto 11 (DM::ITC::Services, boxes with 5% of aluminium). Needs AtlasForwardShielding.
     if AtlasBarrelGapServices:
@@ -364,8 +364,6 @@ class AtlasDetectorConstruction( Cpp ):
         zs = vector('double')(); r0 = vector('double')(); r1 = vector('double')()
         for z, a, b in zip(pv.ZPlanes, pv.RMinPlanes, pv.RMaxPlanes): zs.push_back(z); r0.push_back(a); r1.push_back(b)
         self._core.SetPolycone( pv.Name, zs, r0, r1 )
-      if pv.InSolenoidField:
-        self._core.SetInSolenoidField( pv.Name )
 
     # Modules of the ATLAS FCal with their electrodes (F41 conserto 22)
     def dvec( values ):
@@ -458,6 +456,10 @@ class AtlasDetectorConstruction( Cpp ):
 
     return commands
 
+  def get_samplings(self) -> List[Any]:
+    """Returns all active readout samplings, including FCal modules."""
+    return list(self.samplings) + list(self.fcal_modules)
+
 
 DetectorConstruction = AtlasDetectorConstruction
 
@@ -467,8 +469,3 @@ if __name__ == "__main__":
     atlas.summary()
     #atlas.compile()
     #pprint(atlas.create_visualization_commands())
-
-
-
-
-

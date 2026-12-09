@@ -7,13 +7,13 @@ from typing import Any, Dict, List, Optional
 import os
 
 from GaugiKernel.DataPath import get_data_root, get_package_data_dir
-from magfield.MagFieldFlags import MagFieldFlags
+from magfield.MagFieldFlags import MagFieldFlags, MagFieldMode
 from GeoKernel.DetectorFlags import DetectorFlags, DetectorType
 
 
 AVAILABLE_DETECTORS: Dict[DetectorType, str] = {
     DetectorType.GALTIC: "General Argon Liquid and Tile Integrated Calorimeter (Version=1 canonical / Version=2 compact)",
-    DetectorType.ATLAS: "Full High-Fidelity ATLAS Detector (Version=1 GeoModel / Version=2 declarative JSON)",
+    DetectorType.ATLAS: "Full High-Fidelity ATLAS Detector (Version=1 declarative JSON)",
 }
 
 
@@ -58,62 +58,42 @@ def DetectorConstructionCfg(
         DetectorType.fromstring(Detector) if Detector is not None else DetectorFlags.Detector
     )
 
+    enable_mag: bool = MagFieldFlags.resolved_enable()
     mag_mode: str = MagFieldFlags.resolved_mode().value
     cut_phi: bool = bool(CutOnPhi)
 
     if chosen == DetectorType.GALTIC:
+        if MagFieldFlags.resolved_mode() == MagFieldMode.ATLAS_MAP:
+            raise ValueError(
+                "MagFieldMode.ATLAS_MAP is only supported for DetectorType.ATLAS."
+            )
         from GALTIC import DetectorConstruction as GalticDetectorConstruction
 
         return GalticDetectorConstruction(
             Name=Name,
             Version=resolved_version,
-            MagFieldMode=mag_mode,
-            FieldBz=float(MagFieldFlags.FieldBz),
-            SolenoidRIn=float(MagFieldFlags.SolenoidRIn),
-            SolenoidROut=float(MagFieldFlags.SolenoidROut),
-            SolenoidHalfZ=float(MagFieldFlags.SolenoidHalfZ),
-            FieldRMax=float(MagFieldFlags.FieldRMax),
-            FieldZMax=float(MagFieldFlags.FieldZMax),
-            AtlasFieldMap=MagFieldFlags.resolved_atlas_map(),
-            AtlasFullField=bool(MagFieldFlags.AtlasFullField),
+            EnableMagneticField=enable_mag,
             CutOnPhi=cut_phi,
             GeometryFile=GeometryFile,
             CheckOverlaps=bool(CheckOverlaps),
         )
 
     if chosen == DetectorType.ATLAS:
-        if resolved_version == 2:
-            from ATLAS.v2 import AtlasDetectorConstruction
-
-            return AtlasDetectorConstruction(
-                Name=Name,
-                MagFieldMode=mag_mode,
-                FieldBz=float(MagFieldFlags.FieldBz),
-                SolenoidRIn=float(MagFieldFlags.SolenoidRIn),
-                SolenoidROut=float(MagFieldFlags.SolenoidROut),
-                SolenoidHalfZ=float(MagFieldFlags.SolenoidHalfZ),
-                FieldRMax=float(MagFieldFlags.FieldRMax),
-                FieldZMax=float(MagFieldFlags.FieldZMax),
-                AtlasFieldMap=MagFieldFlags.resolved_atlas_map(),
-                AtlasFullField=bool(MagFieldFlags.AtlasFullField),
-                CutOnPhi=cut_phi,
-                GeometryFile=GeometryFile,
+        if resolved_version != 1:
+            raise ValueError(
+                f"Unsupported ATLAS Version={resolved_version!r}. Expected 1."
             )
+        from ATLAS import DetectorConstruction as AtlasDetectorConstruction
 
-        from ATLAS.v1 import DetectorConstruction as AtlasDetectorConstructionV1
-
-        return AtlasDetectorConstructionV1(
-            Name,
-            MagFieldMode=mag_mode,
-            FieldBz=float(MagFieldFlags.FieldBz),
-            SolenoidRIn=float(MagFieldFlags.SolenoidRIn),
-            SolenoidROut=float(MagFieldFlags.SolenoidROut),
-            SolenoidHalfZ=float(MagFieldFlags.SolenoidHalfZ),
-            FieldRMax=float(MagFieldFlags.FieldRMax),
-            FieldZMax=float(MagFieldFlags.FieldZMax),
+        return AtlasDetectorConstruction(
+            Name=Name,
+            EnableMagneticField=enable_mag,
+            MagFieldMode=mag_mode if enable_mag else "",
+            FieldBz=MagFieldFlags.FieldBz,
             AtlasFieldMap=MagFieldFlags.resolved_atlas_map(),
             AtlasFullField=bool(MagFieldFlags.AtlasFullField),
             CutOnPhi=cut_phi,
+            GeometryFile=GeometryFile,
         )
 
     raise ValueError(f"Unknown Detector specification: {Detector!r} (resolved: {chosen!r})")

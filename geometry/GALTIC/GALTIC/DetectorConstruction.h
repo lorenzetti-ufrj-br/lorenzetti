@@ -103,6 +103,9 @@ class DetectorConstruction : public G4VUserDetectorConstruction, public MsgServi
     int m_outputLevel;
     std::string m_geometryFile;
 
+    bool m_enableMagneticField;
+    bool m_hasJsonMagneticField;
+    std::string m_magFieldVolumeName;
     MagField::FieldConfig m_magField;
 };
 

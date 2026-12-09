@@ -3,6 +3,7 @@
 
 #include "GaugiKernel/MsgStream.h"
 #include "GaugiKernel/Property.h"
+#include "MagField/MagFieldBuilder.h"
 #include "G4VUserDetectorConstruction.hh"
 #include "G4Material.hh"
 #include "G4ThreeVector.hh"
@@ -22,8 +23,6 @@
 //};
 
 class G4VPhysicalVolume;
-
-class G4GlobalMagFieldMessenger;
 class AtlasGeoModelImport;
 
 namespace ATLAS {
@@ -99,8 +98,6 @@ class DetectorConstruction_v1 : public G4VUserDetectorConstruction, public MsgSe
     void AddMixture(std::string name, double density, std::vector<std::string> symbols, std::vector<double> fractions);
     // Plates::Polycone (2): one G4Polycone of the absorber material with these planes. Call after AddVolume.
     void SetPolycone(std::string region, std::vector<double> z, std::vector<double> rmin, std::vector<double> rmax);
-    // Place this volume inside the solenoid field volume (UseSolenoidField) instead of the world. Call after AddVolume.
-    void SetInSolenoidField(std::string region);
     struct Mixture{ std::string name; double density; std::vector<std::string> symbols; std::vector<double> fractions; };
     struct PolyconePlanes{ std::vector<double> z, rmin, rmax; };
 
@@ -136,9 +133,6 @@ class DetectorConstruction_v1 : public G4VUserDetectorConstruction, public MsgSe
     // the ATLAS material outside the calorimeters (--atlas-forward-shielding; F41 conserto 32): the MuonSys and the girders, fingers and
     // extended-barrel saddles of the tile calorimeter, from the same dump
     bool m_atlasForwardShielding;
-    // the field of the ATLAS simulation as in the production (--atlas-full-field; F41 conserto 33): the map in the whole world and only the
-    // muons in the field inside the barrel EM calorimeter (MuonFieldOnlyInCalo)
-    bool m_atlasFullField;
     // the dead material of ATLAS in the gap between the barrel and the extended barrel (--atlas-barrel-gap-services; F41 conserto 34)
     bool m_atlasBarrelGapServices;
     // the extended barrel, ITC, gap and crack of the tile calorimeter at the positions of the ATLAS simulation of Run 4 (F41 conserto 35)
@@ -147,11 +141,9 @@ class DetectorConstruction_v1 : public G4VUserDetectorConstruction, public MsgSe
     std::vector<AtlasContainer> m_atlasContainers;
     std::map<G4LogicalVolume*, G4Transform3D> m_containerX;
     void BuildAtlasRun4( G4LogicalVolume *worldLV );
-    // the field map of the ATLAS simulation (--atlas-run4) and the envelopes that get their own field manager, as in ATLAS
-    std::string m_atlasFieldMap;
+    // Envelopes that get dedicated high-precision field managers in ATLAS_MAP mode
     G4LogicalVolume *m_itkEnvelopeLV = nullptr;
     G4LogicalVolume *m_beamPipeEnvelopeLV = nullptr;
-    void ConstructAtlasField();
     G4LogicalVolume* MotherFor( const std::vector<G4ThreeVector> &points, G4LogicalVolume *worldLV ) const;
     void PlaceGlobal( G4LogicalVolume *lv, const G4ThreeVector &pos, const std::string &name, G4LogicalVolume *motherLV );
     std::vector<std::string> m_larTreeVolumes;
@@ -163,8 +155,6 @@ class DetectorConstruction_v1 : public G4VUserDetectorConstruction, public MsgSe
     std::map<std::string, AbsorberSplit> m_absorberSplit;
     std::vector<Mixture> m_mixtures;
     std::map<std::string, PolyconePlanes> m_polycones;
-    std::set<std::string> m_inSolenoidField;
-    double m_solenoidFieldRadius;
 
     void CreatePolycone( G4LogicalVolume *motherLV, std::string name, G4Material *material, const PolyconePlanes &planes,
                          G4Region *region );
@@ -207,18 +197,12 @@ class DetectorConstruction_v1 : public G4VUserDetectorConstruction, public MsgSe
 
 
     bool m_checkOverlaps; // option to activate checking of volumes overlaps
-    bool m_useMagneticField;
-    bool m_useSolenoidField;
     bool m_cutOnPhi;
     int m_outputLevel;
 
-    // Field volume of the solenoid (only built with UseSolenoidField)
-    G4LogicalVolume* m_solenoidLV = nullptr;
-
-    static G4ThreadLocal G4GlobalMagFieldMessenger*  m_magFieldMessenger;
+    MagField::FieldConfig m_magField;
 };
 
 } // namespace ATLAS
 
 #endif
-

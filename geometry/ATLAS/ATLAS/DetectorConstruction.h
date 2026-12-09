@@ -1,8 +1,9 @@
-#ifndef ATLAS_DetectorConstruction_v2_h
-#define ATLAS_DetectorConstruction_v2_h
+#ifndef ATLAS_DetectorConstruction_h
+#define ATLAS_DetectorConstruction_h
 
 #include "GaugiKernel/MsgStream.h"
 #include "GaugiKernel/Property.h"
+#include "MagField/MagFieldBuilder.h"
 #include "G4VUserDetectorConstruction.hh"
 #include "G4Material.hh"
 #include "G4ThreeVector.hh"
@@ -14,24 +15,37 @@
 
 class G4VPhysicalVolume;
 class G4LogicalVolume;
-class G4GlobalMagFieldMessenger;
 
 namespace ATLAS {
 
 /**
- * @class DetectorConstruction_v2
+ * @class DetectorConstruction
  * @brief Modern, declarative Geant4 detector construction for the ATLAS calorimeter.
  *
  * Loads detector geometry directly from a canonical JSON specification via LoadGeometryFile,
  * eliminating runtime PyROOT loops and constructing the geometry in native C++ (~1 ms).
  */
-class DetectorConstruction_v2 : public G4VUserDetectorConstruction, public MsgService, public Gaugi::PropertyService
+class DetectorConstruction : public G4VUserDetectorConstruction, public MsgService, public Gaugi::PropertyService
 {
 public:
     struct PolyconePlanes {
         std::vector<double> z;
         std::vector<double> rmin;
         std::vector<double> rmax;
+    };
+
+    struct Mixture {
+        std::string name;
+        double density; // g/cm3
+        std::vector<std::string> symbols;
+        std::vector<double> fractions;
+    };
+
+    struct AbsorberSplit {
+        bool enabled = false;
+        double zSplit = 0.0;        // mm
+        std::string material;
+        double thickness = 0.0;     // mm
     };
 
     struct Volume {
@@ -48,9 +62,9 @@ public:
         double x;
         double y;
         double z;
-        bool inSolenoidField;
 
         PolyconePlanes polyconePlanes;
+        AbsorberSplit absorberSplit;
 
         // Production cuts
         double electronCut;
@@ -59,8 +73,8 @@ public:
         double photonCut;
     };
 
-    DetectorConstruction_v2(std::string name);
-    virtual ~DetectorConstruction_v2();
+    DetectorConstruction(std::string name);
+    virtual ~DetectorConstruction();
 
     virtual G4VPhysicalVolume* Construct() override;
     virtual void ConstructSDandField() override;
@@ -72,6 +86,7 @@ public:
 
 private:
     std::vector<Volume> m_volumes;
+    std::vector<Mixture> m_mixtures;
 
     void DefineMaterials();
     G4VPhysicalVolume* DefineVolumes();
@@ -98,17 +113,19 @@ private:
     G4Region* GetRegion(const std::string& name);
 
     bool m_checkOverlaps;
-    bool m_useMagneticField;
-    bool m_useSolenoidField;
     bool m_cutOnPhi;
     int m_outputLevel;
     std::string m_geometryFile;
 
     G4VPhysicalVolume* m_absorberPV;
     G4VPhysicalVolume* m_gapPV;
-    G4LogicalVolume* m_solenoidLV;
 
-    static G4ThreadLocal G4GlobalMagFieldMessenger* m_magFieldMessenger;
+    bool m_enableMagneticField;
+    std::string m_magFieldModeOverride;
+    double m_fieldBzOverride;
+    bool m_hasJsonMagneticField;
+    std::string m_magFieldVolumeName;
+    MagField::FieldConfig m_magField;
 };
 
 } // namespace ATLAS

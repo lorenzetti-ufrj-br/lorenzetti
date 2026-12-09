@@ -12,34 +12,19 @@
 #include "ATLAS/FCalFrozenShowerModel.h"
 #include "ATLAS/AtlasDeadMaterialShower.h"
 #include "ATLAS/AtlasGeoModelImport.h"
-#include "MagField/AtlasMagneticField.h"
-#include "MagField/TightMuonSteppingFieldManager.h"
-#include "MagField/SwitchingFieldManager.h"
 #include "G4LogicalVolumeStore.hh"
 #include "ATLAS/SimpleFastKiller.h"
-#include "MagField/G4AtlasRK4.h"
-#include "G4IntegrationDriver.hh"
-#include "G4Mag_UsualEqRhs.hh"
-#include "G4ChordFinder.hh"
-#include <mutex>
 #include <algorithm>
 #include <cmath>
-#include "G4Kernel/AtlasG4Settings.h"
-#include "G4GlobalMagFieldMessenger.hh"
+#include "G4Kernel/G4SimulationSettings.h"
 #include "G4ProductionCuts.hh"
-#include "G4AutoDelete.hh"
 #include "G4GeometryManager.hh"
 #include "G4PhysicalVolumeStore.hh"
-#include "G4LogicalVolumeStore.hh"
 #include "G4SolidStore.hh"
 #include "G4VisAttributes.hh"
 #include "G4Colour.hh"
 #include "G4PhysicalConstants.hh"
 #include "G4SystemOfUnits.hh"
-#include "G4UniformMagField.hh"
-#include "G4ProductionCuts.hh"
-#include "G4TransportationManager.hh"
-#include "G4FieldManager.hh"
 #include "G4RegionStore.hh"
 #include <string>
 #include <sstream>
@@ -52,8 +37,6 @@ template <typename T> int sign(T val) {
 
 namespace ATLAS {
 
-G4ThreadLocal G4GlobalMagFieldMessenger* DetectorConstruction_v1::m_magFieldMessenger = nullptr;
-
 
 /**
  * @class DetectorConstruction_v1
@@ -65,10 +48,9 @@ G4ThreadLocal G4GlobalMagFieldMessenger* DetectorConstruction_v1::m_magFieldMess
  * and vertical calorimeter plates.
  * 
  * Properties:
- * - UseMagneticField: Toggle global magnetic field (2 Tesla).
- * - UseSolenoidField: Uniform 2 Tesla axial field confined to the volume inside the ATLAS
- *   central solenoid (inner radius 1.23 m, axial length 5.8 m), with no field elsewhere.
- *   Cannot be combined with UseMagneticField.
+ * - MagFieldMode: Magnetic field model ('NONE', 'SOLENOID', or 'ATLAS_MAP').
+ * - FieldBz, SolenoidRIn, SolenoidROut, SolenoidHalfZ, FieldRMax, FieldZMax: Solenoid parameters.
+ * - AtlasFieldMap, AtlasFullField: ATLAS 3D field map parameters.
  * - CutOnPhi: Restrict the detector to a phi wedge (used for debugging/visualization).
  */
 DetectorConstruction_v1::DetectorConstruction_v1(std::string name)
@@ -77,12 +59,16 @@ DetectorConstruction_v1::DetectorConstruction_v1(std::string name)
    G4VUserDetectorConstruction(),
    m_checkOverlaps(true)
 {
-  declareProperty( "UseMagneticField"           , m_useMagneticField=true     );
-  declareProperty( "UseSolenoidField"           , m_useSolenoidField=false    );
-  // Radius of the solenoid field volume (1230 mm, JINST table 2.1; 1229 mm, where the coil starts, with the ATLAS pieces
-  // in front of the barrel accordion, F41 conserto 17c)
-  declareProperty( "SolenoidFieldRadius"        , m_solenoidFieldRadius=1230.  );
-  declareProperty( "CutOnPhi"                 , m_cutOnPhi=false            );
+  declareProperty( "MagFieldMode"               , m_magField.mode = "SOLENOID"                 );
+  declareProperty( "FieldBz"                    , m_magField.solenoid.fieldBz = 2.0            );
+  declareProperty( "SolenoidRIn"                , m_magField.solenoid.solenoidRIn = 1200.0     );
+  declareProperty( "SolenoidROut"               , m_magField.solenoid.solenoidROut = 1250.0    );
+  declareProperty( "SolenoidHalfZ"              , m_magField.solenoid.solenoidHalfZ = 2650.0   );
+  declareProperty( "FieldRMax"                  , m_magField.solenoid.fieldRMax = 4500.0       );
+  declareProperty( "FieldZMax"                  , m_magField.solenoid.fieldZMax = 6500.0       );
+  declareProperty( "AtlasFieldMap"              , m_magField.atlasFieldMap = ""                );
+  declareProperty( "AtlasFullField"             , m_magField.atlasFullField = false            );
+  declareProperty( "CutOnPhi"                   , m_cutOnPhi=false                             );
   // Frozen showers of the ATLAS FCal in the modules built by AddFCalModule (F41 conserto 23; needs the fast simulation process of
   // the RunManager, FastSimulation) and the directory of the libraries LArG4ShowerLib.FCAL<1,2>.<11,22,2112>.root
   declareProperty( "FCalFrozenShowers"          , m_fcalFrozenShowers=false   );
@@ -97,10 +83,6 @@ DetectorConstruction_v1::DetectorConstruction_v1(std::string name)
   // MuonSys (toroids, forward shielding JD/JT/JF, NSW, muon stations, calorimeter saddle) and the parts of the tile calorimeter that
   // Lorenzetti does not build (the girder of each module, the fingers, the saddles of the extended barrels); world of air of 30 m
   declareProperty( "AtlasForwardShielding"      , m_atlasForwardShielding=false );
-  // the field of the ATLAS simulation as in the production (--atlas-full-field; F41 conserto 33; needs AtlasForwardShielding): the map in
-  // the whole world (not only in the cylinder of the calorimeters) and the SwitchingFieldManager of ATLAS (MuonsOnlyInCaloFieldManager,
-  // MuonFieldOnlyInCalo = True in the reference HITS) on the barrel EM calorimeter: only the muons see the field in its shell
-  declareProperty( "AtlasFullField"             , m_atlasFullField=false      );
   // the dead material of ATLAS in the gap between the barrel and the extended barrel, from the same dump (--atlas-barrel-gap-services;
   // F41 conserto 34; needs AtlasForwardShielding): the LAr::DM::* children of LAr::Barrel::Cryostat::MotherVolume, the signal feedthroughs
   // and their cables, and the saddles of the tile barrel, instead of the services of conserto 11 (DM::ITC::Services, 5% of aluminium)
@@ -109,8 +91,6 @@ DetectorConstruction_v1::DetectorConstruction_v1(std::string name)
   // the volumes and cells are moved in python, AtlasRun4.py): with it the sector and bridge envelopes of the LAr services no longer cross
   // the gap and crack scintillators and are imported by AtlasBarrelGapServices
   declareProperty( "TileAtlasRun4"              , m_tileAtlasRun4=false       );
-  // the field map of the ATLAS simulation for --atlas-run4 (bfieldmap_7730_20400_14m.root, the GlobalMap of /GLOBAL/BField/Maps)
-  declareProperty( "AtlasFieldMap"              , m_atlasFieldMap=""          );
   declareProperty( "DeadMaterialVolumes"        , m_deadMaterialVolumes       );
   declareProperty( "FCalShowerLibDir"           , m_fcalShowerLibDir=""       );
   declareProperty( "OutputLevel"                , m_outputLevel=0             ); 
@@ -168,11 +148,6 @@ void DetectorConstruction_v1::SetPolycone(std::string region, std::vector<double
   m_polycones[region] = PolyconePlanes{z, rmin, rmax};
 }
 
-void DetectorConstruction_v1::SetInSolenoidField(std::string region)
-{
-  m_inSolenoidField.insert(region);
-}
-
 void DetectorConstruction_v1::AddFCalModule(std::string name, std::string absorberMaterial, std::string rodMaterial,
                                             std::string troughMaterial, double rMin, double rMax, double z, double halfZ,
                                             double gapRMin, double gapRMax, double rodR, double troughRMin, double troughRMax,
@@ -190,7 +165,7 @@ void DetectorConstruction_v1::AddFCalModule(std::string name, std::string absorb
 G4VPhysicalVolume* DetectorConstruction_v1::Construct()
 {
   // volumes of the LAr tree, for the photon Russian roulette of the ATLAS stacking action (F41 conserto 24)
-  if (m_atlasG4) AtlasG4Settings::instance().larTreeVolumes = m_larTreeVolumes;
+  if (m_atlasG4) G4SimulationSettings::instance().larTreeVolumes = m_larTreeVolumes;
   // Define materials
   DefineMaterials();
   // Define volumes
@@ -225,45 +200,12 @@ G4VPhysicalVolume* DetectorConstruction_v1::Construct()
                  0,                // copy number
                  m_checkOverlaps);  // checking overlaps
 
-  //
-  // Solenoid field volume
-  //
-  // Vacuum cylinder filling the inside of the ATLAS central solenoid, which carries the
-  // solenoid field (see ConstructSDandField). Dimensions from JINST 3 (2008) S08003, table 2.1:
-  // inner diameter 2.46 m, axial length 5.8 m. The coil and its cryostat are not modelled.
-  if (m_useSolenoidField && m_atlasRun4){
-    MSG_INFO( "AtlasRun4: no solenoid field volume (the inner detector of ATLAS fills it)" );
-  }
-  if (m_useSolenoidField && !m_atlasRun4){
-    if (m_useMagneticField){
-      MSG_FATAL("UseSolenoidField and UseMagneticField cannot be enabled together. Abort!");
-    }
-    const double solenoidInnerRadius = m_solenoidFieldRadius*mm;
-    const double solenoidHalfLength  = 2900*mm;
-    G4VSolid* solenoidS = new G4Tubs( "SolenoidField",
-                                      0,
-                                      solenoidInnerRadius,
-                                      solenoidHalfLength,
-                                      0*deg,
-                                      (!m_cutOnPhi)?(360*deg):(235*deg) );
-    m_solenoidLV = new G4LogicalVolume( solenoidS, defaultMaterial, "SolenoidField" );
-    new G4PVPlacement( 0, G4ThreeVector(), m_solenoidLV, "SolenoidField", worldLV, false, 0, m_checkOverlaps );
-    MSG_INFO( "Creating solenoid field volume: R < " << solenoidInnerRadius/mm << " mm, |z| < "
-              << solenoidHalfLength/mm << " mm" );
-  }
-
-
   if (m_atlasRun4) BuildAtlasRun4( worldLV );
 
   for (auto &volume : m_volumes){
 
     MSG_INFO( "Creating Volume with name " << volume.name );
-    // Mother: the world, or the solenoid field volume for the volumes that sit inside it (F41 conserto 17c)
     G4LogicalVolume *motherLV = worldLV;
-    if (m_inSolenoidField.count(volume.name)){
-      if (m_solenoidLV){ motherLV = m_solenoidLV; }
-      else{ MSG_INFO( "No solenoid field volume: " << volume.name << " placed in the world" ); }
-    }
     // inside the deepest imported ATLAS volume that contains it (--atlas-run4): points of its (r, z) outline at four phi
     if (!m_atlasContainers.empty()){
       std::vector<G4ThreeVector> pts;
@@ -823,11 +765,17 @@ void DetectorConstruction_v1::CreateVerticalPlates(  G4LogicalVolume *worldLV,
 
 
 
-void DetectorConstruction_v1::ConstructSDandField(){
+void DetectorConstruction_v1::ConstructSDandField()
+{
+  // Magnetic field selected purely by MagFieldMode ('NONE', 'SOLENOID', or 'ATLAS_MAP')
+  if (m_magField.mode != "NONE" && !m_magField.mode.empty()) {
+    MSG_INFO("Configuring magnetic field (mode=" << m_magField.mode
+             << ", Bz=" << m_magField.solenoid.fieldBz << " T)");
+  }
+  MagField::attachMagneticField(m_magField, {m_beamPipeEnvelopeLV, m_itkEnvelopeLV});
 
-  // The field and the beam pipe killer of the ATLAS Run 4 simulation (--atlas-run4; F41 conserto 27)
-  if (m_atlasRun4){
-    ConstructAtlasField();
+  // Beam pipe killer for ATLAS Run 4 GeoModel geometry
+  if (m_atlasRun4) {
     auto *bp = G4RegionStore::GetInstance()->GetRegion( "BeampipeFwdCut", false );
     if (bp) new SimpleFastKiller( "SimpleFastKiller", bp );
   }
@@ -863,34 +811,6 @@ void DetectorConstruction_v1::ConstructSDandField(){
       MSG_INFO("Frozen showers (" << cfg.library << ") in " << fm.name);
     }
   }
-
-  if (m_useMagneticField){
-    MSG_INFO("Set magnetic field")
-    // Create global magnetic field messenger.
-    // Uniform magnetic field is then created automatically if
-    // the field value is not zero.
-    G4ThreeVector fieldValue(0.0 , 0.0, 2*tesla);
-    m_magFieldMessenger = new G4GlobalMagFieldMessenger(fieldValue);
-    m_magFieldMessenger->SetVerboseLevel(1);
-
-    // Register the field messenger for deleting
-    G4AutoDelete::Register(m_magFieldMessenger);
-  }
-
-  if (m_useSolenoidField && m_solenoidLV){
-    MSG_INFO("Set solenoid magnetic field (2 T, only inside the solenoid volume)")
-    // Local field: attached to the solenoid volume only, so particles leaving it
-    // (and the showers in the calorimeters) are not bent.
-    auto solenoidField = new G4UniformMagField( G4ThreeVector(0.0, 0.0, 2*tesla) );
-    auto fieldManager  = new G4FieldManager();
-    fieldManager->SetDetectorField( solenoidField );
-    fieldManager->CreateChordFinder( solenoidField );
-    m_solenoidLV->SetFieldManager( fieldManager, true );
-    // The field manager is owned and deleted by the G4FieldManagerStore: registering it
-    // with G4AutoDelete as well deletes it twice at exit.
-    G4AutoDelete::Register( solenoidField );
-  }
-
 }
 
 
@@ -1119,110 +1039,5 @@ void DetectorConstruction_v1::PlaceGlobal( G4LogicalVolume *lv, const G4ThreeVec
 }
 
 
-
-// The field of the ATLAS map only inside the cylinder that holds the calorimeters (--atlas-run4; F41 conserto 27, decision of Luciano on
-// 14/10/2026): r <= 3860 mm (DM::TileGap, the outermost volume of the calorimeters) and |z| <= 6780.5 mm (the back of the mother of the
-// end-cap cryostat of ATLAS); zero outside. Beyond the calorimeters ATLAS has the end-cap toroid, the forward shielding and the muon
-// system, which absorb what leaves the calorimeters; Lorenzetti has empty air there, where the field of the map would only make
-// particles curl (the timeouts of the first test: electrons below 10 keV at |z| = 8-18 m) and come back. Not modelled either way: the
-// albedo of that ATLAS material.
-class AtlasCaloBoundedField : public G4MagneticField
-{
-  public:
-    AtlasCaloBoundedField( G4MagneticField *field, double rMax, double zMax ) : m_field( field ), m_r2( rMax*rMax ), m_zMax( zMax ) {}
-    void GetFieldValue( const double *point, double *b ) const override
-    {
-      if( point[0]*point[0] + point[1]*point[1] > m_r2 || std::fabs( point[2] ) > m_zMax ){ b[0] = b[1] = b[2] = 0.; return; }
-      m_field->GetFieldValue( point, b );
-    }
-  private:
-    G4MagneticField *m_field;
-    double m_r2, m_zMax;
-};
-
-
-// The magnetic field of the ATLAS simulation (--atlas-run4; F41 conserto 27), as the PhaseII campaign of Athena 23.0.14 sets it up
-// (G4FieldConfig.py, ATLAS_FieldMgrListCfg in G4GeometryToolConfig.py, StandardFieldSvc): the field map of the production
-// (MagFieldElements, ported to geometry/MagFieldElements) with the currents of the map (7730 and 20400 A); the global field manager
-// TightMuonSteppingFieldManager (Sim.TightMuonStepping = True), with the stepper AtlasRK4 (Sim.G4Stepper; G4IntegrationDriver, minimum step
-// 0.01 mm) and the Geant4 defaults for the other particles; and the field managers of the envelopes BeamPipe and ITK (BeamPipeFieldManager,
-// ITkFieldManager: DeltaIntersection 1e-5, DeltaOneStep 1e-4, MaximumEpsilonStep 1e-3, MinimumEpsilonStep 1e-5 mm). The map is read
-// once and shared; the field cache is per thread (it is not thread safe).
-void DetectorConstruction_v1::ConstructAtlasField()
-{
-  static std::shared_ptr<MagField::AtlasFieldMap> map;
-  static std::mutex mapMutex;
-  {
-    std::lock_guard<std::mutex> lock( mapMutex );
-    if (!map){
-      if (m_atlasFieldMap.empty()){ MSG_FATAL( "AtlasRun4 needs the field map of ATLAS (AtlasFieldMap). Abort!" ); }
-      map = AtlasMagneticField::loadMap( m_atlasFieldMap, 7730., 20400. );
-      if (!map){ MSG_FATAL( "AtlasRun4: cannot read the field map " << m_atlasFieldMap << ". Abort!" ); }
-      MSG_INFO( "AtlasRun4: field map " << m_atlasFieldMap );
-    }
-  }
-  auto *atlasField = new AtlasMagneticField( map.get(), 1., 1. );
-  G4AutoDelete::Register( atlasField );
-  // the map only in the cylinder of the calorimeters (conserto 27), or in the whole world as in ATLAS (--atlas-full-field, conserto 33)
-  G4MagneticField *field = atlasField;
-  if (!m_atlasFullField){
-    field = new AtlasCaloBoundedField( atlasField, 3860.*mm, 6780.5*mm );
-    G4AutoDelete::Register( field );
-  }
-  const G4double minStep = 1e-2*mm;
-  auto driverFor = [&]( G4MagneticField *f ) -> G4VIntegrationDriver* {
-    auto *eq = new G4Mag_UsualEqRhs( f );
-    auto *stepper = new G4AtlasRK4( eq );
-    return new G4IntegrationDriver<G4AtlasRK4>( minStep, stepper, stepper->GetNumberOfVariables() );
-  };
-
-  // global: TightMuonSteppingFieldManager (GlobalFieldManagerTool with UseTightMuonStepping)
-  auto *transport = G4TransportationManager::GetTransportationManager();
-  auto *global = new TightMuonSteppingFieldManager();
-  transport->SetFieldManager( global );
-  global->SetDetectorField( field );
-  global->CreateChordFinder( field );
-  global->GetChordFinder()->SetIntegrationDriver( driverFor( field ) );
-
-  // the envelopes (DetectorFieldManagerTool): the parameters are set between the two CreateChordFinder of the ATLAS tool
-  for (auto *lv : { m_beamPipeEnvelopeLV, m_itkEnvelopeLV }){
-    if (!lv) continue;
-    auto *fm = new G4FieldManager();
-    fm->SetDetectorField( field );
-    fm->CreateChordFinder( field );
-    fm->SetDeltaOneStep( 0.0001*mm );
-    fm->SetDeltaIntersection( 0.00001*mm );
-    fm->SetMinimumEpsilonStep( 0.00001 );
-    fm->SetMaximumEpsilonStep( 0.001 );
-    fm->CreateChordFinder( field );
-    fm->GetChordFinder()->SetIntegrationDriver( driverFor( field ) );
-    lv->SetFieldManager( fm, true );
-    MSG_INFO( "AtlasRun4: field manager of " << lv->GetName() );
-  }
-
-  // MuonsOnlyInCaloFieldManager of ATLAS (G4FieldConfig.py, MuonsOnlyInCaloFieldManagerToolCfg, on the physical volume LArBarrel; here on
-  // the volumes of the barrel EM calorimeter LAr::EMB1, LAr::EMB2, LAr::EMB3 and their daughters): the SwitchingFieldManager, with the
-  // parameters of the ATLAS tool in the same order (its MaximumEpsilonStep of 9e-7 is below its MinimumEpsilonStep of 1e-6: Geant4 11.2
-  // sets both to 9e-7, warning Geometry003; what the Geant4 10.6 of ATLAS does with it is not checked)
-  if (m_atlasFullField){
-    int n = 0;
-    for (auto *lv : *G4LogicalVolumeStore::GetInstance()){
-      const std::string name = lv->GetName();
-      if (name != "LAr::EMB1" && name != "LAr::EMB2" && name != "LAr::EMB3") continue;
-      auto *fm = new SwitchingFieldManager( field );
-      fm->CreateChordFinder( field );
-      fm->SetDeltaOneStep( 0.000001*mm );
-      fm->SetDeltaIntersection( 0.00000002*mm );
-      fm->SetMinimumEpsilonStep( 0.000001 );
-      fm->SetMaximumEpsilonStep( 0.0000009 );
-      fm->CreateChordFinder( field );
-      fm->GetChordFinder()->SetIntegrationDriver( driverFor( field ) );
-      lv->SetFieldManager( fm, true );
-      ++n;
-    }
-    if (!n){ MSG_FATAL( "AtlasFullField: no volume LAr::EMB1-3 for the field of the muons only. Abort!" ); }
-    MSG_INFO( "AtlasFullField: field map in the whole world; SwitchingFieldManager (muons only) on " << n << " volumes of the barrel EM" );
-  }
-}
 
 } // namespace ATLAS
