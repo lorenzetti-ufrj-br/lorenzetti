@@ -12,7 +12,7 @@ Run directly as a script to print the geometry summary table and write galtic_v2
 """
 
 import argparse
-from typing import List
+from typing import Any, Dict, List
 import numpy as np
 
 from CaloCell.CaloDefs import CaloSampling
@@ -39,35 +39,39 @@ __all__ = [
 ]
 
 # Explicit LAr / Tile readout profiles written into galtic_v2_geometry.json
-_LAR_SHAPER: str = "pulseLar.dat"
-_LAR_NSAMPLES: int = 5
-_LAR_BCID_START: int = -21
-_LAR_BCID_END: int = 3
-_LAR_START_SAMPLING_BC: int = -2
-_LAR_OF_ENERGY: List[float] = [-0.0000853580, 0.265132, 0.594162, 0.389505, 0.124353]
-_LAR_OF_TIME: List[float] = [
-    -0.0000853580,
-    -12.870312690734863,
-    -27.39136505126953,
-    8.075883865356445,
-    13.768877029418945,
-]
+_LAR_ELECTRONICS: Dict[str, Any] = {
+    "ShaperFile": "pulseLar.dat",
+    "NSamples": 5,
+    "BunchIdStart": -21,
+    "BunchIdEnd": 3,
+    "StartSamplingBC": -2,
+    "OFWeightsEnergy": [-0.0000853580, 0.265132, 0.594162, 0.389505, 0.124353],
+    "OFWeightsTime": [
+        -0.0000853580,
+        -12.870312690734863,
+        -27.39136505126953,
+        8.075883865356445,
+        13.768877029418945,
+    ],
+}
 
-_TILE_SHAPER: str = "pulseTile.dat"
-_TILE_NSAMPLES: int = 7
-_TILE_BCID_START: int = -6
-_TILE_BCID_END: int = 4
-_TILE_START_SAMPLING_BC: int = -3
-_TILE_OF_ENERGY: List[float] = [-0.3781, -0.3572, 0.1808, 0.8125, 0.2767, -0.2056, -0.3292]
-_TILE_OF_TIME: List[float] = [
-    0.197277,
-    -2.336666,
-    -18.474749,
-    -0.247639,
-    14.832119,
-    4.627806,
-    1.401852,
-]
+_TILE_ELECTRONICS: Dict[str, Any] = {
+    "ShaperFile": "pulseTile.dat",
+    "NSamples": 7,
+    "BunchIdStart": -6,
+    "BunchIdEnd": 4,
+    "StartSamplingBC": -3,
+    "OFWeightsEnergy": [-0.3781, -0.3572, 0.1808, 0.8125, 0.2767, -0.2056, -0.3292],
+    "OFWeightsTime": [
+        0.197277,
+        -2.336666,
+        -18.474749,
+        -0.247639,
+        14.832119,
+        4.627806,
+        1.401852,
+    ],
+}
 
 
 def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
@@ -86,13 +90,7 @@ def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 32.0)
         .electronics(
             Noise=90.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
 
@@ -103,13 +101,7 @@ def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.003125, DeltaPhi=np.pi / 32.0)
         .electronics(
             Noise=26.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
 
@@ -120,13 +112,7 @@ def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 128.0)
         .electronics(
             Noise=40.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
 
@@ -137,13 +123,7 @@ def getGalticLArBarrelCfg() -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.05, DeltaPhi=np.pi / 128.0)
         .electronics(
             Noise=20.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
     ]
@@ -159,13 +139,7 @@ def getGalticTileBarrelCfg() -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
         .electronics(
             Noise=25.0,
-            ShaperFile=_TILE_SHAPER,
-            NSamples=_TILE_NSAMPLES,
-            BunchIdStart=_TILE_BCID_START,
-            BunchIdEnd=_TILE_BCID_END,
-            StartSamplingBC=_TILE_START_SAMPLING_BC,
-            OFWeightsEnergy=_TILE_OF_ENERGY,
-            OFWeightsTime=_TILE_OF_TIME,
+            **_TILE_ELECTRONICS,
         )
         .build(),
 
@@ -176,13 +150,7 @@ def getGalticTileBarrelCfg() -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
         .electronics(
             Noise=30.0,
-            ShaperFile=_TILE_SHAPER,
-            NSamples=_TILE_NSAMPLES,
-            BunchIdStart=_TILE_BCID_START,
-            BunchIdEnd=_TILE_BCID_END,
-            StartSamplingBC=_TILE_START_SAMPLING_BC,
-            OFWeightsEnergy=_TILE_OF_ENERGY,
-            OFWeightsTime=_TILE_OF_TIME,
+            **_TILE_ELECTRONICS,
         )
         .build(),
 
@@ -193,13 +161,7 @@ def getGalticTileBarrelCfg() -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.2, DeltaPhi=0.1)
         .electronics(
             Noise=35.0,
-            ShaperFile=_TILE_SHAPER,
-            NSamples=_TILE_NSAMPLES,
-            BunchIdStart=_TILE_BCID_START,
-            BunchIdEnd=_TILE_BCID_END,
-            StartSamplingBC=_TILE_START_SAMPLING_BC,
-            OFWeightsEnergy=_TILE_OF_ENERGY,
-            OFWeightsTime=_TILE_OF_TIME,
+            **_TILE_ELECTRONICS,
         )
         .build(),
     ]
@@ -217,13 +179,7 @@ def getGalticTileExtendedCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
         .electronics(
             Noise=25.0,
-            ShaperFile=_TILE_SHAPER,
-            NSamples=_TILE_NSAMPLES,
-            BunchIdStart=_TILE_BCID_START,
-            BunchIdEnd=_TILE_BCID_END,
-            StartSamplingBC=_TILE_START_SAMPLING_BC,
-            OFWeightsEnergy=_TILE_OF_ENERGY,
-            OFWeightsTime=_TILE_OF_TIME,
+            **_TILE_ELECTRONICS,
         )
         .build(),
 
@@ -234,13 +190,7 @@ def getGalticTileExtendedCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
         .electronics(
             Noise=30.0,
-            ShaperFile=_TILE_SHAPER,
-            NSamples=_TILE_NSAMPLES,
-            BunchIdStart=_TILE_BCID_START,
-            BunchIdEnd=_TILE_BCID_END,
-            StartSamplingBC=_TILE_START_SAMPLING_BC,
-            OFWeightsEnergy=_TILE_OF_ENERGY,
-            OFWeightsTime=_TILE_OF_TIME,
+            **_TILE_ELECTRONICS,
         )
         .build(),
 
@@ -251,13 +201,7 @@ def getGalticTileExtendedCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.2, DeltaPhi=0.1)
         .electronics(
             Noise=35.0,
-            ShaperFile=_TILE_SHAPER,
-            NSamples=_TILE_NSAMPLES,
-            BunchIdStart=_TILE_BCID_START,
-            BunchIdEnd=_TILE_BCID_END,
-            StartSamplingBC=_TILE_START_SAMPLING_BC,
-            OFWeightsEnergy=_TILE_OF_ENERGY,
-            OFWeightsTime=_TILE_OF_TIME,
+            **_TILE_ELECTRONICS,
         )
         .build(),
     ]
@@ -273,13 +217,7 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 32.0)
         .electronics(
             Noise=90.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
 
@@ -290,13 +228,7 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 32.0)
         .electronics(
             Noise=35.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
 
@@ -307,13 +239,7 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 128.0)
         .electronics(
             Noise=45.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
 
@@ -324,13 +250,7 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.05, DeltaPhi=np.pi / 128.0)
         .electronics(
             Noise=25.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
     ]
@@ -346,13 +266,7 @@ def getGalticHECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
         .electronics(
             Noise=80.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
 
@@ -363,13 +277,7 @@ def getGalticHECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.1, DeltaPhi=0.1)
         .electronics(
             Noise=100.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
 
@@ -380,13 +288,7 @@ def getGalticHECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .granularity(DeltaEta=0.2, DeltaPhi=0.1)
         .electronics(
             Noise=120.0,
-            ShaperFile=_LAR_SHAPER,
-            NSamples=_LAR_NSAMPLES,
-            BunchIdStart=_LAR_BCID_START,
-            BunchIdEnd=_LAR_BCID_END,
-            StartSamplingBC=_LAR_START_SAMPLING_BC,
-            OFWeightsEnergy=_LAR_OF_ENERGY,
-            OFWeightsTime=_LAR_OF_TIME,
+            **_LAR_ELECTRONICS,
         )
         .build(),
     ]

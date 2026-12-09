@@ -458,9 +458,9 @@ def getAtlasAllDeadMaterials() -> List[DeadMaterialVolume]:
 
 
 if __name__ == "__main__":
-    default_out = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "../data/atlas_geometry.json")
-    )
+    from GaugiKernel.DataPath import get_package_data_dir
+
+    default_out = os.path.join(get_package_data_dir("ATLAS"), "atlas_geometry.json")
     parser = argparse.ArgumentParser(description="Generate canonical ATLAS v1 geometry JSON.")
     parser.add_argument("-o", "--output", default=default_out, help="Output JSON file path.")
     args = parser.parse_args()
