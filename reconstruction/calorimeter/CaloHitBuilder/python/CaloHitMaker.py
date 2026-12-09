@@ -35,6 +35,11 @@ def CaloHitMakerCfg(
     Connects tools using += operator for tool lists.
     """
     sensitive = Sampling.sensitive()
+    skip_materials = (
+        list(set(m for m in [Sampling.AbsorberMaterial, "Vacuum", "G4_AIR"] if m))
+        if CaloHitFlags.ActiveEnergyOnly
+        else []
+    )
 
     maker = Configurable(
         ROOT.CaloHitMaker,
@@ -43,7 +48,7 @@ def CaloHitMakerCfg(
         HistogramPath=HistogramPath,
         OutputLevel=OutputLevel,
         DetailedHistograms=DetailedHistograms,
-        ActiveEnergyOnly=bool(CaloHitFlags.ActiveEnergyOnly),
+        SkipMaterials=skip_materials,
     )
 
     maker.CellIdentifier = CaloCellIdentifierToolCfg(Name, Sampling, OutputLevel)
@@ -95,6 +100,26 @@ def AtlasCaloHitMakerCfg(
     )
 
     validate_atlas_hit_flags()
+    skip_materials = (
+        list(
+            set(
+                m
+                for m in [
+                    Sampling.AbsorberMaterial,
+                    "G4_Pb",
+                    "G4_Fe",
+                    "G4_Cu",
+                    "G4_W",
+                    "G4_Al",
+                    "Vacuum",
+                    "G4_AIR",
+                ]
+                if m
+            )
+        )
+        if CaloHitFlags.ActiveEnergyOnly
+        else []
+    )
 
     maker = Configurable(
         ROOT.CaloHitMaker,
@@ -103,7 +128,7 @@ def AtlasCaloHitMakerCfg(
         HistogramPath=HistogramPath,
         OutputLevel=OutputLevel,
         DetailedHistograms=DetailedHistograms,
-        ActiveEnergyOnly=bool(CaloHitFlags.ActiveEnergyOnly),
+        SkipMaterials=skip_materials,
     )
 
     # 1. Cell identifier tool (shared with CaloCellMaker via ReadoutType)

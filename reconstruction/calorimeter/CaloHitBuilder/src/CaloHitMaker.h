@@ -40,7 +40,7 @@ private:
   std::string m_collectionKey = "Hits";
   bool  m_detailedHistograms = false;
   std::string m_histPath = "Expert";
-  bool  m_activeEnergyOnly = false;
+  std::vector<std::string> m_skipMaterials;
 
   Gaugi::Tool*               m_cellIdentifier = nullptr;
   std::vector<Gaugi::Tool*>  m_energyModifiers;

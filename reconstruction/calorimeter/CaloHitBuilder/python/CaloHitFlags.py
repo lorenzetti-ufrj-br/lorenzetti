@@ -22,7 +22,7 @@ class CaloHitFlags(JobFlags):
     Steering flags for hit creation and energy response.
     """
 
-    # Keep only energy deposited in active media (Liquid Argon and Tile Scintillator)
+    # Keep only energy deposited in active media (auto-populates SkipMaterials with absorber/passive media)
     ActiveEnergyOnly: Optional[bool] = None
 
     # Apply Birks' law saturation correction to scintillator and liquid argon energy deposits
