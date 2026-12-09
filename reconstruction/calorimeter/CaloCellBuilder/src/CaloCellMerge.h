@@ -71,6 +71,12 @@ private:
 
   /*! hits of the event (empty: no check): the hits with energy and no cell are counted and reported */
   std::string m_hitsKey;
+
+  /*! Region of Interest (RoI) filtering around event seeds */
+  bool m_onlyRoI;
+  std::string m_seedsKey;
+  float m_etaWindow;
+  float m_phiWindow;
 };
 
 #endif

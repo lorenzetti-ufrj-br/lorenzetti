@@ -2,6 +2,8 @@
 #include "CaloCell/CaloDetDescriptorCollection.h"
 #include "CaloCell/CaloDetDescriptorContainer.h"
 #include "CaloHit/CaloHitContainer.h"
+#include "EventInfo/SeedContainer.h"
+#include "G4Kernel/CaloPhiRange.h"
 #include <unordered_set>
 
 #include "CaloCellMerge.h"
@@ -37,6 +39,10 @@ CaloCellMerge::CaloCellMerge(std::string name) :
   declareProperty("FilterBySigma", m_filterBySigma = false);
   declareProperty("SigmaThreshold", m_sigmaThreshold = 2.0);
   declareProperty("InputHitsKey", m_hitsKey = "");
+  declareProperty("OnlyRoI", m_onlyRoI = false);
+  declareProperty("InputSeedsKey", m_seedsKey = "Seeds");
+  declareProperty("EtaWindow", m_etaWindow = 0.6);
+  declareProperty("PhiWindow", m_phiWindow = 0.6);
   declareProperty("OutputLevel", m_outputLevel = 1);
 }
 
@@ -103,6 +109,16 @@ StatusCode CaloCellMerge::post_execute(EventContext &ctx) const {
   SG::WriteHandle<xAOD::CaloCellContainer> truthContainer(m_truthCellsKey, ctx);
   truthContainer.record(std::unique_ptr<xAOD::CaloCellContainer>(new xAOD::CaloCellContainer()));
 
+  const xAOD::SeedContainer *seedsPtr = nullptr;
+  if (m_onlyRoI) {
+    SG::ReadHandle<xAOD::SeedContainer> seeds(m_seedsKey, ctx);
+    if (!seeds.isValid()) {
+      MSG_FATAL("OnlyRoI=true, but cannot retrieve xAOD::SeedContainer with key: " << m_seedsKey);
+      return StatusCode::FAILURE;
+    }
+    seedsPtr = seeds.ptr();
+  }
+
   for (const auto &key : m_collectionKeys) {
     MSG_DEBUG("Reading all cells from collection with key " << key);
     SG::ReadHandle<xAOD::CaloDetDescriptorCollection> collection(key, ctx);
@@ -117,6 +133,24 @@ StatusCode CaloCellMerge::post_execute(EventContext &ctx) const {
       const xAOD::CaloDetDescriptor *const_descriptor = pair.second;
       if (!const_descriptor) {
         continue;
+      }
+
+      if (m_onlyRoI && seedsPtr) {
+        bool inRoI = false;
+        const float halfEta = 0.5f * m_etaWindow;
+        const float halfPhi = 0.5f * m_phiWindow;
+        for (const auto *seed : **seedsPtr) {
+          if (!seed) continue;
+          const float dEta = std::abs(const_descriptor->eta() - seed->eta());
+          const float dPhi = std::abs(CaloPhiRange::diff(const_descriptor->phi(), seed->phi()));
+          if (dEta <= halfEta && dPhi <= halfPhi) {
+            inRoI = true;
+            break;
+          }
+        }
+        if (!inRoI) {
+          continue;
+        }
       }
 
       float reco_e = const_descriptor->e();

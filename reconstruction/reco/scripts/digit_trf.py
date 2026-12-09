@@ -71,6 +71,8 @@ def main(
         HistogramPath="Expert/Cells",
         OutputLevel=outputLevel,
         InputHitsKey=recordable("Hits"),
+        InputSeedsKey=recordable("Seeds"),
+        OnlyRoI=not save_all_cells,
         OutputCellsKey=recordable("Cells"),
         OutputTruthCellsKey=recordable("TruthCells"),
         InputEventKey=recordable("Events"),

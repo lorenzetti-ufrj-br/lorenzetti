@@ -47,6 +47,10 @@ class CaloCellBuilder(Logger):
         OutputTruthCellsKey: str = "TruthCells",
         OutputDescriptorsKey: str = "CaloDetDescriptors",
         InputEventKey: str = "Events",
+        InputSeedsKey: str = "Seeds",
+        OnlyRoI: bool = False,
+        EtaWindow: float = 0.6,
+        PhiWindow: float = 0.6,
         FilterBySigma: Optional[bool] = None,
         SigmaThreshold: Optional[float] = None,
         OutputLevel: int = LoggingLevel.toC("INFO"),
@@ -72,6 +76,10 @@ class CaloCellBuilder(Logger):
         self.OutputLevel: int = OutputLevel
         self.InputHitsKey: str = InputHitsKey
         self.InputEventKey: str = InputEventKey
+        self.InputSeedsKey: str = InputSeedsKey
+        self.OnlyRoI: bool = bool(OnlyRoI)
+        self.EtaWindow: float = float(EtaWindow)
+        self.PhiWindow: float = float(PhiWindow)
         self.OutputCellsKey: str = OutputCellsKey
         self.OutputTruthCellsKey: str = OutputTruthCellsKey
         self.OutputDescriptorsKey: str = OutputDescriptorsKey
@@ -186,6 +194,10 @@ class CaloCellBuilder(Logger):
             "CaloCellMerge",
             InputCollectionKeys=self.OutputCollectionKeys,
             InputHitsKey=self.InputHitsKey,
+            InputSeedsKey=self.InputSeedsKey,
+            OnlyRoI=self.OnlyRoI,
+            EtaWindow=self.EtaWindow,
+            PhiWindow=self.PhiWindow,
             OutputTruthCellsKey=self.OutputTruthCellsKey,
             OutputCellsKey=self.OutputCellsKey,
             OutputDescriptorsKey=self.OutputDescriptorsKey,
