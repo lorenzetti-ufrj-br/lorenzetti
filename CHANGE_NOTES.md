@@ -976,6 +976,31 @@ Following the successful modernization of GALTIC (parametric calorimeter) into a
 
 ---
 
+## 20. Volume-Bound Solenoid Field, ATLAS Consolidation, File-Driven OF Weights & Digitization RoI Filtering
+
+### 1. Declarative Solenoid Magnetic Field Bound to `DM::Solenoid`
+- **Volume-Bound Field Metadata:** Replaced duplicated solenoid geometry properties (`SolenoidRIn`, `SolenoidROut`, `SolenoidHalfZ`, `FieldRMax`, `FieldZMax`) with declarative `"magnetic_field"` metadata attached directly to the physical `DM::Solenoid` volume via `.magnetic_field(Bz=2.0, FieldRMax=4500.0, FieldZMax=6500.0)`.
+- **C++ Auto-Derivation:** Both `GALTIC::DetectorConstruction` and `ATLAS::DetectorConstruction` parse `"magnetic_field"` in `LoadGeometryFile()`, deriving coil dimensions directly from the physical volume (tubes or `G4Polycone`) and attaching `FiniteSolenoidField` to the global `G4FieldManager`.
+- **Clean GALTIC Interface:** Removed ATLAS-specific magnetic field parameters (`AtlasFieldMap`, `AtlasFullField`, `MagFieldMode`, `FieldBz`) from `GALTIC::DetectorConstruction`; GALTIC now takes only `EnableMagneticField` and `DetectorConstructionCfg` rejects `MagFieldMode.ATLAS_MAP` for `DetectorType.GALTIC`.
+- **`MagFieldFlags` & `simu_trf.py`:** Added `MagFieldFlags.Enable` (`False` default for GALTIC, `True` for ATLAS); `--enable-magnetic-field` now sets `MagFieldFlags.Enable = True`.
+
+### 2. ATLAS Package Consolidation & Legacy Archival
+- **Legacy Archival (`geometry/ATLAS/legacy/`):** Moved imperative `v1` Python modules (`python_v1/`, `AtlasGeometryFlags.py`), `DetectorConstruction_v1.{h,cxx}`, orphan v1 C++ helpers (`AtlasGeoModelImport`, `FCalFrozenShowerModel`, `FCalShowerLib`, `AtlasDeadMaterialShower`, `SimpleFastKiller`), and Run 4 dump scripts into `geometry/ATLAS/legacy/` (excluded from build and runtime).
+- **Unified `ATLAS` v1 Package:** Promoted declarative `v2` directly to `geometry/ATLAS/python/` (`metadata.version = "1.0"`) and unified C++ to `ATLAS::DetectorConstruction` (`DetectorConstruction.{h,cxx}`).
+- **C++ Parity & Declarative Extensions:** Applied `G4ProductionCuts` per region in `ATLAS::DetectorConstruction::DefineVolumes()`, switched `World` material to `G4_AIR`, removed legacy `inSolenoidField`, and added declarative JSON support for `"mixtures"` and `"absorber_split"`.
+- **Unified `GeoKernel.Layer` & File-Driven Data:** `ATLAS/python/Layer.py` now re-exports `GeoKernel.Layer` primitives (`Readout`/`GridReadout`, `OFWeights*`), removes hardcoded `*_OF_*` defaults, and validates explicit electronics. `AtlasCfg.py` (`__main__`) writes directly to `build/data/ATLAS/atlas_geometry.json`; duplicated `geometry/ATLAS/data/` and `generate_atlas_geometry.py` were removed.
+- **Colorized Rich Summary & Clean Cfg Dicts:** Upgraded `ATLAS.DetectorConstruction.summary()` to colorized `rich` tables (matching GALTIC), and consolidated `_LAR_ELECTRONICS` / `_TILE_ELECTRONICS` dictionaries across `AtlasCfg.py`, `GalticCfg_v1.py`, and `GalticCfg_v2.py`.
+
+### 3. `CaloHitMaker` Histograms & `SkipMaterials`
+- **Monitoring Histograms:** Implemented `bookHistograms()` and `fillHistograms()` in `CaloHitMaker` (`hits_edep`, `hits_count`, `edep_total`, plus `edep_per_bcid` and `nhits_per_event` under `DetailedHistograms=True`).
+- **Generic Material Filtering:** Replaced hardcoded active-material names in `CaloHitMaker.cxx` with a generic `SkipMaterials` (`std::vector<std::string>`) property; `CaloHitMakerCfg` and `AtlasCaloHitMakerCfg` populate deduplicated passive material lists when `CaloHitFlags.ActiveEnergyOnly` is enabled.
+
+### 4. Digitization RoI Filtering (`CaloCellMerge`)
+- **RoI Filtering in ESD:** Added `OnlyRoI`, `InputSeedsKey`, `EtaWindow` (`0.6`), and `PhiWindow` (`0.6`) to `CaloCellMerge` and `CaloCellBuilder`, wired from `RootStreamESDFlags.OnlyRoI` in `digit_trf.py`.
+- **Impact:** Default `digit_trf.py` ESD size dropped **~26×** (from `11 MB` / `195,052` cells per event to `426 KB` / `1,690` cells per event on 5 `Zee` events) while preserving electronic noise cells inside the RoIs; `--save-all-cells` retains full-calorimeter output.
+
+---
+
 ## Summary of Benefits
 
 | Feature | `master` | `python_refactory` | Benefit |
@@ -1003,5 +1028,6 @@ Following the successful modernization of GALTIC (parametric calorimeter) into a
 | **ATLAS & Legacy Cleanup** | `GeoV1`/`GeoV2` dual names, `DetectorConstruction_v2.py` shim | `GALTIC`/`ATLAS`, `AtlasDetectorConstruction`, `GALTIC/` & `ATLAS/` includes | Total elimination of legacy v1/v2 debt; clean canonical namespaces |
 | **Modern Detector Visualizer** | Primitive `http.server` & static PNG screenshots | FastAPI backend, Three.js 3D WebGL, ROOT CAD, Vector PDF | Real-time interactive inspection, dynamic cutting planes, publication-ready vector PDFs |
 | **ATLAS v1/v2 Dual-Stack Architecture** | Monolithic legacy ATLAS with 24 flags and PyROOT AddVolume RPC loops | Coexisting `ATLAS::DetectorConstruction_v1` & `ATLAS::DetectorConstruction_v2`, `ATLAS.v1` & `ATLAS.v2`, `atlas_geometry.json` | Gradual migration; zero PyROOT loop overhead in v2; clean fluent builders; full backward compatibility |
+| **Volume-Bound Solenoid, ATLAS Consolidation & ESD RoI** | Duplicated solenoid params, dual ATLAS v1/v2, hardcoded `CaloHitMaker` materials, unfiltered 195k-cell ESD | `DM::Solenoid` `.magnetic_field()`, single `ATLAS::DetectorConstruction` + `GeoKernel.Layer`, `SkipMaterials` + histograms, `CaloCellMerge` `OnlyRoI` | Single source of truth for solenoid & OF weights; ~26× smaller default ESD (`11 MB` -> `426 KB`); clean `legacy/` archival |
 
 
