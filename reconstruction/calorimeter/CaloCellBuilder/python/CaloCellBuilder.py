@@ -40,7 +40,7 @@ class CaloCellBuilder(Logger):
     def __init__(
         self,
         name: str,
-        detector: Any,
+        detector: Optional[Any] = None,
         HistogramPath: str = "Expert",
         InputHitsKey: str = "Hits",
         OutputCellsKey: str = "Cells",
@@ -211,10 +211,10 @@ class CaloCellBuilder(Logger):
     def merge(self, acc: Any) -> None:
         """
         Configures all algorithms and appends them to the provided ComponentAccumulator.
-
-        Args:
-            acc: The ComponentAccumulator instance.
+        Auto-resolves Detector from acc.get_detector_construction() if not passed explicitly.
         """
+        if self.Detector is None:
+            self.Detector = acc.get_detector_construction()
         self.configure()
         for reco in self.RecoAlgs:
             acc += reco

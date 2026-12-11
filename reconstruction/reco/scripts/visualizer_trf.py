@@ -1,1 +1,0 @@
-../../../kernel/GeoKernel/scripts/visualizer_trf.py

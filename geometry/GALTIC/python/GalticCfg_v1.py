@@ -368,6 +368,8 @@ if __name__ == "__main__":
         default="galtic_v1_geometry.json",
         help="Destination JSON file path (default: galtic_v1_geometry.json).",
     )
+    parser.add_argument("--view", action="store_true", help="Launch GeoView visualizer after generating JSON.")
+    parser.add_argument("--port", type=int, default=8080, help="Visualizer HTTP port (default: 8080).")
     args = parser.parse_args()
 
     det = DetectorConstruction(Name="GALTIC", Version=1, GeometryFile="")
@@ -380,3 +382,7 @@ if __name__ == "__main__":
     det.summary()
     det.save(args.output)
     print(f"\nSaved GALTIC Version=1 geometry to: {args.output}")
+    if args.view:
+        from visualizer import launch_visualizer
+
+        launch_visualizer(args.output, port=args.port)

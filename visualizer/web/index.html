@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lorenzetti GeoView — 3D & 2D Technical Visualizer</title>
+  <link rel="stylesheet" href="css/visualizer.css" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <!-- 1. Top Global Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btn-toggle-sidebar" class="icon-btn" title="Toggle Sidebar">☰</button>
+      <span class="brand">LORENZETTI <strong>GEOVIEW</strong></span>
+    </div>
+    <nav class="view-tabs">
+      <button class="view-tab active" data-view="3d">3D WebGL</button>
+      <button class="view-tab" data-view="rz">2D Longitudinal (R-Z)</button>
+      <button class="view-tab" data-view="xy">2D Transversal (X-Y)</button>
+    </nav>
+    <div class="topbar-right">
+      <button id="btn-save-layout" class="btn-secondary">Salvar Layout</button>
+      <label class="btn-secondary file-label">
+        Carregar Layout
+        <input id="input-load-layout" type="file" accept=".json" hidden />
+      </label>
+      <button id="btn-open-export" class="btn-primary">Exportar PDF</button>
+    </div>
+  </header>
+
+  <!-- 2. Main Workspace -->
+  <div class="workspace">
+    <!-- Left Collapsible Dock -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-tabs">
+        <button class="sidebar-tab active" data-panel="panel-modules">Módulos & Cores</button>
+        <button class="sidebar-tab" data-panel="panel-annotations">Anotações & Cotas</button>
+        <button class="sidebar-tab" data-panel="panel-camera">Câmera & Cortes</button>
+      </div>
+
+      <!-- Panel: Modules & Colors -->
+      <section id="panel-modules" class="sidebar-panel active">
+        <div class="control-group">
+          <label>Paleta de Cores (Preset)</label>
+          <select id="select-preset">
+            <option value="atlas_classic">ATLAS Classic</option>
+            <option value="paper_clean">Paper Clean</option>
+            <option value="grayscale">Grayscale (P&B)</option>
+            <option value="dark">Dark Mode</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button id="btn-show-all" class="btn-small">Mostrar Todos</button>
+          <button id="btn-hide-all" class="btn-small">Ocultar Todos</button>
+        </div>
+        <div id="module-tree" class="module-tree"></div>
+      </section>
+
+      <!-- Panel: Annotations & Dimensions (2D) -->
+      <section id="panel-annotations" class="sidebar-panel">
+        <div class="control-group checkbox-list">
+          <label><input type="checkbox" id="chk-cells" /> Grade de células (η × φ)</label>
+          <label><input type="checkbox" id="chk-eta-rays" checked /> Raios de η</label>
+          <label><input type="checkbox" id="chk-legend" checked /> Legenda</label>
+          <label><input type="checkbox" id="chk-magfield" checked /> Campo Solenoid (DM::Solenoid)</label>
+        </div>
+        <div id="event-box" class="control-group hidden" style="border-top:1px solid #334155;padding-top:8px;">
+          <div class="section-subtitle" id="event-file-label">Event Display</div>
+          <div class="btn-row">
+            <button id="btn-prev-evt" class="btn-small">◀</button>
+            <span id="val-evt-idx" style="font-size:12px;align-self:center;">Evento 0 / 0</span>
+            <button id="btn-next-evt" class="btn-small">▶</button>
+          </div>
+          <label>Energia mín. (MeV): <input type="number" id="input-min-e" value="50" min="0" step="10" style="width:70px;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:4px;padding:2px 4px;" /></label>
+        </div>
+        <div class="btn-row">
+          <button id="btn-add-label" class="btn-small">+ Texto</button>
+          <button id="btn-add-dim" class="btn-small">+ Cota</button>
+          <button id="btn-reset-2d" class="btn-small">Resetar</button>
+        </div>
+        <div class="section-subtitle">Labels & Cotas (arraste no 2D, duplo-clique edita)</div>
+        <div id="annotation-list" class="annotation-list"></div>
+      </section>
+
+      <!-- Panel: Camera & Cuts -->
+      <section id="panel-camera" class="sidebar-panel">
+        <div class="control-group">
+          <label>Corte em φ (Wedge): <span id="val-wedge">270°</span></label>
+          <input type="range" id="slider-wedge" min="15" max="360" value="270" />
+        </div>
+        <div class="control-group">
+          <label>Opacidade Global: <span id="val-opacity">55%</span></label>
+          <input type="range" id="slider-opacity" min="5" max="100" value="55" />
+        </div>
+        <div class="control-group checkbox-list">
+          <label><input type="checkbox" id="chk-axial" /> Corte Axial (Z &gt; 0)</label>
+          <label><input type="checkbox" id="chk-axes" checked /> Eixos X/Y/Z</label>
+        </div>
+        <div class="section-subtitle">Câmeras Rápidas 3D</div>
+        <div class="btn-grid">
+          <button class="btn-small cam-btn" data-cam="iso">Perspectiva</button>
+          <button class="btn-small cam-btn" data-cam="horiz">Alinhar Horizontal</button>
+          <button class="btn-small cam-btn" data-cam="xy">Frontal X-Y</button>
+          <button class="btn-small cam-btn" data-cam="rz">Lateral R-Z</button>
+          <button class="btn-small cam-btn" data-cam="top">Topo</button>
+        </div>
+        <div class="hint-box">
+          <strong>Teclado:</strong><br />
+          • Setas ↑↓←→: Pan lateral/vertical<br />
+          • Shift + Setas: Orbitar 3D<br />
+          • + / - : Zoom &nbsp;|&nbsp; R : Resetar
+        </div>
+      </section>
+    </aside>
+
+    <!-- Central Viewport -->
+    <main class="viewport">
+      <div id="view-toolbar" class="view-toolbar">
+        <div id="toolbar-3d" class="toolbar-group">
+          <span>Modo 3D Interativo — Use mouse ou setas ↑↓←→ para mover a câmera</span>
+        </div>
+        <div id="toolbar-rz" class="toolbar-group hidden">
+          <label>Simetria:
+            <select id="select-symmetry">
+              <option value="upper_half" selected>Metade Superior (R &gt; 0)</option>
+              <option value="quadrant">Quadrante (R &gt; 0, Z &gt; 0)</option>
+              <option value="full">Completo</option>
+            </select>
+          </label>
+        </div>
+        <div id="toolbar-xy" class="toolbar-group hidden">
+          <label>Fatia Z: <strong id="val-zslice">0 mm</strong>
+            <input type="range" id="slider-zslice" min="-6500" max="6500" step="50" value="0" />
+          </label>
+          <button class="btn-small z-preset" data-z="0">Barril (0)</button>
+          <button class="btn-small z-preset" data-z="3900">EMEC (3900)</button>
+          <button class="btn-small z-preset" data-z="4500">HEC (4500)</button>
+          <button class="btn-small z-preset" data-z="4900">FCAL (4900)</button>
+        </div>
+      </div>
+
+      <div id="canvas-3d" class="canvas-stage"></div>
+      <div id="canvas-2d" class="canvas-stage hidden">
+        <svg id="svg-2d" class="svg-2d"></svg>
+      </div>
+
+      <!-- Floating Inspector Card -->
+      <div id="inspector-card" class="inspector-card hidden">
+        <div class="inspector-header">
+          <strong id="insp-name">—</strong>
+          <button id="insp-close" class="icon-btn">×</button>
+        </div>
+        <div id="insp-body" class="inspector-body"></div>
+      </div>
+
+      <!-- Inline Label Edit Popover -->
+      <div id="label-popover" class="label-popover hidden">
+        <input id="pop-text" type="text" placeholder="Texto do label" />
+        <div class="pop-row">
+          <label>Pt <input id="pop-size" type="number" min="5" max="28" step="0.5" value="9.5" /></label>
+          <label><input id="pop-bold" type="checkbox" /> Negrito</label>
+          <label><input id="pop-leader" type="checkbox" checked /> Leader</label>
+          <input id="pop-color" type="color" value="#111827" />
+        </div>
+        <div class="pop-row">
+          <button id="pop-apply" class="btn-primary btn-small">Aplicar</button>
+          <button id="pop-delete" class="btn-danger btn-small">Remover</button>
+          <button id="pop-close" class="btn-secondary btn-small">Fechar</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 3. Bottom Status Bar -->
+  <footer class="statusbar">
+    <span id="status-file">Carregando geometria...</span>
+    <span id="status-coords">Setas ↑↓←→: Pan | Shift+Setas: Orbitar | Del: Remover label</span>
+  </footer>
+
+  <!-- 4. Export PDF Modal -->
+  <div id="export-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Exportar Desenho Vetorial</h3>
+      <div class="control-group">
+        <label>Formato</label>
+        <select id="export-format">
+          <option value="pdf">PDF (100% Vetorial)</option>
+          <option value="svg">SVG (Editável)</option>
+          <option value="png">PNG (600 DPI)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Fundo</label>
+        <select id="export-bg">
+          <option value="white">Branco (Artigo / Tese)</option>
+          <option value="transparent">Transparente</option>
+          <option value="dark">Escuro</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Tamanho da Folha (polegadas)</label>
+        <select id="export-size">
+          <option value="14,8">14 × 8 in (Widescreen)</option>
+          <option value="11.69,8.27">A4 Landscape</option>
+          <option value="8.5,5.0">Coluna de Artigo (8.5 × 5 in)</option>
+        </select>
+      </div>
+      <div class="btn-row">
+        <button id="btn-confirm-export" class="btn-primary">Gerar e Baixar</button>
+        <button id="btn-cancel-export" class="btn-secondary">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/color_manager.js"></script>
+  <script src="js/visualizer_3d.js"></script>
+  <script src="js/drawing_2d.js"></script>
+  <script src="js/grid_inspector.js"></script>
+  <script src="js/controls.js"></script>
+</body>
+</html>

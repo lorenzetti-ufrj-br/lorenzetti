@@ -463,6 +463,8 @@ if __name__ == "__main__":
     default_out = os.path.join(get_package_data_dir("ATLAS"), "atlas_geometry.json")
     parser = argparse.ArgumentParser(description="Generate canonical ATLAS v1 geometry JSON.")
     parser.add_argument("-o", "--output", default=default_out, help="Output JSON file path.")
+    parser.add_argument("--view", action="store_true", help="Launch GeoView visualizer after generating JSON.")
+    parser.add_argument("--port", type=int, default=8080, help="Visualizer HTTP port (default: 8080).")
     args = parser.parse_args()
 
     from ATLAS.DetectorConstruction import DetectorConstruction
@@ -475,3 +477,7 @@ if __name__ == "__main__":
     det.summary()
     det.save(args.output)
     print(f"\nSaved ATLAS v1 geometry ({len(det.samplings)} samplings, {len(det.dead_materials)} dead materials) to: {args.output}")
+    if args.view:
+        from visualizer import launch_visualizer
+
+        launch_visualizer(args.output, port=args.port)

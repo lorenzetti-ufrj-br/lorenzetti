@@ -18,6 +18,7 @@ class ComponentAccumulator(Logger):
         name: str,
         output: str,
         reader: Any,
+        detector: Optional[Any] = None,
     ):
         Logger.__init__(self)
         import ROOT
@@ -34,6 +35,16 @@ class ComponentAccumulator(Logger):
         self.__store = SG.StoreGate(output)
         self.__ctx.setStoreGateSvc(self.__store)
         self.__reader = reader
+        self.__detector: Optional[Any] = detector
+        self.__metadata = {}
+        try:
+            from GaugiKernel.Metadata import read_root_metadata
+
+            in_file = getattr(reader, "InputFile", "") if reader is not None else ""
+            if in_file:
+                self.__metadata = read_root_metadata(str(in_file))
+        except Exception:
+            pass
         if hasattr(reader, "c_ptr"):
             try:
                 self.__acc.push_back(reader.c_ptr())
@@ -58,6 +69,18 @@ class ComponentAccumulator(Logger):
     def get_sequence(self) -> List[Any]:
         """Returns the ordered list of algorithms accumulated into this component."""
         return list(self.__sequence)
+
+    def get_detector_construction(self) -> Any:
+        """Returns the detector construction, auto-resolving it from input Metadata/ if needed."""
+        if self.__detector is None:
+            from GeoKernel import DetectorConstructionCfg, DetectorType
+
+            det_name = self.__metadata.get("Detector", "GALTIC")
+            det_ver = int(self.__metadata.get("Version", 1))
+            self.__detector = DetectorConstructionCfg(
+                det_name, Detector=DetectorType.fromstring(det_name), Version=det_ver
+            )
+        return self.__detector
 
     def GetEntries(self):
         reader = (
@@ -88,6 +111,15 @@ class ComponentAccumulator(Logger):
 
         self.__acc.finalize()
         self.__ctx.getStoreGateSvc().save()
+
+        # Automatically propagate Metadata/ from input reader file to output file (ROOT or Parquet)
+        try:
+            from GaugiKernel.Metadata import propagate_metadata
+
+            input_file = getattr(self.__reader, "InputFile", "") if self.__reader is not None else ""
+            propagate_metadata(str(input_file), str(self.__output), step=self.__name)
+        except Exception:
+            pass
 
     def print(self):
         """Prints the algorithm execution sequence and StoreGate data flow tree."""

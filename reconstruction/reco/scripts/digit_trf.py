@@ -22,7 +22,6 @@ from RootStreamBuilder import (
     RootStreamESDMaker,
     RootStreamESDFlags,
 )
-from GeoKernel import DetectorConstructionCfg, DetectorType
 
 
 @file_parallel_job(ntuple_name="CollectionTree", output_replace=(".HIT", ".ESD"))
@@ -32,8 +31,6 @@ def main(
     number_of_threads: Annotated[int, typer.Option("-nt", "--number-of-threads", help="Threads allocated per worker")] = 1,
     nov: Annotated[int, typer.Option("--nov", "--number-of-events", help="Number of events to process.")] = -1,
     output_level: Annotated[str, typer.Option("-l", "--output-level", help="Logging verbosity level.")] = "INFO",
-    detector: Annotated[DetectorType, typer.Option("--detector", case_sensitive=False, help="Detector geometry model.")] = DetectorType.GALTIC,
-    version: Annotated[int, typer.Option("--version", help="Detector geometry version (1 or 2).")] = 1,
     save_all_cells: Annotated[bool, typer.Option("--save-all-cells", help="Save all cells in the ESD.")] = False,
     pre_init: Annotated[str, typer.Option("--pre-init", help="Hook for pre-initialization code.")] = "''",
     pre_exec: Annotated[str, typer.Option("--pre-exec", help="Hook for pre-execution code.")] = "''",
@@ -63,16 +60,13 @@ def main(
 
     acc = ComponentAccumulator("ComponentAccumulator", output_file, HIT)
 
-    det = DetectorConstructionCfg(detector.value, Detector=detector, Version=version)
-
     calorimeter = CaloCellBuilder(
         "CaloCellBuilder",
-        det,
         HistogramPath="Expert/Cells",
         OutputLevel=outputLevel,
         InputHitsKey=recordable("Hits"),
         InputSeedsKey=recordable("Seeds"),
-        OnlyRoI=not save_all_cells,
+        OnlyRoI=RootStreamESDFlags.OnlyRoI,
         OutputCellsKey=recordable("Cells"),
         OutputTruthCellsKey=recordable("TruthCells"),
         InputEventKey=recordable("Events"),

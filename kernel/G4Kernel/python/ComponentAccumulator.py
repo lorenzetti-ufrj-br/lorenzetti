@@ -241,6 +241,35 @@ class ComponentAccumulator(Configurable):
         for hook in self._post_merge_hooks:
             hook(self.OutputFile)
 
+        # Persist detector & simulation metadata inside the merged ROOT file (Metadata/)
+        try:
+            from datetime import datetime
+            from GaugiKernel.Metadata import write_root_metadata
+            from magfield import MagFieldFlags
+
+            det = self.detector_construction
+            det_type = getattr(det, "DetectorType", None)
+            det_name = det_type.value if hasattr(det_type, "value") else str(det_type or det.name())
+            det_ver = int(getattr(det, "Version", 1))
+            geo_file = os.path.basename(getattr(det, "geometry_file", "") or "")
+            meta = {
+                "SchemaVersion": "1.0",
+                "Detector": det_name,
+                "Version": det_ver,
+                "GeometryFile": geo_file,
+                "MagneticField": MagFieldFlags.resolved_mode().value,
+                "Provenance": [
+                    {
+                        "step": "G4Kernel.ComponentAccumulator",
+                        "timestamp": datetime.now().isoformat(timespec="seconds"),
+                        "physics_list": G4Flags.PhysicsList,
+                    }
+                ],
+            }
+            write_root_metadata(self.OutputFile, meta)
+        except Exception as exc:
+            print(f"WARNING: Could not write Metadata/ to {self.OutputFile}: {exc}")
+
 
     def get_detector_construction(self) -> Configurable:
       return self.detector_construction
