@@ -95,8 +95,9 @@ def propagate_metadata(
     output_file: str,
     step: str,
     extra: Optional[Dict[str, Any]] = None,
+    flags: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Reads Metadata/ from input_file, appends step provenance, and writes into output_file."""
+    """Reads Metadata/ from input_file, appends step provenance, merges flags, and writes into output_file."""
     if not output_file or not os.path.isfile(output_file):
         return {}
     meta = read_root_metadata(input_file) if input_file else {}
@@ -109,6 +110,8 @@ def propagate_metadata(
     if extra:
         entry.update(extra)
     meta["Provenance"].append(entry)
+    if flags:
+        meta.setdefault("Flags", {}).update(flags)
 
     lower = output_file.lower()
     if lower.endswith(".parquet") or lower.endswith(".pqt"):

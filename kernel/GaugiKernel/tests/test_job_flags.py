@@ -17,7 +17,7 @@ except ImportError:
     import unittest.mock
     sys.modules["ROOT"] = unittest.mock.MagicMock()
 
-from GaugiKernel import JobFlags
+from GaugiKernel import JobFlags, ConfigFlags
 from G4Kernel import G4Flags
 from GeoKernel import DetectorFlags, DetectorType
 from magfield import MagFieldFlags, MagFieldMode
@@ -196,6 +196,51 @@ class TestReconstructionFlags(unittest.TestCase):
         self.assertFalse(RootStreamESDFlags.SaveAllCells)
         RootStreamESDFlags.SaveAllCells = True
         self.assertTrue(RootStreamESDFlags.to_dict()["SaveAllCells"])
+
+
+class TestConfigFlags(unittest.TestCase):
+    def setUp(self):
+        ConfigFlags.reset_all()
+
+    def tearDown(self):
+        ConfigFlags.reset_all()
+
+    def test_auto_registration_and_identity(self):
+        registered = ConfigFlags.registered()
+        for name in ("DummyFlags", "G4Flags", "DetectorFlags", "MagFieldFlags", "CaloFlags"):
+            self.assertIn(name, registered)
+        self.assertIs(ConfigFlags.CaloFlags, CaloFlags)
+        self.assertIs(ConfigFlags.G4Flags, G4Flags)
+        self.assertIs(ConfigFlags.DummyFlags, DummyFlags)
+
+    def test_bidirectional_sync(self):
+        CaloFlags.DoCrossTalk = True
+        self.assertTrue(ConfigFlags.CaloFlags.DoCrossTalk)
+
+        ConfigFlags.CaloFlags.DoCrossTalk = False
+        self.assertFalse(CaloFlags.DoCrossTalk)
+
+    def test_to_dict_and_from_dict(self):
+        DummyFlags.FlagA = False
+        DummyFlags.FlagB = "from_config"
+        snapshot = ConfigFlags.to_dict()
+        self.assertIn("DummyFlags", snapshot)
+        self.assertFalse(snapshot["DummyFlags"]["FlagA"])
+        self.assertEqual(snapshot["DummyFlags"]["FlagB"], "from_config")
+        # JSON round-trip check
+        self.assertIn('"DummyFlags"', ConfigFlags.to_json())
+
+        ConfigFlags.reset_all()
+        self.assertTrue(DummyFlags.FlagA)
+        self.assertEqual(DummyFlags.FlagB, "default")
+
+        ConfigFlags.from_dict(snapshot)
+        self.assertFalse(DummyFlags.FlagA)
+        self.assertEqual(DummyFlags.FlagB, "from_config")
+
+    def test_unknown_flag_raises_attribute_error(self):
+        with self.assertRaises(AttributeError):
+            _ = ConfigFlags.NonExistentFlags
 
 
 if __name__ == "__main__":

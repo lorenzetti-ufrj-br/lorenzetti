@@ -114,10 +114,16 @@ class ComponentAccumulator(Logger):
 
         # Automatically propagate Metadata/ from input reader file to output file (ROOT or Parquet)
         try:
+            from GaugiKernel import ConfigFlags
             from GaugiKernel.Metadata import propagate_metadata
 
             input_file = getattr(self.__reader, "InputFile", "") if self.__reader is not None else ""
-            propagate_metadata(str(input_file), str(self.__output), step=self.__name)
+            propagate_metadata(
+                str(input_file),
+                str(self.__output),
+                step=self.__name,
+                flags=ConfigFlags.to_dict(),
+            )
         except Exception:
             pass
 

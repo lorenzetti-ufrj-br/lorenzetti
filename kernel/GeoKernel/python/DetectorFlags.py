@@ -2,8 +2,11 @@
 DetectorFlags.py - Global geometry configuration flags and detector type enum for GeoKernel.
 """
 
+from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Dict, Union
+
+from GaugiKernel import JobFlags
 
 
 class DetectorType(str, Enum):
@@ -27,7 +30,8 @@ class DetectorType(str, Enum):
             )
 
 
-class DetectorFlags:
+@dataclass(init=False)
+class DetectorFlags(JobFlags):
     """Global configuration flags for detector geometry selection."""
 
     Detector: DetectorType = DetectorType.GALTIC

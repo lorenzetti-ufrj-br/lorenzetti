@@ -1,307 +1,181 @@
-# Proposta de Arquitetura e Interface — Lorenzetti Visualizer (`visualizer/`)
+# Proposta de Arquitetura e Interface — Lorenzetti GeoView (`visualizer/`)
 
-## 1. Análise do Estado Atual
-
-O visualizador atual reside em `kernel/GeoKernel/` (`python/visualizer/`, `web/`, `scripts/visualizer_trf.py`, `tests/test_visualizer*.py`), com uma cópia duplicada em `reconstruction/reco/scripts/visualizer_trf.py`.
-
-### Pontos fortes já existentes
-- **Visualização 3D WebGL (Three.js):** renderiza cilindros e `G4Polycone`, com corte em $\phi$ (*wedge*), corte axial $Z$, opacidade, árvore de visibilidade e inspeção de células por clique.
-- **Exportação PDF Vetorial:** gera cortes 2D ($R\text{-}Z$ e $R\text{-}\phi$) via Matplotlib `Agg`.
-- **Servidor leve:** suporte a FastAPI/Uvicorn com fallback automático.
-
-### Limitações a resolver
-1. **Acoplamento ao `GeoKernel` e nomenclatura mista:** mistura lógica web/PDF no kernel de geometria e arquivos fora do padrão `snake_case` (`Server.py`, `VectorPdfExporter.py`, `gridInspector.js`).
-2. **Falta de separação por responsabilidade:** leitura de geometria, servidor, UI e exportação PDF estão misturados no mesmo nível.
-3. **Cores fixas (hardcoded):** sem controle de cor por grupo (`TILE`, `EMB`, `EMEC`, `HEC`, `FCAL`, `DM::*`) nem por módulo individual.
-4. **PDF técnico não interativo:** impossível adicionar/remover nomes ou cotas, nem ajustar posições de textos com o mouse antes de imprimir em PDF.
-5. **CLI duplicada e desatualizada:** `visualizer_trf.py` duplicado e apontando para caminhos antigos.
+> **Referência arquitetural:** esta proposta adota integralmente o padrão Clean Architecture + Multipage Dash de [`moda-hub`](file:///home/joao.pinto/git_repos/moda-hub/src/moda_hub) (`domain/` → `application/` → `interfaces/api/` + `interfaces/dashboard/`), substituindo todo o frontend JavaScript manual por **100% Python (Dash 3 + `dash-bootstrap-components` + Plotly + FastAPI + Pydantic + Typer + Rich)**.
 
 ---
 
-## 2. Stack Tecnológica Obrigatória
+## 1. Stack Tecnológica (Alinhada ao `moda-hub`)
 
 | Camada | Tecnologia | Papel |
 |---|---|---|
-| **Backend & REST API** | **FastAPI** + Uvicorn | Endpoints `/api/*`, serving do app Dash e assets estáticos `web/` |
-| **Contratos & Validação** | **Pydantic v2** | Schemas tipados (`DrawingConfig`, `ColorTheme`, `LabelItem`, `DimensionItem`, `ExportRequest`) |
-| **Interface Interativa** | **Dash** | Painéis de controle, gerenciamento de cores, anotações, abas 3D/2D e callbacks |
-| **CLI** | **Typer** | Comando `geoview.py` tipado (alinhado com `simu_trf.py`, `digit_trf.py`) |
-| **Terminal UI** | **Rich** | Tabelas de resumo de geometria, status do servidor e progresso de exportação |
-| **Impressão Vetorial** | **Matplotlib (`Agg`)** | Geração 100% vetorial (PDF / SVG / PNG 600 DPI) fiel ao layout da tela |
+| **HTTP API** | **FastAPI** + **Uvicorn** | Endpoints REST `/api/*` para geometria, eventos `HIT`/`ESD`, layouts e exportação PDF vetorial |
+| **Validação & Config** | **Pydantic v2** + **pydantic-settings** | Contratos tipados (`DrawingConfig`, `ColorTheme`, `LabelItem`, `DimensionItem`, `Camera3DConfig`) e `DashboardSettings` |
+| **Dashboard UI (100% Python)** | **Dash >= 3.0** + **`dash-bootstrap-components`** + **Plotly** | App multipage (`dash.register_page`), shell com sidebar/topbar, gráficos 3D/2D interativos com annotations editáveis/arrastáveis e `dcc.Download` |
+| **Cliente Dashboard → API** | **httpx** | `GeoViewApi` (espelhando `HubApi` do `moda-hub`), mantendo o dashboard desacoplado de ROOT/filesystem |
+| **Servidor WSGI do Dashboard** | **Waitress** (ou dev server do Dash) | Mesmo padrão de produção do `moda-hub` |
+| **CLI & Terminal** | **Typer** + **Rich** | `geoview.py -i <geo.json> [-e <HIT|ESD.root>] [--export-pdf ...]` |
+| **Impressão 100% Vetorial** | **Matplotlib (`Agg`)** | Exportação PDF/SVG/PNG 600 DPI 1:1 para `R-Z`, `X-Y` e `3D` |
 
 ---
 
-## 3. Arquitetura Modular (`visualizer/` na Raiz, 100% `snake_case`)
+## 2. Estrutura de Diretórios (`visualizer/` na Raiz, 100% `snake_case`)
 
-Separamos o pacote em **4 submódulos coesos** (domínio/modelos, visualização, impressão/exportação e servidor/UI), registrado no `CMakeLists.txt` raiz via `add_subdirectory( visualizer )`:
+Espelhando diretamente `moda-hub/src/moda_hub/`:
 
 ```text
 visualizer/
-├── CMakeLists.txt                       # Instala módulo 'visualizer' e CLI 'geoview.py'
+├── CMakeLists.txt                              # Instala módulo 'visualizer' e CLI 'geoview.py'
 ├── README.md
-├── python/
-│   ├── __init__.py                      # API pública: launch_visualizer, export_pdf, load_geometry
-│   ├── core/                            # [Módulo 1] Domínio, carregamento JSON e schemas Pydantic
-│   │   ├── __init__.py
-│   │   ├── models.py                    # DrawingConfig, ColorTheme, LabelItem, DimensionItem, SliceConfig
-│   │   ├── geometry_loader.py           # Carrega JSON, agrupa subsistemas (EMB, TILE, EMEC, HEC, FCAL, DM)
-│   │   └── color_palettes.py            # Presets (atlas_classic, paper_clean, grayscale, dark)
-│   ├── viewer/                          # [Módulo 2] Preparação de dados para vistas 3D e 2D
-│   │   ├── __init__.py
-│   │   ├── scene_3d.py                  # Prepara malhas/metadados para Three.js (incluindo Polycone e Solenoid)
-│   │   └── scene_2d.py                  # Calcula projeções R-Z e X-Y, âncoras e auto-layout de labels/cotas
-│   ├── exporter/                        # [Módulo 3] Impressão vetorial (PDF / SVG / PNG) e CAD
-│   │   ├── __init__.py
-│   │   ├── pdf_exporter.py              # Renderização 100% vetorial 1:1 a partir de DrawingConfig
-│   │   └── cad_reader.py                # Leitura CAD/ROOT opcional
-│   └── web_app/                         # [Módulo 4] FastAPI + Dash + Uvicorn
-│       ├── __init__.py
-│       ├── api.py                       # Rotas REST FastAPI (/api/geometry, /api/export_pdf, /api/layout)
-│       ├── dash_app.py                  # Interface Dash (abas, painéis de cor/anotações, callbacks)
-│       └── server.py                    # launch_visualizer() montando FastAPI + Dash + static web/
-├── web/                                 # Assets frontend (Three.js + Editor SVG 2D)
-│   ├── index.html
-│   ├── css/
-│   │   └── visualizer.css
-│   └── js/
-│       ├── visualizer_3d.js             # Engine WebGL Three.js
-│       ├── drawing_2d.js                # Editor SVG 2D (R-Z / X-Y) com drag-and-drop de textos e cotas
-│       ├── color_manager.js             # Sincronização de cores por grupo e individual
-│       ├── grid_inspector.js            # Inspeção de células no 3D
-│       └── controls.js                  # Ponte UI <-> FastAPI
 ├── scripts/
-│   └── geoview.py                       # [Módulo 5] CLI Typer + Rich (instalada em build/scripts/geoview.py)
+│   └── geoview.py                              # CLI Typer + Rich (sobe API + Dashboard ou exporta PDF)
+├── python/
+│   ├── __init__.py                             # API pública: launch_visualizer, export_vector_pdf
+│   ├── domain/                                 # [Camada 1] Modelos puros e contratos Pydantic (zero I/O)
+│   │   ├── __init__.py
+│   │   ├── geometry.py                         # VolumeBounds, SubsystemGroup, classify_volume_group
+│   │   ├── drawing.py                          # DrawingConfig, ColorTheme, LabelItem, DimensionItem, Camera3DConfig
+│   │   ├── event.py                            # EventCell, EventSeed, EventPayload
+│   │   └── palettes.py                         # COLOR_PRESETS (atlas_classic, paper_clean, grayscale, dark)
+│   ├── application/                            # [Camada 2] Casos de uso e serviços
+│   │   ├── __init__.py
+│   │   ├── geometry_service.py                 # Carrega JSON de geometria + agrupa subsistemas
+│   │   ├── event_service.py                    # Lê HIT/ESD ROOT (CollectionTree via liblorenzetti)
+│   │   ├── drawing_service.py                  # Auto-layout inicial de labels e cotas R-Z / X-Y
+│   │   └── export_service.py                   # Motor PDF/SVG/PNG 100% vetorial (R-Z, X-Y, 3D + LaTeX)
+│   └── interfaces/                             # [Camada 3] Adaptadores de entrada (API + Dashboard Dash)
+│       ├── __init__.py
+│       ├── api/                                # FastAPI (igual a moda_hub/interfaces/api/)
+│       │   ├── __init__.py
+│       │   ├── app.py                          # create_api_app()
+│       │   ├── schemas.py                      # Schemas de request/response
+│       │   └── routers/
+│       │       ├── __init__.py
+│       │       ├── geometry.py                 # GET /api/geometry, GET /api/scene/2d
+│       │       ├── events.py                   # GET /api/events/info, GET /api/events/{idx}
+│       │       ├── export.py                   # POST /api/export (retorna PDF/SVG/PNG)
+│       │       └── layouts.py                  # POST /api/layouts/save, GET /api/layouts/load
+│       └── dashboard/                          # Dash Multipage (igual a moda_hub/interfaces/dashboard/)
+│           ├── __init__.py
+│           ├── app.py                          # create_dash_app(): shell com _sidebar(), _topbar(), page_container
+│           ├── settings.py                     # DashboardSettings(BaseSettings, env_prefix="GEOVIEW_")
+│           ├── api_client.py                   # GeoViewApi (httpx -> FastAPI)
+│           ├── components.py                   # Componentes dbc reutilizáveis (color_card, export_modal, event_bar)
+│           ├── figures_3d.py                   # go.Figure 3D (Mesh3d + grade eta/phi + células 3D + câmera)
+│           ├── figures_2d.py                   # go.Figure 2D R-Z e X-Y (polígonos + setores + grade + colorbar + labels editáveis)
+│           ├── assets/
+│           │   └── geoview.css                 # Tema visual (espelhando moda.css)
+│           └── pages/                          # Páginas registradas com dash.register_page(...)
+│               ├── __init__.py
+│               ├── view_3d.py                  # path="/",       order=0, icon="box"
+│               ├── view_rz.py                  # path="/rz",     order=1, icon="arrows-expand"
+│               ├── view_xy.py                  # path="/xy",     order=2, icon="bullseye"
+│               ├── colors.py                   # path="/colors", order=3, icon="palette"
+│               └── events.py                   # path="/events", order=4, icon="activity"
 └── tests/
-    ├── test_models_and_loader.py
-    ├── test_pdf_exporter.py
-    └── test_api_and_server.py
+    ├── test_domain_and_services.py
+    ├── test_api_routers.py
+    └── test_dashboard_figures.py
 ```
 
 ---
 
-## 4. Contratos de Código: Entradas e Saídas por Módulo
+## 3. Organização das Janelas e Páginas (Padrão `moda-hub`)
 
-### 4.1. `core/models.py` (Pydantic — Contrato Único entre UI, API e PDF)
-
-```python
-from typing import Dict, List, Literal, Optional, Tuple
-from pydantic import BaseModel, Field
-
-class ColorTheme(BaseModel):
-    preset: str = "atlas_classic"
-    groups: Dict[str, str] = Field(default_factory=dict)    # ex.: {"TILE": "#D95F02", "EMB": "#1B9E77"}
-    volumes: Dict[str, str] = Field(default_factory=dict)   # ex.: {"DM::Solenoid": "#E6AB02"}
-    opacities: Dict[str, float] = Field(default_factory=dict)
-
-class LabelItem(BaseModel):
-    id: str
-    text: str
-    volume_name: Optional[str] = None
-    anchor_x: float                 # Posição no detector (mm) para a ponta da leader line
-    anchor_y: float
-    x: float                        # Posição (mm) ajustada pelo usuário com o mouse
-    y: float
-    fontsize: float = 10.0
-    color: str = "#111111"
-    bold: bool = False
-    rotation: float = 0.0
-    show_leader: bool = True
-    visible: bool = True
-
-class DimensionItem(BaseModel):
-    id: str
-    kind: Literal["radial", "longitudinal", "free"]
-    x1: float
-    y1: float
-    x2: float
-    y2: float
-    text: str                       # ex.: "R = 1500–1980 mm" ou "Z = 6800 mm"
-    text_x: float                   # Posição do texto da cota (arrastável com o mouse)
-    text_y: float
-    fontsize: float = 9.0
-    visible: bool = True
-
-class Camera3DConfig(BaseModel):
-    position: Tuple[float, float, float] = (8000.0, 5000.0, 9000.0)
-    target: Tuple[float, float, float] = (0.0, 0.0, 0.0)
-    up: Tuple[float, float, float] = (0.0, 1.0, 0.0)
-    fov: float = 45.0
-    wedge_angle: float = 270.0      # Corte em phi (graus)
-    axial_cut: bool = False         # Corte axial Z > 0
-    global_opacity: float = 0.85
-
-class DrawingConfig(BaseModel):
-    view: Literal["3d", "rz", "xy"] = "rz"
-    symmetry: Literal["quadrant", "upper_half", "full"] = "upper_half"
-    z_slice_mm: float = 0.0         # Usado na vista transversal X-Y (ex.: 0 = barril, 4000 = endcap)
-    camera_3d: Optional[Camera3DConfig] = None  # Posição/direção exata da câmera na View 3D
-    figsize: Tuple[float, float] = (14.0, 8.0)
-    show_eta_rays: bool = True
-    eta_values: List[float] = Field(default_factory=lambda: [0.0, 0.8, 1.4, 2.5, 3.2, 4.9])
-    show_cells: bool = False
-    show_legend: bool = True
-    show_magfield: bool = True
-    colors: ColorTheme = Field(default_factory=ColorTheme)
-    hidden_volumes: List[str] = Field(default_factory=list)
-    labels: List[LabelItem] = Field(default_factory=list)
-    dimensions: List[DimensionItem] = Field(default_factory=list)
-    output_format: Literal["pdf", "svg", "png"] = "pdf"
-```
-
-### 4.2. `web_app/api.py` (FastAPI — Endpoints, Entradas e Saídas)
-
-| Endpoint | Entrada | Saída | Descrição |
-|---|---|---|---|
-| `GET /api/geometry` | — | JSON (`metadata`, `volumes`, `groups`, `default_colors`) | Geometria carregada com volumes agrupados por subsistema |
-| `GET /api/scene/2d?view=rz` | `view` (`rz` \| `xy`), `z_slice_mm` | `DrawingConfig` JSON | Projeção 2D inicial com labels e cotas posicionados automaticamente |
-| `POST /api/export_pdf` | `DrawingConfig` (JSON no body) | `application/pdf` (ou `image/svg+xml` / `image/png`) | Renderiza 1:1 via `pdf_exporter.py` e faz download imediato |
-| `POST /api/layout/save` | `DrawingConfig` + `filepath` | `{"status": "ok", "path": "..."}` | Salva cores + posições de textos/cotas em JSON reutilizável |
-| `GET /api/layout/load?path=...` | `path` | `DrawingConfig` JSON | Carrega layout salvo anteriormente |
-
-### 4.3. `exporter/pdf_exporter.py` (Módulo de Impressão Vetorial)
-
-- **Entrada:** `geometry: Dict[str, Any]` + `config: DrawingConfig` + `output_path: str`.
-- **Saída:** Arquivo PDF/SVG 100% vetorial (ou PNG 600 DPI) com:
-  - Polígonos exatos de tubos e `G4Polycone` com as cores de `config.colors` (resolução: `volumes[name]` > `groups[group]` > preset).
-  - Volumes em `config.hidden_volumes` omitidos.
-  - Cada `LabelItem` visível desenhado exatamente em `(label.x, label.y)`, com *leader line* (`annotate` com `arrowprops`) apontando para `(label.anchor_x, label.anchor_y)` quando `show_leader=True`.
-  - Cada `DimensionItem` visível desenhado como seta dupla `↔` entre `(x1, y1)` e `(x2, y2)` com texto em `(text_x, text_y)`.
-  - Raios de $\eta$ tracejados, eixo do feixe, legenda opcional e destaque opcional do `DM::Solenoid` (`2.0 T`).
-  - **Projeção 3D Vetorial (`view="3d"`):** recebe `config.camera_3d` (`position`, `target`, `up`, `fov`, `wedge_angle`, `axial_cut`) capturado diretamente da câmera ativa do Three.js e projeta os polígonos 3D dos volumes (com ordenação de profundidade / *painter's algorithm* e `PolyCollection` no Matplotlib `Agg`) em **PDF/SVG 100% vetorial** na direção e posição exatas escolhidas pelo usuário.
-
-### 4.4. `scripts/geoview.py` (CLI com Typer + Rich)
-
-```python
-@app.command()
-def main(
-    input_file: Annotated[Path, typer.Option("-i", "--input", help="Geometry JSON file")],
-    port: Annotated[int, typer.Option("-p", "--port", help="Server port")] = 8080,
-    no_browser: Annotated[bool, typer.Option("--no-browser", help="Do not open browser")] = False,
-    export_pdf: Annotated[Optional[Path], typer.Option("--export-pdf", help="Export vector PDF and exit")] = None,
-    view: Annotated[str, typer.Option("--view", help="2D view: 'rz' or 'xy'")] = "rz",
-    layout: Annotated[Optional[Path], typer.Option("--layout", help="Optional DrawingConfig JSON")] = None,
-) -> None: ...
-```
-- **Saída no terminal (Rich):** imprime tabela compacta do detector carregado (nome, nº de samplings, nº de dead materials, solenoide) e URL `http://127.0.0.1:<port>` (ou caminho do PDF gerado).
-- **Integração nos `*Cfg.py`:** `GalticCfg_v1.py`, `GalticCfg_v2.py` e `AtlasCfg.py` recebem `--view` e `--port 8080` no `__main__`, chamando `launch_visualizer(args.output, port=args.port)` após gerar o JSON.
-
----
-
-## 5. Organização da Interface Gráfica e Janelas (Views)
-
-### 5.1. Estrutura Visual da Janela Principal
-
-A interface ocupa `100vw × 100vh` (sem scroll na página inteira), dividida em **4 regiões fixas** + **2 overlays contextuais** (Inspector Card e Modal de Exportação):
-
-```mermaid
-flowchart TD
-    Win["Janela Principal (100vw x 100vh)"]
-    Win --> Top["1. Barra Superior Global (48px)"]
-    Win --> Body["2. Área de Trabalho (Flex Row)"]
-    Win --> Status["3. Barra de Status Inferior (28px)"]
-    Win --> Modals["4. Overlays / Modais"]
-
-    Top --> Tabs["Abas: 3D WebGL | 2D R-Z | 2D X-Y"]
-    Top --> Actions["Ações: Salvar Layout | Carregar | Exportar PDF"]
-
-    Body --> Sidebar["Painel Lateral Esquerdo (320px, recolhível)"]
-    Body --> Viewport["Viewport Central (Flex 1)"]
-
-    Sidebar --> TabColors["Aba: Módulos & Cores"]
-    Sidebar --> TabAnnot["Aba: Anotações & Cotas"]
-    Sidebar --> TabView["Aba: Câmera & Cortes"]
-
-    Viewport --> ViewBar["Toolbar Contextual da View (36px)"]
-    Viewport --> Canvas["Canvas Interativo (Three.js ou SVG 2D)"]
-    Viewport --> Inspector["Card Flutuante: Inspector de Volume/Célula"]
-
-    Modals --> ExportModal["Modal de Exportação (PDF / SVG / PNG)"]
-    Modals --> LabelPopover["Popover Inline de Edição de Texto (Duplo-Clique)"]
-```
+O shell em `interfaces/dashboard/app.py` segue exatamente o padrão `moda-shell` do `moda-hub`:
+- **Sidebar fixa à esquerda (`geoview-sidebar`):** gerada dinamicamente a partir de `dash.page_registry.values()` ordenado por `order`, com ícones Bootstrap (`bi-*`).
+- **Topbar (`geoview-topbar`):** título da página ativa, badge do detector/arquivo carregado, seletor rápido de evento (quando `-e` foi passado) e botão global **`Exportar PDF`**.
+- **Estado compartilhado (`dcc.Store` no shell):**
+  - `store-theme` (`ColorTheme` — cores por grupo/módulo e volumes ocultos, compartilhado entre todas as páginas).
+  - `store-event` (`event_idx`, `min_energy_mev`, `energy_scale`).
+  - `store-layout-rz` / `store-layout-xy` / `store-camera-3d` (posições de labels/cotas e câmera 3D capturadas via `relayoutData`).
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│ [☰] LORENZETTI GEOVIEW │ [3D WebGL] [2D R-Z] [2D X-Y] │ [Salvar] [Carregar] [Export PDF] │ ← Barra Superior (48px)
-├────────────────────────┬─────────────────────────────────────────────────────────────────┤
-│ [Módulos] [Anot.] [Câm]│ Toolbar da View: [Wedge 270°] [Axial] [Reset] [Fatia Z=0mm]     │ ← Toolbar Contextual (36px)
-├────────────────────────┼─────────────────────────────────────────────────────────────────┤
-│ Paleta: [ATLAS     v]  │                                                                 │
-│                        │                                            ┌──────────────────┐ │
-│ ▼ [x][■] EMB           │                                            │ Inspector Card   │ │
-│    [x][■] LAr::PSB     │                                            │ LAr::EMB2        │ │
-│    [x][■] LAr::EMB1    │           CANVAS PRINCIPAL                 │ R: 1596–1926 mm  │ │
-│    [x][■] LAr::EMB2    │        (Three.js 3D ou SVG 2D)             │ Z: ±3165 mm      │ │
-│ ▼ [x][■] TILE          │                                            │ G4_Pb / LAr      │ │
-│    [x][■] Tile::Bar0   │   (Duplo-clique em label abre Popover:     └──────────────────┘ │
-│ ▼ [x][■] EMEC          │    [Texto] [10pt] [B] [Cor] [Leader ✓] [×])                     │
-│ ▼ [x][■] HEC           │                                                                 │
-│ ▼ [x][■] FCAL          │                                                                 │
-│ ▼ [x][■] Dead Mat.     │                                                                 │
-│    [x][■] DM::Solenoid │                                                                 │
-├────────────────────────┴─────────────────────────────────────────────────────────────────┤
-│ Arquivo: galtic_v1_geometry.json │ 27 samplings, 8 DM │ Cursor: R=1720mm Z=450mm η=0.26  │ ← Barra de Status (28px)
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+│ LORENZETTI   │  View 2D Longitudinal (R-Z)   │ GALTIC v1 │ [◀ Evt 0/4 ▶] │ [Export PDF]  │ ← Topbar
+├──────────────┼───────────────────────────────────────────────────────────────────────────┤
+│ ▣ 3D View    │  [Simetria: Metade Sup v] [x Grade η×φ] [x Raios η] [+ Texto] [Reset]     │
+│ ↔ 2D R-Z   ◄ │ ┌───────────────────────────────────────────────────────────┬───────────┐ │
+│ ◎ 2D X-Y     │ │                                                           │ Energy    │ │
+│ ◈ Cores      │ │             dcc.Graph (Plotly Interativo)                 │ █ 37 GeV  │ │
+│ ∿ Eventos    │ │                                                           │ █ 1.4 GeV │ │
+│              │ │  • Arrastar qualquer texto/cota diretamente com o mouse   │ █ 50 MeV  │ │
+│              │ │    (config={"editable": True, "edits": ...})              │           │ │
+│              │ │  • Clique no texto para editar inline                     │           │ │
+│              │ │  • Zoom / Pan nativo + botão Download PDF 1:1             │           │ │
+│              │ └───────────────────────────────────────────────────────────┴───────────┘ │
+└──────────────┴───────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Painel Lateral Recolhível (`[☰]`):** pode ser recolhido com um clique para expandir o canvas em tela cheia durante ajustes finos de enquadramento 3D ou posicionamento de textos no 2D.
-- **Barra de Status Inferior:** exibe em tempo real o arquivo carregado, contagem de volumes, coordenadas do cursor `(R, Z, η)` na View 2D ou posição da câmera `(X, Y, Z)` na View 3D, e dica rápida de atalhos (`Setas: Pan | Shift+Setas: Orbitar | Del: Remover`).
-- **Modal de Exportação (`[Exportar PDF]`):** janela flutuante com preview dos parâmetros antes do download:
-  - **Fonte:** View ativa (`3D atual`, `2D R-Z` ou `2D X-Y`)
-  - **Formato:** `PDF (Vetorial)` | `SVG (Editável)` | `PNG (600 DPI)`
-  - **Tamanho da folha:** `14×8 in (Widescreen)` | `A4 Landscape` | `Coluna de Artigo (8.5×5 in)` | `Personalizado`
-  - **Fundo:** `Branco (Artigo)` | `Transparente` | `Escuro`
-  - Botão **`Gerar e Baixar`** (chama `POST /api/export_pdf`).
+### Detalhamento das 5 Páginas (`pages/`)
 
-### 5.2. Barra Superior Global (sempre visível)
-- **Seletor de View (Abas):** `[ 3D WebGL ]` | `[ 2D Longitudinal (R-Z) ]` | `[ 2D Transversal (X-Y) ]`
-- **Ações de Projeto:** `[ Salvar Layout JSON ]` | `[ Carregar Layout JSON ]` | `[ Exportar PDF / SVG ]`
-
-### Painel Lateral Esquerdo (Compartilhado entre as 3 Views)
-1. **Aba `Módulos & Cores`:**
-   - Seletor de **Preset de Cores** (*ATLAS Classic*, *Paper Clean*, *Grayscale*, *Dark*).
-   - Árvore hierárquica por grupo (`EMB`, `EMEC`, `TILE`, `HEC`, `FCAL`, `Solenoid`, `Cryostat`, `Cracks`):
-     - Checkbox de visibilidade do grupo + **Color Picker do grupo** (altera todos os módulos do grupo instantaneamente).
-     - Ao expandir o grupo: checkbox + **Color Picker individual** + slider de opacidade por volume.
-2. **Aba `Anotações & Cotas` (ativa nas Views 2D):**
-   - Toggles globais: `Nomes`, `Cotas R`, `Cotas Z`, `Raios η`, `Grade de células`, `Legenda`, `Campo Solenoid`.
-   - Botões: **`+ Texto Livre`**, **`+ Cota R/Z`**, **`Resetar Posições`**.
-   - Lista de anotações ativas com botões rápidos `[👁 Mostrar/Ocultar]`, `[✎ Editar]` e `[🗑 Remover]`.
-
-### View 1 — `3D WebGL` (Three.js)
-- **Controles:** slider de corte em $\phi$ (*Wedge* `0°–360°`), toggle de corte axial ($Z > 0$), opacidade global, câmeras rápidas (`Perspectiva`, `Frontal X-Y`, `Lateral R-Z`, `Topo`), grade e eixos.
-- **Interação (Mouse + Teclado):**
-  - Mouse: rotação, zoom (scroll), pan (botão direito) + clique em qualquer volume exibe card flutuante com `Rmin/Rmax`, `Z`, `Material`, `Δη × Δφ`, `Noise` e `MagneticField`.
-  - **Teclado (Setas `↑` `↓` `←` `→`):** deslocamento lateral (esquerda/direita) e vertical (cima/baixo) da câmera (`pan`); `Shift + setas` para orbitar; `+`/`-` para zoom; `R` para resetar a câmera.
-- **Exportação PDF Vetorial da View 3D:** o botão `Exportar PDF` captura automaticamente `(position, target, up, fov, wedge_angle, axial_cut)` da câmera atual e envia em `DrawingConfig(view="3d", camera_3d=...)` para `POST /api/export_pdf`, gerando o PDF vetorial exatamente no ângulo e enquadramento visíveis na tela.
-
-### View 2 — `2D Longitudinal (R-Z)` (Editor SVG Interativo)
-- **Controles da barra da view:** simetria (`Quadrante` / `Metade Superior` / `Completo`), lista de raios $\eta$, tamanho da página (`14×8 in`, `A4 Landscape`, `Coluna de Artigo`).
-- **Interação com o mouse e teclado no canvas:**
-  - **Arrastar (`mousedown` + `mousemove`):** move livremente qualquer nome de módulo, cota dimensional ou legenda; a *leader line* acompanha automaticamente até a âncora no volume.
-  - **Setas do teclado (`↑` `↓` `←` `→`):** faz *pan* lateral/vertical no desenho (ou, quando um texto/cota está selecionado, ajusta sua posição em passo fino para alinhamento preciso).
-  - **Duplo-clique no texto:** abre popover inline para editar texto, fonte (`pt`), negrito, cor, rotação (`0°`/`90°`) e toggle de *leader line*.
-  - **Tecla `Delete` ou ícone `×`:** remove o texto/cota selecionado.
-  - **Scroll / Arraste no fundo:** zoom e pan do desenho técnico.
-
-### View 3 — `2D Transversal / Lateral (X-Y / R-φ)` (Editor SVG Interativo)
-- **Controles da barra da view:** **slider de fatia $Z$** (`-6500 mm` a `+6500 mm`, com atalhos `Barril Z=0`, `Crack Z=3400`, `EMEC Z=3900`, `HEC Z=4500`, `FCAL Z=4900`) — exibe automaticamente apenas os volumes que intersectam o plano $Z$ escolhido!
-- **Interação:** mesma engine de drag-and-drop de labels, cotas radiais ($R_{\min}, R_{\max}$) e exportação 1:1 para PDF/SVG.
+1. **`pages/view_3d.py` (`path="/"`, `icon="box"`):**
+   - `dcc.Graph` com `go.Mesh3d` (cilindros e `G4Polycone`), transparência configurável (`opacity` slider `5%–100%`), corte `Wedge` (`15°–360°`), corte axial (`Z > 0`), grade $(\eta, \phi)$ via `go.Scatter3d`, células de evento `HIT`/`ESD` pintadas em 3D com colorbar, botão **`Alinhar Horizontal`** e captura de `relayoutData["scene.camera"]` para exportação PDF vetorial 3D.
+2. **`pages/view_rz.py` (`path="/rz"`, `icon="arrows-expand"`):**
+   - Corte longitudinal $R\text{-}Z$ com simetria (`Quadrante` / `Metade Superior` / `Completo`), grade de células (barril + forward sem excesso de granularidade), pintura de células com clip estrito aos limites da geometria + colorbar, raios de $\eta$, destaque do `DM::Solenoid`, e **annotations editáveis/arrastáveis nativamente pelo mouse** (`editable: True`).
+3. **`pages/view_xy.py` (`path="/xy"`, `icon="bullseye"`):**
+   - Corte transversal $X\text{-}Y$ com slider de fatia $Z$ (`Barril 0`, `EMEC 3900`, `HEC 4500`, `FCAL 4900`), setores anulares exatos das células energizadas + colorbar e annotations arrastáveis.
+4. **`pages/colors.py` (`path="/colors"`, `icon="palette"`):**
+   - Seletor de preset (`atlas_classic`, `paper_clean`, `grayscale`, `dark`), `dbc.Card` por grupo (`EMB`, `EMEC`, `TILE`, `HEC`, `FCAL`, `Solenoid`, `Cryostat`, `Cracks`) com color picker do grupo, toggle de visibilidade e color picker individual por volume — atualizando `store-theme` instantaneamente.
+5. **`pages/events.py` (`path="/events"`, `icon="activity"`):**
+   - Seletor de evento (`◀`/`▶`), limiar `E > MeV`, escala (`Log`/`Linear`), tabela resumo das células mais energéticas e `Seeds` do evento.
 
 ---
 
-## 6. Melhorias Adicionais Propostas
+## 4. Exemplo de Código (Padrão `moda-hub`)
 
-1. **Multi-formato na Impressão (`PDF`, `SVG`, `PNG 600 DPI`):** além do PDF vetorial para LaTeX/artigos, exportar SVG editável (Inkscape/Illustrator) e PNG em alta resolução para slides.
-2. **Auto-layout anti-sobreposição na inicialização:** ao abrir a View 2D pela primeira vez (ou clicar em `Resetar Posições`), distribuir automaticamente os labels em colunas externas ordenadas por $R$ e $Z$ com *leader lines* limpas, servindo como ponto de partida já legível antes do ajuste fino com o mouse.
-3. **Destaque físico do Solenoide (`DM::Solenoid`):** exibir opcionalmente o contorno da zona de campo magnético (`FieldRMax`, `FieldZMax`, $B_z = 2.0\text{ T}$) na vista $R\text{-}Z$.
-4. **Modo Comparação (*Diff* de Geometrias, futuro):** carregar dois JSONs lado a lado (ex.: `galtic_v1` vs `galtic_v2` ou `GALTIC` vs `ATLAS`) para inspeção visual de envelopes e overlaps.
+### `interfaces/dashboard/app.py`
+```python
+import dash
+import dash_bootstrap_components as dbc
+from dash import Dash, dcc, html
+
+def create_dash_app(api_url: str) -> Dash:
+    app = Dash(
+        __name__,
+        use_pages=True,
+        pages_folder="pages",
+        external_stylesheets=[dbc.themes.DARKLY, dbc.icons.BOOTSTRAP],
+        suppress_callback_exceptions=True,
+    )
+    app.layout = html.Div(
+        [
+            dcc.Location(id="url"),
+            dcc.Store(id="store-api-url", data=api_url),
+            dcc.Store(id="store-theme", storage_type="session"),
+            dcc.Store(id="store-event", storage_type="session", data={"idx": 0, "min_e": 50.0}),
+            dcc.Download(id="download-pdf"),
+            _sidebar(),
+            html.Div([_topbar(), html.Main(dash.page_container, className="geoview-main")], className="geoview-content"),
+        ],
+        className="geoview-shell",
+    )
+    return app
+```
+
+### `interfaces/dashboard/pages/view_rz.py` (Annotations Arrastáveis Nativas)
+```python
+dash.register_page(__name__, path="/rz", name="2D Longitudinal (R-Z)", order=1, icon="arrows-expand")
+
+def layout(**_: object) -> html.Div:
+    return html.Div([
+        dcc.Graph(
+            id="graph-rz",
+            config={
+                "editable": True,
+                "edits": {"annotationPosition": True, "annotationText": True, "annotationTail": True},
+                "displaylogo": False,
+            },
+            style={"height": "calc(100vh - 120px)"},
+        )
+    ])
+```
 
 ---
 
-## 7. Plano de Implementação em Fases
+## 5. Plano de Migração
 
-| Fase | Escopo | Validação |
-|---|---|---|
-| **Fase 1** | Criar pacote `visualizer/` modular na raiz (`snake_case`), desacoplar `GeoKernel`, criar CLI `geoview.py` (Typer + Rich) e `--view` nos `*Cfg.py` | `cmake .. && make`, testes unitários, `geoview.py -i ... --export-pdf` |
-| **Fase 2** | Implementar `color_palettes.py` + `color_manager.js` + painel Dash/Web de cores por grupo e por módulo sincronizado 3D/2D/PDF | Testes de tema + verificação visual |
-| **Fase 3** | Implementar `scene_2d.py` + `drawing_2d.js` (Vistas $R\text{-}Z$ e $X\text{-}Y$ com drag-and-drop, add/remove/edit de labels e cotas) + `POST /api/export_pdf` 1:1 + salvar/carregar layout JSON | Testes de API/PDF + verificação E2E do PDF gerado |
+| Fase | Escopo |
+|---|---|
+| **Fase 1** | Reorganizar `visualizer/python/` em `domain/`, `application/`, `interfaces/api/` e `interfaces/dashboard/` (reaproveitando 100% da lógica já validada de `geometry_loader`, `event_loader` e `pdf_exporter`). |
+| **Fase 2** | Implementar `interfaces/dashboard/` (`app.py`, `api_client.py`, `figures_3d.py`, `figures_2d.py` e as 5 páginas `pages/*.py`) + `geoview.py` subindo API + Dashboard. |
+| **Fase 3** | Remover a antiga pasta `visualizer/web/` (JS manual) e validar todos os testes (`test_domain_and_services.py`, `test_api_routers.py`, `test_dashboard_figures.py`). |

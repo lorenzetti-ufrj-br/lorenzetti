@@ -244,6 +244,7 @@ class ComponentAccumulator(Configurable):
         # Persist detector & simulation metadata inside the merged ROOT file (Metadata/)
         try:
             from datetime import datetime
+            from GaugiKernel import ConfigFlags
             from GaugiKernel.Metadata import write_root_metadata
             from magfield import MagFieldFlags
 
@@ -258,6 +259,7 @@ class ComponentAccumulator(Configurable):
                 "Version": det_ver,
                 "GeometryFile": geo_file,
                 "MagneticField": MagFieldFlags.resolved_mode().value,
+                "Flags": ConfigFlags.to_dict(),
                 "Provenance": [
                     {
                         "step": "G4Kernel.ComponentAccumulator",
