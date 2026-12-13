@@ -108,5 +108,10 @@ class Pool( Logger ):
     for fname in self.__outputs:
       command += ' '+fname
     os.system(command)
+    try:
+      from GaugiKernel.Metadata import deduplicate_root_metadata
+      deduplicate_root_metadata(self.__output)
+    except Exception:
+      pass
     for fname in self.__outputs:
       os.system( 'rm -rf '+fname)

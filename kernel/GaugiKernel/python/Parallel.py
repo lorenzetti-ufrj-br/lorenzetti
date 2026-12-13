@@ -218,6 +218,12 @@ def merge_root_files(output_file: Union[str, Path], chunk_files: List[str]) -> N
     ret = os.system(cmd)
     if ret != 0:
         raise RuntimeError(f"hadd failed with exit code {ret}: {cmd}")
+    try:
+        from GaugiKernel.Metadata import deduplicate_root_metadata
+
+        deduplicate_root_metadata(output_str)
+    except Exception:
+        pass
     for f in chunk_files:
         if os.path.exists(f) and f != output_str:
             try:

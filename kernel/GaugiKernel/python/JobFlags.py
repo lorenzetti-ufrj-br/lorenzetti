@@ -5,7 +5,7 @@ Provides the base JobFlags dataclass used across Lorenzetti for unified,
 typed, and serializable configuration and steering flags.
 """
 
-from dataclasses import dataclass, fields, field
+from dataclasses import dataclass, fields, field, MISSING
 from enum import Enum
 from typing import Dict, Any, Type, TypeVar
 import json
@@ -13,6 +13,15 @@ import json
 __all__ = ["JobFlags", "ConfigFlags"]
 
 T = TypeVar("T", bound="JobFlags")
+
+
+def _field_default(f) -> Any:
+    """Returns the declared default value or invokes default_factory for a dataclass field."""
+    if f.default is not MISSING:
+        return f.default
+    if f.default_factory is not MISSING:
+        return f.default_factory()
+    return None
 
 
 def _json_safe(value: Any) -> Any:
@@ -73,8 +82,9 @@ class _ConfigFlagsRegistry:
             cls = self._registry.get(name)
             if cls is None or not isinstance(values, dict):
                 continue
+            valid_keys = {f.name for f in fields(cls)}
             for k, v in values.items():
-                if hasattr(cls, k):
+                if k in valid_keys:
                     setattr(cls, k, v)
 
     def reset_all(self) -> None:
@@ -109,13 +119,21 @@ class JobFlags:
 
     def __init__(self, **kwargs):
         for f in fields(self):
-            val = kwargs.get(f.name, getattr(self.__class__, f.name, f.default))
+            if f.name in kwargs:
+                val = kwargs[f.name]
+            elif hasattr(self.__class__, f.name):
+                val = getattr(self.__class__, f.name)
+            else:
+                val = _field_default(f)
             setattr(self, f.name, val)
 
     @classmethod
     def to_dict(cls) -> Dict[str, Any]:
         """Returns the current flag values as a dictionary."""
-        return {f.name: getattr(cls, f.name) for f in fields(cls)}
+        return {
+            f.name: getattr(cls, f.name) if hasattr(cls, f.name) else _field_default(f)
+            for f in fields(cls)
+        }
 
     @classmethod
     def from_dict(cls: Type[T], data: Dict[str, Any]) -> T:
@@ -128,8 +146,8 @@ class JobFlags:
     def reset(cls) -> None:
         """Resets all class-level attributes to their declared dataclass defaults."""
         for f in fields(cls):
-            if f.default is not field:
-                setattr(cls, f.name, f.default)
+            if f.default is not MISSING or f.default_factory is not MISSING:
+                setattr(cls, f.name, _field_default(f))
 
     @classmethod
     def to_json(cls, indent: int = 2) -> str:
@@ -140,8 +158,9 @@ class JobFlags:
     def from_json(cls, json_str: str) -> None:
         """Updates class-level attributes from a JSON string."""
         data = json.loads(json_str)
+        valid_keys = {f.name for f in fields(cls)}
         for k, v in data.items():
-            if hasattr(cls, k):
+            if k in valid_keys:
                 setattr(cls, k, v)
 
     def __repr__(self) -> str:

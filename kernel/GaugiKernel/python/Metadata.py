@@ -12,12 +12,14 @@ __all__ = [
     "METADATA_DIR",
     "write_root_metadata",
     "read_root_metadata",
+    "deduplicate_root_metadata",
     "write_parquet_metadata",
     "read_parquet_metadata",
     "propagate_metadata",
 ]
 
 METADATA_DIR = "Metadata"
+_SCALAR_TYPES = (str, int, float, bool)
 
 
 def write_root_metadata(filepath: str, metadata: Dict[str, Any]) -> None:
@@ -32,14 +34,24 @@ def write_root_metadata(filepath: str, metadata: Dict[str, Any]) -> None:
     try:
         mdir = f.GetDirectory(METADATA_DIR) or f.mkdir(METADATA_DIR)
         mdir.cd()
-        for key in ("Detector", "Version", "GeometryFile", "MagneticField"):
-            if key in metadata and metadata[key] is not None:
-                ROOT.TNamed(key, str(metadata[key])).Write(key, ROOT.TObject.kOverwrite)
-        ROOT.TNamed("ConfigJSON", json.dumps(metadata, indent=2)).Write(
+        mdir.Delete("*;*")
+        for key, val in metadata.items():
+            if val is not None and isinstance(val, _SCALAR_TYPES):
+                ROOT.TNamed(key, str(val)).Write(key, ROOT.TObject.kOverwrite)
+        ROOT.TNamed("ConfigJSON", json.dumps(metadata, indent=2, default=str)).Write(
             "ConfigJSON", ROOT.TObject.kOverwrite
         )
+        mdir.Purge()
     finally:
         f.Close()
+
+
+def deduplicate_root_metadata(filepath: str) -> Dict[str, Any]:
+    """Rewrites Metadata/ cleanly to eliminate duplicate ROOT cycles left by manual hadd."""
+    meta = read_root_metadata(filepath)
+    if meta:
+        write_root_metadata(filepath, meta)
+    return meta
 
 
 def read_root_metadata(filepath: str) -> Dict[str, Any]:

@@ -242,6 +242,19 @@ class TestConfigFlags(unittest.TestCase):
         with self.assertRaises(AttributeError):
             _ = ConfigFlags.NonExistentFlags
 
+    def test_default_factory_fields(self):
+        # Ensure default_factory fields (e.g. RootStreamAODFlags.CustomRingsShiftEta) serialize cleanly
+        snapshot = ConfigFlags.to_dict()
+        self.assertIn("RootStreamAODFlags", snapshot)
+        self.assertEqual(snapshot["RootStreamAODFlags"]["CustomRingsShiftEta"], [0])
+        self.assertEqual(snapshot["RootStreamAODFlags"]["CustomRingsShiftPhi"], [0])
+
+        ConfigFlags.from_dict({"RootStreamAODFlags": {"CustomRingsShiftEta": [-1, 1]}})
+        self.assertEqual(RootStreamAODFlags.CustomRingsShiftEta, [-1, 1])
+
+        ConfigFlags.reset_all()
+        self.assertEqual(RootStreamAODFlags.CustomRingsShiftEta, [0])
+
 
 if __name__ == "__main__":
     unittest.main()

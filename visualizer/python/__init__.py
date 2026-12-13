@@ -1,35 +1,13 @@
-"""
-visualizer - Interactive 3D WebGL & 2D Technical Drawing Visualizer for Lorenzetti.
-"""
+"""Lorenzetti GeoView — Standalone Detector Visualizer & Vector PDF Exporter."""
 
-from visualizer.core.models import (
-    Camera3DConfig,
-    ColorTheme,
-    DimensionItem,
-    DrawingConfig,
-    LabelItem,
-    SliceConfig,
-)
-from visualizer.core.geometry_loader import load_geometry, classify_volume_group
-from visualizer.core.color_palettes import COLOR_PRESETS, resolve_volume_color
-from visualizer.exporter.pdf_exporter import VectorPdfExporter, export_vector_pdf
-from visualizer.exporter.cad_reader import CadReader
-from visualizer.web_app.server import launch_visualizer, create_app
+from visualizer.application import DrawingService, EventService, ExportService, GeometryService
+from visualizer.interfaces.launcher import export_vector_pdf, launch_visualizer
 
 __all__ = [
-    "Camera3DConfig",
-    "ColorTheme",
-    "DimensionItem",
-    "DrawingConfig",
-    "LabelItem",
-    "SliceConfig",
-    "COLOR_PRESETS",
-    "resolve_volume_color",
-    "load_geometry",
-    "classify_volume_group",
-    "VectorPdfExporter",
-    "export_vector_pdf",
-    "CadReader",
+    "GeometryService",
+    "EventService",
+    "DrawingService",
+    "ExportService",
     "launch_visualizer",
-    "create_app",
+    "export_vector_pdf",
 ]

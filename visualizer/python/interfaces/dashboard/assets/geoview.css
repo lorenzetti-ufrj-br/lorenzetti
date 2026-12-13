@@ -1,0 +1,277 @@
+/* Lorenzetti GeoView Dashboard — Design System aligned with moda-hub (moda.css).
+   All colors use CSS custom properties supporting light and dark themes. */
+
+:root,
+[data-bs-theme="light"] {
+  --color-primary: #0E2942;
+  --color-secondary: #00A3E0;
+  --color-accent: var(--color-primary);
+  --bg-main: #F7FAFC;
+  --bg-card: #FFFFFF;
+  --bg-white: #FFFFFF;
+  --border-light: #DEE2E6;
+  --text-main: #212529;
+  --text-muted: #495057;
+  --shadow-soft: 0 2px 8px rgba(14, 41, 66, .08);
+  --variant-one: #7750d8;
+}
+
+[data-bs-theme="dark"] {
+  --color-primary: #001C33;
+  --color-secondary: #13B6F0;
+  --color-accent: var(--color-secondary);
+  --bg-main: #001C33;
+  --bg-card: #0E2942;
+  --bg-white: #FFFFFF;
+  --border-light: #223548;
+  --text-main: #EAF0F6;
+  --text-muted: #93A2B2;
+  --shadow-soft: 0 4px 12px rgba(0, 0, 0, .35);
+  --variant-one: #7750d8;
+  --bs-body-bg: #001C33;
+}
+
+:root {
+  --color-success: #1FA971;
+  --color-warning: #F4B740;
+  --color-danger: #D64545;
+  --color-success-soft: color-mix(in srgb, var(--color-success) 15%, transparent);
+  --color-warning-soft: color-mix(in srgb, var(--color-warning) 15%, transparent);
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) 15%, transparent);
+  --color-secondary-soft: color-mix(in srgb, var(--color-secondary) 15%, transparent);
+  --sidebar-width: 200px;
+  --topbar-height: 80px;
+  --sidebar-grad-start: #0E2942;
+  --sidebar-grad-end: #001C33;
+  --nav-active-start: #1677ff;
+  --nav-active-end: #0d6efd;
+  --nav-active-shadow: color-mix(in srgb, var(--nav-active-end) 40%, transparent);
+  --on-brand: #FFFFFF;
+  --on-brand-muted: color-mix(in srgb, var(--on-brand) 75%, transparent);
+  --radius-card: 12px;
+}
+
+body {
+  background: var(--bg-main);
+  color: var(--text-main);
+  margin: 0;
+}
+
+/* ---- Shell ---- */
+.geoview-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-width);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem .75rem;
+  background: linear-gradient(180deg, var(--sidebar-grad-start), var(--sidebar-grad-end));
+  color: var(--on-brand);
+  z-index: 1050;
+}
+
+.sidebar-logo {
+  font-size: 1.65rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: .04em;
+  line-height: 1.1;
+}
+
+.sidebar-subtitle {
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-align: center;
+  color: var(--on-brand-muted);
+  margin-bottom: 1.5rem;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 0 .9rem;
+  border-radius: 10px;
+  color: var(--on-brand-muted);
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  transition: background .2s ease, color .2s ease;
+  margin-bottom: .25rem;
+}
+
+.sidebar-link:hover {
+  color: var(--on-brand);
+  background: color-mix(in srgb, var(--on-brand) 10%, transparent);
+}
+
+.sidebar-link.active {
+  color: var(--on-brand) !important;
+  background: linear-gradient(90deg, var(--nav-active-start), var(--nav-active-end)) !important;
+  box-shadow: 0 4px 10px var(--nav-active-shadow);
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: .75rem;
+  border-top: 1px solid color-mix(in srgb, var(--on-brand) 15%, transparent);
+}
+
+.geoview-topbar {
+  position: fixed;
+  top: 0;
+  left: var(--sidebar-width);
+  right: 0;
+  height: var(--topbar-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.75rem;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-light);
+  box-shadow: var(--shadow-soft);
+  z-index: 1040;
+}
+
+.geoview-topbar-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.geoview-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+}
+
+.geoview-version {
+  font-size: .82rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.bt-theme-mode {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-main);
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.geoview-content {
+  margin-left: var(--sidebar-width);
+  padding: calc(var(--topbar-height) + 1.25rem) 1.5rem 1.75rem;
+  min-height: 100vh;
+}
+
+/* ---- Cards & KPIs ---- */
+.geoview-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  padding: 1rem 1.15rem;
+}
+
+.metric-title {
+  font-size: .78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--text-muted);
+}
+
+.metric-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+.metric-subtitle {
+  font-size: .78rem;
+  color: var(--text-muted);
+}
+
+/* ---- Badges & Alerts ---- */
+.sensor-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: .28rem .68rem;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 600;
+}
+
+.sensor-badge-healthy {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.sensor-badge-warning {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.sensor-badge-critical {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.sensor-badge-neutral {
+  background: var(--color-secondary-soft);
+  color: var(--color-secondary);
+}
+
+.moda-alert {
+  border-radius: var(--radius-card);
+  padding: .85rem 1rem;
+  border-left: 4px solid var(--color-secondary);
+  background: var(--color-secondary-soft);
+  color: var(--text-main);
+}
+
+.moda-alert-success {
+  border-left-color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.moda-alert-warning {
+  border-left-color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
+.moda-alert-danger {
+  border-left-color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  color: var(--text-muted);
+}
+
+.empty-state-icon {
+  font-size: 2.5rem;
+  color: var(--color-secondary);
+  margin-bottom: .75rem;
+  display: block;
+}
+
+.empty-state-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: .35rem;
+}

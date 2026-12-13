@@ -17,3 +17,10 @@ pyarrow
 fastparquet
 typer
 typing_extensions
+dash>=3.0.0
+dash-bootstrap-components>=2.0.0
+plotly>=5.24.0
+fastapi>=0.115.0
+uvicorn>=0.30.0
+httpx>=0.27.0
+pydantic-settings>=2.3.0
