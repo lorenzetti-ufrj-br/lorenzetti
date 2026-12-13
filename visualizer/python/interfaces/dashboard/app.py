@@ -16,6 +16,7 @@ _API_CLIENT: Optional[GeoViewApi] = None
 
 
 def get_api() -> GeoViewApi:
+    """Returns the active GeoViewApi client bound to the Dash application."""
     if _API_CLIENT is None:
         raise RuntimeError("GeoViewApi is not initialized. Call create_dash_app(api) first.")
     return _API_CLIENT
@@ -76,6 +77,7 @@ def _topbar(detector_label: str) -> html.Div:
 
 
 def create_dash_app(api: GeoViewApi) -> Dash:
+    """Creates and configures the Dash 3 multipage application with sidebar, topbar, and stores."""
     global _API_CLIENT
     _API_CLIENT = api
 

@@ -21,6 +21,7 @@ class GeometryService:
         self.reload()
 
     def reload(self) -> None:
+        """Reloads the geometry JSON from disk and rebuilds volumes and subsystem groups."""
         path = Path(self.geometry_path)
         if not path.is_file():
             raise FileNotFoundError(f"Geometry JSON not found: {self.geometry_path}")
@@ -94,23 +95,29 @@ class GeometryService:
 
     @property
     def detector_name(self) -> str:
+        """Returns the detector identifier declared in the geometry JSON."""
         return self._detector_name
 
     @property
     def version(self) -> str:
+        """Returns the geometry version string."""
         return self._version
 
     @property
     def raw(self) -> Dict[str, Any]:
+        """Returns the raw parsed JSON dictionary."""
         return self._raw
 
     def volumes(self) -> List[VolumeBounds]:
+        """Returns a shallow copy of all normalized detector volumes."""
         return list(self._volumes)
 
     def groups(self) -> List[SubsystemGroup]:
+        """Returns a shallow copy of all grouped detector subsystems."""
         return list(self._groups)
 
     def summary(self) -> Dict[str, Any]:
+        """Computes summary KPIs (volume count, group count, R_max, and total L_Z)."""
         rmax = max((v.rmax for v in self._volumes), default=0.0)
         zmax = max((max(abs(v.zmin), abs(v.zmax)) for v in self._volumes), default=0.0)
         return {

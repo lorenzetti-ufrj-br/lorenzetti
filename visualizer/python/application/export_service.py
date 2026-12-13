@@ -33,6 +33,7 @@ class ExportService:
         detector_name: str,
         event: Optional[EventPayload] = None,
     ) -> Tuple[bytes, str]:
+        """Renders the requested view (rz, xy, 3d, or 3-page report) and returns (bytes, mime_type)."""
         figsize = PAGE_SIZES.get(req.page_size, PAGE_SIZES["a4_landscape"])
         buf = BytesIO()
 

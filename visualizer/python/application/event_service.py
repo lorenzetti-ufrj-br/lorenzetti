@@ -16,9 +16,10 @@ class EventService:
             self.load_file(event_file)
 
     def load_file(self, event_file: str) -> Dict[str, Any]:
+        """Loads a HIT or ESD ROOT file and returns its metadata summary."""
         self._event_file = event_file
         try:
-            from visualizer.core.event_loader import EventLoader
+            from visualizer.application.event_loader import EventLoader
 
             self._loader = EventLoader(event_file, self._geometry_raw)
         except Exception:
@@ -27,9 +28,11 @@ class EventService:
 
     @property
     def is_loaded(self) -> bool:
+        """Returns True if a ROOT event file is currently loaded."""
         return self._loader is not None
 
     def info(self) -> Dict[str, Any]:
+        """Returns status, file path, event count, and source type (HIT/ESD)."""
         if not self._loader:
             return {"loaded": False, "file": self._event_file or "", "total_events": 0, "source_type": ""}
         return {
@@ -40,6 +43,7 @@ class EventService:
         }
 
     def get_event(self, event_idx: int, min_energy_mev: float = 50.0) -> EventPayload:
+        """Reads a single event by index, filtering cells below min_energy_mev."""
         if not self._loader:
             return EventPayload(event_idx=event_idx, total_events=0, source_type="")
         raw = self._loader.get_event(event_idx, min_energy_mev=min_energy_mev)
