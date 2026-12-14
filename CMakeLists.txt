@@ -153,6 +153,7 @@ add_subdirectory( reconstruction/reco )
 ## generator package
 
 add_subdirectory( generator/filters )
+add_subdirectory( tests )
 
 
 

@@ -8,6 +8,8 @@ HEPMC_VERSION=3.3.0
 PYTHIA8_VERSION=8313
 SIF_IMAGE=lorenzetti_latest.sif
 DEF_FILE=Singularity.def
+SINGULARITY_TMPDIR ?= /tmp
+SINGULARITY_CACHEDIR ?= /tmp/singularity_cache
 
 .PHONY: all build build_docker build_singularity pull push clean
 
@@ -27,8 +29,11 @@ build: build_docker
 
 # Build Singularity SIF image directly from Singularity.def file
 build_singularity:
-	export SINGULARITY_TMPDIR=/tmp && \
-	export SINGULARITY_CACHEDIR=/tmp/singularity_cache && \
+	mkdir -p ${SINGULARITY_TMPDIR} ${SINGULARITY_CACHEDIR} && \
+	export SINGULARITY_TMPDIR=${SINGULARITY_TMPDIR} && \
+	export SINGULARITY_CACHEDIR=${SINGULARITY_CACHEDIR} && \
+	export APPTAINER_TMPDIR=${SINGULARITY_TMPDIR} && \
+	export APPTAINER_CACHEDIR=${SINGULARITY_CACHEDIR} && \
 	singularity build --fakeroot \
 					  --build-arg ROOT_VERSION=${ROOT_VERSION} \
 					  --build-arg GEANT4_VERSION=${GEANT4_VERSION} \
@@ -39,13 +44,16 @@ build_singularity:
 
 # Pull pre-built image from Docker Hub and convert to SIF
 pull:
-	export SINGULARITY_TMPDIR=/tmp && \
-	export SINGULARITY_CACHEDIR=/tmp/singularity_cache && \
-	singularity pull --tmpdir /tmp docker://${DOCKER_NAMESPACE}/lorenzetti:latest
+	mkdir -p ${SINGULARITY_TMPDIR} ${SINGULARITY_CACHEDIR} && \
+	export SINGULARITY_TMPDIR=${SINGULARITY_TMPDIR} && \
+	export SINGULARITY_CACHEDIR=${SINGULARITY_CACHEDIR} && \
+	export APPTAINER_TMPDIR=${SINGULARITY_TMPDIR} && \
+	export APPTAINER_CACHEDIR=${SINGULARITY_CACHEDIR} && \
+	singularity pull --tmpdir ${SINGULARITY_TMPDIR} docker://${DOCKER_NAMESPACE}/lorenzetti:latest
 
 push:
 	docker push ${DOCKER_NAMESPACE}/lorenzetti:latest
 
 clean:
 	docker system prune -a
-	rm -rf /tmp/singularity_cache
+	rm -rf ${SINGULARITY_CACHEDIR}

@@ -369,13 +369,14 @@ python3 generator/filters/scripts/gen_single.py \
 
 #### Minimum Bias / Pileup Generation (`gen_minbias.py`)
 ```bash
+# Unified MinBias library (1 collision at BCID=0 per event, default):
 python3 generator/filters/scripts/gen_minbias.py \
     -o /data/minbias.root \
     --nov 200 \
     -nw 4 \
-    --pileup-per-bunch-crossing 30.0 \
-    --bc-id-start -21 \
-    --bc-id-end 4
+    --pileup-per-bunch-crossing 1.0 \
+    --bc-id-start 0 \
+    --bc-id-end 0
 ```
 
 #### Running with a Configuration File (`--job-file`)

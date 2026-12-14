@@ -10,24 +10,20 @@ build_sources:
 	cd build && cmake .. && make -j$$(nproc 2>/dev/null || echo 4) && cp ${SETUP_SCRIPT} . && cd ..
 
 test-units:
-	@echo "=== Running Package Unit Tests ==="
-	source build/lzt_setup.sh && python3 -m unittest discover -s kernel/GaugiKernel/tests -p "test_*.py" -v
-	source build/lzt_setup.sh && python3 -m unittest discover -s events/CaloCell/tests -p "test_*.py" -v
-	source build/lzt_setup.sh && python3 -m unittest discover -s events/CaloCluster/tests -p "test_*.py" -v
-	source build/lzt_setup.sh && python3 -m unittest discover -s events/CaloHit/tests -p "test_*.py" -v
-	source build/lzt_setup.sh && python3 -m unittest discover -s events/CaloRings/tests -p "test_*.py" -v
-	source build/lzt_setup.sh && python3 -m unittest discover -s events/Egamma/tests -p "test_*.py" -v
-	source build/lzt_setup.sh && python3 -m unittest discover -s events/EventInfo/tests -p "test_*.py" -v
-	source build/lzt_setup.sh && python3 -m unittest discover -s events/SpacePoint/tests -p "test_*.py" -v
-	source build/lzt_setup.sh && python3 -m unittest discover -s events/TruthParticle/tests -p "test_*.py" -v
+	source build/lzt_setup.sh && run_unit_tests.py
 
-test-integration:
-	@echo "=== Running Root Integration Tests ==="
-	source build/lzt_setup.sh && python3 -m unittest discover -s tests -p "test_*.py" -v
+DETECTOR ?= galtic
+VERSION ?= 2
+NOV ?= 5
 
-test: test-units test-integration
+test-reco:
+	source build/lzt_setup.sh && run_reco_tests.py --detector $(DETECTOR) --version $(VERSION) --nov $(NOV)
 
-.PHONY: all build_sources test test-units test-integration docs doc_clean doc_venv_clean
+test-integration: test-reco
+
+test: test-units test-reco
+
+.PHONY: all build_sources test test-units test-reco test-integration docs doc_clean doc_venv_clean
 
 VENV_DOC = doc/venv_doc
 

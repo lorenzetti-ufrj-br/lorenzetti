@@ -28,9 +28,21 @@ def main(
     run_number: Annotated[int, typer.Option("--run-number", help="The run number.")] = 0,
     output_level: Annotated[str, typer.Option("--output-level", help="The output level messenger.")] = "INFO",
     eta_max: Annotated[float, typer.Option("--eta-max", help="Maximum Eta.")] = 3.2,
-    pileup_per_bunch_crossing: Annotated[float, typer.Option("--pileup-per-bunch-crossing", help="Fixed number of pileup for each bunch crossing.")] = -1.0,
-    bc_id_start: Annotated[int, typer.Option("--bc-id-start", help="The bunch crossing id start.")] = -21,
-    bc_id_end: Annotated[int, typer.Option("--bc-id-end", help="The bunch crossing id end.")] = 4,
+    pileup_per_bunch_crossing: Annotated[
+        float,
+        typer.Option(
+            "--pileup-per-bunch-crossing",
+            help="Fixed number of pileup collisions per bunch crossing (default: 1.0 for unified MinBias library).",
+        ),
+    ] = 1.0,
+    bc_id_start: Annotated[
+        int,
+        typer.Option("--bc-id-start", help="The bunch crossing id start (default: 0 for single-BC MinBias library)."),
+    ] = 0,
+    bc_id_end: Annotated[
+        int,
+        typer.Option("--bc-id-end", help="The bunch crossing id end (default: 0 for single-BC MinBias library)."),
+    ] = 0,
     pileup_file: Annotated[str, typer.Option("--pileup-file", help="The pythia pileup configuration file.")] = PILEUP_FILE,
     pt_min_charged: Annotated[
         float,
@@ -67,6 +79,15 @@ def main(
     """
     Generates minimum bias events using Pythia8 and the Pileup filter.
     """
+    if bc_id_start > bc_id_end:
+        raise typer.BadParameter(
+            f"--bc-id-start ({bc_id_start}) must be less than or equal to --bc-id-end ({bc_id_end})."
+        )
+    if pileup_per_bunch_crossing <= 0.0:
+        raise typer.BadParameter(
+            f"--pileup-per-bunch-crossing ({pileup_per_bunch_crossing}) must be greater than 0."
+        )
+
     outputLevel = LoggingLevel.toC(output_level)
 
     tape = EventTape("EventTape", OutputFile=output_file, RunNumber=run_number)
