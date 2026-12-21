@@ -1,8 +1,11 @@
 """FastAPI app factory wiring Geometry, Event, Drawing, and Export services."""
 
+from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from visualizer.application import (
     DrawingService,
@@ -43,5 +46,20 @@ def create_api_app(
     @app.get("/api/health")
     def health():
         return {"status": "ok", "detector": geo_svc.detector_name, "version": geo_svc.version}
+
+    web_dir = Path(__file__).resolve().parent.parent / "web"
+    if web_dir.is_dir():
+        @app.middleware("http")
+        async def _no_cache_static(request, call_next):
+            response = await call_next(request)
+            if request.url.path == "/" or request.url.path.startswith("/static/"):
+                response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            return response
+
+        app.mount("/static", StaticFiles(directory=str(web_dir)), name="static")
+
+        @app.get("/", include_in_schema=False)
+        def index():
+            return FileResponse(str(web_dir / "index.html"))
 
     return app

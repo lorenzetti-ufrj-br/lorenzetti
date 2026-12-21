@@ -3,7 +3,6 @@ name: Test reconstruction sequence
 on: [push]
 
 jobs:
-
   build:
     runs-on: self-hosted
     container:
@@ -14,126 +13,55 @@ jobs:
         run: |
           rm -rf *
           git clone --depth 1 -b ${{ github.head_ref || github.ref_name }} https://github.com/lorenzetti-ufrj-br/lorenzetti.git
-          export CPU_N=$(grep -c ^processor /proc/cpuinfo)
-          cd lorenzetti && make 
-          
+          cd lorenzetti && make build_sources
 
-          
   generation:
     runs-on: self-hosted
     needs: build
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Event Generation
+      - name: Generate Zee EVT
         shell: bash
         run: |
           cd lorenzetti && source build/lzt_setup.sh
-          gen_zee.py --nov 5 -o Zee.EVT.root
-          
+          reco_tests.py --stage generation --nov 5 --output-dir build/reco_tests_out
 
-  simulation:
+  verify_evt_zee:
     runs-on: self-hosted
     needs: generation
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Event Simulation
+      - name: Verify Zee EVT
         shell: bash
         run: |
           cd lorenzetti && source build/lzt_setup.sh
-          simu_trf.py -i Zee.EVT.root -o Zee.HIT.root -nt 5
+          reco_tests.py --stage verify_evt_zee --nov 5 --output-dir build/reco_tests_out
 
-  merge:
+  simulation:
     runs-on: self-hosted
-    needs: [simulation, gen_minbias]
+    needs: verify_evt_zee
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Merge Events
+      - name: Simulate Zee HIT (GALTIC v2)
         shell: bash
         run: |
           cd lorenzetti && source build/lzt_setup.sh
-          simu_trf.py -i mb.EVT.root -o mb.HIT.root -nt 1
-          merge_trf.py -i Zee.HIT.root --low-pileup-files mb.HIT.root --high-pileup-files mb.HIT.root --pileup-avg 0 --pileup-sigma 0 -o Zee.merged.HIT.root
+          reco_tests.py --stage simulation --detector GALTIC --version 2 --nov 5 --threads 5 --output-dir build/reco_tests_out
 
-
-  digitalization:
+  verify_hit:
     runs-on: self-hosted
     needs: simulation
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Digit Events
+      - name: Verify Zee HIT
         shell: bash
         run: |
           cd lorenzetti && source build/lzt_setup.sh
-          digit_trf.py -i Zee.HIT.root -o Zee.ESD.root
-              
-  reconstruction:
-    runs-on: self-hosted
-    needs: digitalization
-    container:
-      image: docker://lorenzetti/lorenzetti:latest
-    steps:
-      - name: Reco Events
-        shell: bash
-        run: |
-          cd lorenzetti && source build/lzt_setup.sh
-          reco_trf.py -i Zee.ESD.root -o Zee.AOD.root
-
-  ntuple:
-    runs-on: self-hosted
-    needs: reconstruction
-    container:
-      image: docker://lorenzetti/lorenzetti:latest
-    steps:
-      - name: Ntuple Events
-        shell: bash
-        run: |
-          cd lorenzetti && source build/lzt_setup.sh
-          ntuple_trf.py -i Zee.AOD.root -o Zee.NTUPLE.root
-
-  parquet:
-    runs-on: self-hosted
-    needs: reconstruction
-    container:
-      image: docker://lorenzetti/lorenzetti:latest
-    steps:
-      - name: Parquet Events
-        shell: bash
-        run: |
-          cd lorenzetti && source build/lzt_setup.sh
-          parquet_trf.py -i Zee.AOD.root -o Zee.parquet
-
-
-#
-# Event generation tests
-# 
-
-  gen_zee:
-    runs-on: self-hosted
-    needs: build
-    container:
-      image: docker://lorenzetti/lorenzetti:latest
-    steps:
-      - name: Event Zee Generation
-        shell: bash
-        run: |
-          cd lorenzetti && source build/lzt_setup.sh
-          gen_zee.py --nov 5 -o Zee.EVT.root
-
-  gen_jets:
-    runs-on: self-hosted
-    needs: build
-    container:
-      image: docker://lorenzetti/lorenzetti:latest
-    steps:
-      - name: Event Jets Generation
-        shell: bash
-        run: |
-          cd lorenzetti && source build/lzt_setup.sh
-          gen_jets.py --nov 2 -o JF17.EVT.root
+          reco_tests.py --stage verify_hit --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
 
   gen_minbias:
     runs-on: self-hosted
@@ -141,12 +69,144 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Event MB Generation
+      - name: Generate MinBias EVT
         shell: bash
         run: |
           cd lorenzetti && source build/lzt_setup.sh
-          gen_minbias.py --nov 1 --pileup-per-bunch-crossing 2 -o mb.EVT.root --eta-max 2.5
+          reco_tests.py --stage gen_minbias --output-dir build/reco_tests_out
 
+  verify_evt_minbias:
+    runs-on: self-hosted
+    needs: gen_minbias
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Verify MinBias EVT
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage verify_evt_minbias --output-dir build/reco_tests_out
+
+  merge:
+    runs-on: self-hosted
+    needs: [simulation, verify_evt_minbias]
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Merge Pileup HITs
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage merge --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
+
+  verify_merge:
+    runs-on: self-hosted
+    needs: merge
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Verify Merged HIT
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage verify_merge --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
+
+  digitalization:
+    runs-on: self-hosted
+    needs: verify_hit
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Digitize HIT to ESD
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage digitization --output-dir build/reco_tests_out
+
+  verify_esd:
+    runs-on: self-hosted
+    needs: digitalization
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Verify ESD Links
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage verify_esd --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
+
+  reconstruction:
+    runs-on: self-hosted
+    needs: verify_esd
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Reconstruct ESD to AOD
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage reconstruction --output-dir build/reco_tests_out
+
+  verify_aod:
+    runs-on: self-hosted
+    needs: reconstruction
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Verify AOD Links & Shower Shapes
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage verify_aod --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
+
+  ntuple:
+    runs-on: self-hosted
+    needs: verify_aod
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Export NTUPLE
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage ntuple --output-dir build/reco_tests_out
+
+  parquet:
+    runs-on: self-hosted
+    needs: verify_aod
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Export Parquet
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage parquet --output-dir build/reco_tests_out
+
+  verify_ntuple_parquet:
+    runs-on: self-hosted
+    needs: [ntuple, parquet]
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Verify NTUPLE & Parquet
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage verify_ntuple_parquet --output-dir build/reco_tests_out
+
+  # Standalone Event Generator Checks
+  gen_jets:
+    runs-on: self-hosted
+    needs: build
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Generate & Verify JF17 Jets EVT
+        shell: bash
+        run: |
+          cd lorenzetti && source build/lzt_setup.sh
+          reco_tests.py --stage gen_jets --stage verify_evt_jets --output-dir build/reco_tests_out
 
   gen_single_particle:
     runs-on: self-hosted
@@ -154,11 +214,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Event Single Particle Generation
+      - name: Generate & Verify Single Electron EVT
         shell: bash
         run: |
           cd lorenzetti && source build/lzt_setup.sh
-          gen_single.py -p Electron --eta-min 0 --eta-max 1.8 --nov 10 -o Electron.EVT.root
+          reco_tests.py --stage gen_single --stage verify_evt_single --output-dir build/reco_tests_out
 
   gen_overlapped_zee:
     runs-on: self-hosted
@@ -166,8 +226,8 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Event Overlapped Zee Generation
+      - name: Generate & Verify Overlapped Zee EVT
         shell: bash
         run: |
           cd lorenzetti && source build/lzt_setup.sh
-          gen_overlapped_zee.py --nov 5 -o OverlappedZee.EVT.root
+          reco_tests.py --stage gen_overlapped_zee --stage verify_evt_overlapped_zee --output-dir build/reco_tests_out

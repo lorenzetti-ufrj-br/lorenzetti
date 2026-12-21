@@ -9,21 +9,15 @@ build_sources:
 	mkdir -p build
 	cd build && cmake .. && make -j$$(nproc 2>/dev/null || echo 4) && cp ${SETUP_SCRIPT} . && cd ..
 
-test-units:
-	source build/lzt_setup.sh && run_unit_tests.py
-
-DETECTOR ?= galtic
+DETECTOR ?= GALTIC
 VERSION ?= 2
 NOV ?= 5
+TEST_OUT_DIR ?= build/reco_tests_out
 
-test-reco:
-	source build/lzt_setup.sh && run_reco_tests.py --detector $(DETECTOR) --version $(VERSION) --nov $(NOV)
+test:
+	source build/lzt_setup.sh && unit_tests.py && reco_tests.py --stage all --detector $(DETECTOR) --version $(VERSION) --nov $(NOV) --output-dir $(TEST_OUT_DIR)
 
-test-integration: test-reco
-
-test: test-units test-reco
-
-.PHONY: all build_sources test test-units test-reco test-integration docs doc_clean doc_venv_clean
+.PHONY: all build_sources test docs doc_clean doc_venv_clean
 
 VENV_DOC = doc/venv_doc
 

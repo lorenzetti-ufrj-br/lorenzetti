@@ -10,6 +10,7 @@ class ColorTheme(BaseModel):
     preset: str = "atlas_classic"
     group_colors: Dict[str, str] = Field(default_factory=dict)
     volume_colors: Dict[str, str] = Field(default_factory=dict)
+    volume_patterns: Dict[str, str] = Field(default_factory=dict)
     hidden_groups: List[str] = Field(default_factory=list)
     hidden_volumes: List[str] = Field(default_factory=list)
 
@@ -41,11 +42,12 @@ class DimensionItem(BaseModel):
 
 
 class Camera3DConfig(BaseModel):
-    """Captured Plotly 3D camera state for 1:1 vector PDF export."""
+    """Captured 3D camera state for 1:1 vector PDF export."""
 
-    eye: Dict[str, float] = Field(default_factory=lambda: {"x": 1.6, "y": 1.4, "z": 1.1})
+    eye: Dict[str, float] = Field(default_factory=lambda: {"x": 8500.0, "y": 6500.0, "z": 9500.0})
     up: Dict[str, float] = Field(default_factory=lambda: {"x": 0.0, "y": 1.0, "z": 0.0})
     center: Dict[str, float] = Field(default_factory=lambda: {"x": 0.0, "y": 0.0, "z": 0.0})
+    rotation_z_deg: float = 0.0
 
 
 class DrawingConfig(BaseModel):
@@ -56,7 +58,7 @@ class DrawingConfig(BaseModel):
     z_slice: float = 0.0
     wedge_deg: float = 270.0
     axial_cut: bool = False
-    opacity: float = 0.75
+    opacity: float = 1.0
     show_grid: bool = True
     show_eta_rays: bool = True
     show_solenoid: bool = True
@@ -75,6 +77,7 @@ class ExportRequest(BaseModel):
 
     view: Literal["rz", "xy", "3d", "report"] = "rz"
     fmt: Literal["pdf", "svg", "png"] = "pdf"
+    dpi: int = 600
     page_size: Literal["a4_landscape", "a4_portrait", "slide_16_9", "article_col"] = "a4_landscape"
     transparent_bg: bool = False
     show_legend: bool = True
@@ -82,5 +85,7 @@ class ExportRequest(BaseModel):
     show_event: bool = True
     title: Optional[str] = None
     event_idx: Optional[int] = None
+    snapshot_3d_b64: Optional[str] = None
+    view_limits: Optional[List[float]] = None
     theme: ColorTheme = Field(default_factory=ColorTheme)
     drawing: DrawingConfig = Field(default_factory=DrawingConfig)

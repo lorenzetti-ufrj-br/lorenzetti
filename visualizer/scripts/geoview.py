@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-geoview.py — CLI Typer + Rich for Lorenzetti GeoView (Dash 3 + FastAPI + Vector PDF).
+geoview.py — CLI Typer + Rich for Lorenzetti GeoView (FastAPI + Three.js WebGL + Vector PDF).
 """
 
 from pathlib import Path
@@ -20,9 +20,8 @@ def main(
     export_pdf: Optional[Path] = typer.Option(None, "--export-pdf", help="Headless vector export path (.pdf/.svg/.png)"),
     view: str = typer.Option("rz", "--view", help="Export view: rz, xy, 3d, report"),
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host"),
-    port: int = typer.Option(8050, "--port", help="Dashboard port"),
-    api_port: int = typer.Option(8051, "--api-port", help="FastAPI backend port"),
-    debug: bool = typer.Option(False, "--debug", help="Enable Dash debug mode"),
+    port: int = typer.Option(8050, "--port", help="HTTP server port"),
+    debug: bool = typer.Option(False, "--debug", help="Enable verbose server logs"),
 ) -> None:
     from visualizer import export_vector_pdf, launch_visualizer
 
@@ -34,11 +33,11 @@ def main(
 
     console.print(
         Panel.fit(
-            f"[bold cyan]Dashboard:[/] http://{host}:{port}\n"
-            f"[bold cyan]API:[/]       http://{host}:{api_port}/docs\n"
-            f"[bold]Geometry:[/]  {input_file}\n"
-            f"[bold]Event:[/]     {event_file or 'None'}",
-            title="Lorenzetti GeoView (Dash 3)",
+            f"[bold cyan]GeoView UI:[/] http://{host}:{port}\n"
+            f"[bold cyan]API Docs:[/]   http://{host}:{port}/docs\n"
+            f"[bold]Geometry:[/]   {input_file}\n"
+            f"[bold]Event:[/]      {event_file or 'None'}",
+            title="Lorenzetti GeoView (Three.js + FastAPI)",
         )
     )
     launch_visualizer(
@@ -46,7 +45,6 @@ def main(
         event_file=str(event_file) if event_file else None,
         host=host,
         port=port,
-        api_port=api_port,
         debug=debug,
     )
 

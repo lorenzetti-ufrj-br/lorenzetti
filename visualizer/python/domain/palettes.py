@@ -3,6 +3,18 @@
 from typing import Dict
 
 COLOR_PRESETS: Dict[str, Dict[str, str]] = {
+    "atlas_official": {
+        "EMB": "#22C55E",
+        "EMEC": "#16A34A",
+        "TILE": "#EA580C",
+        "HEC": "#D97706",
+        "FCAL": "#EAB308",
+        "Solenoid": "#0EA5E9",
+        "Cryostat": "#94A3B8",
+        "Cracks": "#475569",
+        "Tracker": "#3B82F6",
+        "Other": "#64748B",
+    },
     "atlas_classic": {
         "EMB": "#00A3E0",
         "EMEC": "#13B6F0",

@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    name: Run Lorenzetti Test Suite
+    name: Run Lorenzetti Test Suite (GALTIC v2)
     runs-on: self-hosted
     container:
       image: docker://lorenzetti/lorenzetti:latest
@@ -19,18 +19,9 @@ jobs:
       - name: Build Lorenzetti
         shell: bash
         run: |
-          mkdir -p build && cd build
-          cmake ..
-          make -j$(grep -c ^processor /proc/cpuinfo || echo 4)
-          cp ../kernel/GaugiKernel/cmake/lzt_setup.sh .
-          cd ..
+          make build_sources
 
-      - name: Run Package Unit Tests
+      - name: Run Full Test Suite (Unit + Reco + EDM Validation)
         shell: bash
         run: |
-          make test-units
-
-      - name: Run Root Integration Tests
-        shell: bash
-        run: |
-          make test-integration
+          make test DETECTOR=GALTIC VERSION=2 NOV=5

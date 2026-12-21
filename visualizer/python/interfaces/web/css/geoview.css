@@ -1,0 +1,112 @@
+/* Lorenzetti GeoView — CERN Phoenix Full-Bleed Layout + moda-hub Design System */
+:root,
+[data-bs-theme="light"] {
+  --bg-main: #F7FAFC;
+  --bg-card: #FFFFFF;
+  --bg-glass: rgba(255, 255, 255, .92);
+  --border-light: #DEE2E6;
+  --text-main: #212529;
+  --text-muted: #495057;
+  --shadow-soft: 0 4px 16px rgba(14, 41, 66, .12);
+}
+
+[data-bs-theme="dark"] {
+  --bg-main: #001C33;
+  --bg-card: #0E2942;
+  --bg-glass: rgba(14, 41, 66, .92);
+  --border-light: #223548;
+  --text-main: #EAF0F6;
+  --text-muted: #93A2B2;
+  --shadow-soft: 0 6px 20px rgba(0, 0, 0, .45);
+}
+
+:root {
+  --rail-w: 56px;
+  --topbar-h: 48px;
+  --status-h: 28px;
+  --color-success: #1FA971;
+  --color-secondary: #00A3E0;
+  --color-warning: #F4B740;
+}
+
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg-main); color: var(--text-main); }
+
+/* Topbar (48px) */
+.gv-topbar {
+  position: fixed; top: 0; left: var(--rail-w); right: 0; height: var(--topbar-h);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 1rem;
+  background: var(--bg-card); border-bottom: 1px solid var(--border-light); z-index: 1040;
+}
+.gv-brand { font-weight: 800; letter-spacing: .06em; font-size: 1rem; color: var(--text-main); }
+.gv-icon-btn {
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border-light);
+  background: var(--bg-main); color: var(--text-main); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+
+/* Slim Icon Rail (56px, moda-hub navy gradient) */
+.gv-rail {
+  position: fixed; inset: 0 auto 0 0; width: var(--rail-w);
+  background: linear-gradient(180deg, #0E2942, #001C33);
+  display: flex; flex-direction: column; align-items: center; padding: .6rem 0; gap: .35rem; z-index: 1050;
+}
+.rail-btn {
+  width: 40px; height: 40px; border-radius: 10px; border: 0; background: transparent;
+  color: rgba(255, 255, 255, .75); font-size: 1.15rem; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background .15s, color .15s;
+}
+.rail-btn:hover { color: #fff; background: rgba(255, 255, 255, .12); }
+.rail-btn.active { color: #fff; background: linear-gradient(90deg, #1677ff, #0d6efd); box-shadow: 0 3px 10px rgba(13, 110, 253, .45); }
+.rail-sep { width: 28px; border-color: rgba(255, 255, 255, .2); margin: .35rem 0; }
+
+/* Full-Bleed Stage */
+.gv-stage {
+  position: fixed; top: var(--topbar-h); left: var(--rail-w); right: 0; bottom: var(--status-h);
+  background: var(--bg-main); overflow: hidden;
+}
+.stage-pane, .viewport-full { width: 100%; height: 100%; display: block; }
+.draggable-label { cursor: move; font-weight: 700; }
+
+/* Floating Bottom Dock */
+.gv-dock {
+  position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: var(--bg-glass); backdrop-filter: blur(10px);
+  border: 1px solid var(--border-light); border-radius: 999px; box-shadow: var(--shadow-soft); z-index: 30;
+}
+.dock-btn {
+  border: 0; background: transparent; color: var(--text-main); padding: 5px 10px; border-radius: 999px;
+  font-size: .8rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+}
+.dock-btn:hover { background: rgba(0, 163, 224, .14); }
+.dock-btn-primary { background: #0d6efd; color: #fff; }
+.dock-btn-primary:hover { background: #0b5ed7; color: #fff; }
+
+/* Collapsible Right Overlay Drawer */
+.gv-drawer {
+  position: absolute; top: 12px; right: 12px; bottom: 12px; width: 310px;
+  background: var(--bg-glass); backdrop-filter: blur(12px);
+  border: 1px solid var(--border-light); border-radius: 12px; box-shadow: var(--shadow-soft);
+  display: flex; flex-direction: column; z-index: 40;
+}
+.drawer-header {
+  padding: .75rem 1rem; border-bottom: 1px solid var(--border-light);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.drawer-body { padding: .9rem 1rem; overflow-y: auto; flex: 1; }
+
+/* Badges & Tooltips */
+.sensor-badge { display: inline-flex; align-items: center; gap: 5px; padding: .22rem .6rem; border-radius: 999px; font-size: .76rem; font-weight: 600; }
+.sensor-badge-healthy { background: color-mix(in srgb, var(--color-success) 15%, transparent); color: var(--color-success); }
+.sensor-badge-neutral { background: color-mix(in srgb, var(--color-secondary) 15%, transparent); color: var(--color-secondary); }
+.hover-tooltip {
+  position: absolute; pointer-events: none; background: rgba(14, 41, 66, .92); color: #fff;
+  padding: .4rem .65rem; border-radius: 8px; font-size: .78rem; z-index: 25;
+}
+
+/* Slim Status Bar (28px) */
+.gv-statusbar {
+  position: fixed; bottom: 0; left: var(--rail-w); right: 0; height: var(--status-h);
+  background: var(--bg-card); border-top: 1px solid var(--border-light);
+  padding: 0 1rem; font-size: .75rem; color: var(--text-muted);
+  display: flex; align-items: center; justify-content: space-between; z-index: 1040;
+}

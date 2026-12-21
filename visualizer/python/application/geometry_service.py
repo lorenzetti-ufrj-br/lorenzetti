@@ -28,8 +28,14 @@ class GeometryService:
         with path.open("r", encoding="utf-8") as fh:
             self._raw = json.load(fh)
 
-        self._detector_name = str(self._raw.get("detector", self._raw.get("name", path.stem)))
-        self._version = str(self._raw.get("version", "1"))
+        meta = self._raw.get("metadata", {}) if isinstance(self._raw.get("metadata"), dict) else {}
+        self._detector_name = str(
+            meta.get("detector")
+            or self._raw.get("detector")
+            or self._raw.get("name")
+            or path.stem
+        )
+        self._version = str(meta.get("version") or self._raw.get("version") or "1")
         palette = get_preset_colors("atlas_classic")
 
         volumes: List[VolumeBounds] = []
@@ -39,14 +45,30 @@ class GeometryService:
         for item in raw_vols:
             name = str(item.get("name", item.get("Name", "Volume")))
             group = str(item.get("group") or classify_volume_group(name))
-            rmin = float(item.get("rmin", item.get("RMin", 0.0)))
-            rmax = float(item.get("rmax", item.get("RMax", 0.0)))
-            zmin = float(item.get("zmin", item.get("ZMin", 0.0)))
-            zmax = float(item.get("zmax", item.get("ZMax", item.get("Length", 0.0) / 2.0)))
-            if zmax < zmin:
-                zmin, zmax = zmax, zmin
-            if zmin == 0.0 and zmax > 0.0 and item.get("symmetric", True):
-                zmin = -zmax
+            geom = item.get("geometry", {}) if isinstance(item.get("geometry"), dict) else {}
+            readout = item.get("readout", {}) if isinstance(item.get("readout"), dict) else {}
+
+            rmin = float(geom.get("rmin", item.get("rmin", item.get("RMin", 0.0))))
+            rmax = float(geom.get("rmax", item.get("rmax", item.get("RMax", 0.0))))
+
+            if "z_size" in geom:
+                z_size = float(geom["z_size"])
+                center = geom.get("center", [0.0, 0.0, 0.0]) or [0.0, 0.0, 0.0]
+                cz = float(center[2]) if len(center) >= 3 else 0.0
+                zmin = cz - 0.5 * z_size
+                zmax = cz + 0.5 * z_size
+            else:
+                zmin = float(geom.get("zmin", item.get("zmin", item.get("ZMin", 0.0))))
+                zmax = float(
+                    geom.get("zmax", item.get("zmax", item.get("ZMax", item.get("Length", 0.0) / 2.0)))
+                )
+                if zmax < zmin:
+                    zmin, zmax = zmax, zmin
+                if zmin == 0.0 and zmax > 0.0 and item.get("symmetric", True):
+                    zmin = -zmax
+
+            deta = readout.get("delta_eta", item.get("deta"))
+            dphi = readout.get("delta_phi", item.get("dphi"))
 
             vol = VolumeBounds(
                 name=name,
@@ -57,9 +79,9 @@ class GeometryService:
                 zmax=zmax,
                 color=str(item.get("color") or palette.get(group, palette["Other"])),
                 is_solenoid=(group == "Solenoid" or "SOLENOID" in name.upper()),
-                has_grid=bool(item.get("deta") or item.get("eta_bins")),
-                deta=item.get("deta"),
-                dphi=item.get("dphi"),
+                has_grid=bool(deta or item.get("eta_bins")),
+                deta=float(deta) if deta is not None else None,
+                dphi=float(dphi) if dphi is not None else None,
                 eta_bins=list(item.get("eta_bins", []) or []),
             )
             volumes.append(vol)
