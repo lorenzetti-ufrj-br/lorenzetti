@@ -6,6 +6,14 @@ import math
 from lzt_tests.validators.metadata import verify_metadata_unique
 
 
+def _iter_floats(obj):
+    if isinstance(obj, (int, float)):
+        yield float(obj)
+    elif hasattr(obj, "__iter__") and not isinstance(obj, (str, bytes)):
+        for item in obj:
+            yield from _iter_floats(item)
+
+
 def verify_hit_file(filepath: Path, expected_nov: int, detector: str) -> float:
     """Validate HIT Metadata, entry count, and CaloHit energy finiteness; returns total energy."""
     import ROOT
@@ -25,9 +33,10 @@ def verify_hit_file(filepath: Path, expected_nov: int, detector: str) -> float:
             hits = getattr(tree, "CaloHitContainer_Hits", None)
             if hits is not None:
                 for h in hits:
-                    e = float(getattr(h, "edep", getattr(h, "e", 0.0)))
-                    assert math.isfinite(e), f"Non-finite hit energy in {filepath} event {i}"
-                    total_energy += max(0.0, e)
+                    edep = getattr(h, "edep", getattr(h, "e", 0.0))
+                    for e in _iter_floats(edep):
+                        assert math.isfinite(e), f"Non-finite hit energy in {filepath} event {i}"
+                        total_energy += max(0.0, e)
     finally:
         f.Close()
     return total_energy

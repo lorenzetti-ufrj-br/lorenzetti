@@ -36,6 +36,7 @@ def verify_aod_links_and_physics(filepath: Path, expected_nov: int, detector: st
                         f"Event {i}: {len(electrons)} Electrons != {len(clusters)} CaloClusters"
                     )
 
+            cell_hashes = {getattr(c, "descriptor_link", idx) for idx, c in enumerate(cells)}
             for cl in clusters:
                 assert math.isfinite(cl.e) and math.isfinite(cl.et) and cl.et >= 0.0
                 for var in ("reta", "rphi", "eratio"):
@@ -46,8 +47,10 @@ def verify_aod_links_and_physics(filepath: Path, expected_nov: int, detector: st
                 weta2 = float(getattr(cl, "weta2", 0.0))
                 assert math.isfinite(weta2) and weta2 >= 0.0, f"Event {i}: invalid weta2={weta2}"
                 if cells:
-                    for idx in getattr(cl, "cell_links", []):
-                        assert 0 <= idx < len(cells), f"Event {i}: invalid cluster cell_link={idx}"
+                    for link in getattr(cl, "cell_links", []):
+                        assert link in cell_hashes or (0 <= link < len(cells)), (
+                            f"Event {i}: invalid cluster cell_link={link}"
+                        )
 
             for r in rings:
                 if clusters:
