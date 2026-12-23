@@ -1,4 +1,4 @@
-"""Geant4 simulation, pileup merge, and HIT validation stages."""
+"""Geant4 detector simulation, pileup superposition, and HIT validation stages."""
 
 from lzt_tests.registry import RunContext, run_cmd, stage
 from lzt_tests.validators import verify_hit_file, verify_merge_file
@@ -6,6 +6,12 @@ from lzt_tests.validators import verify_hit_file, verify_merge_file
 
 @stage("simulation", deps=("verify_evt_zee",), desc="Simulate Zee HIT with Geant4")
 def stage_simulation(ctx: RunContext) -> None:
+    """Run multi-threaded Geant4 simulation on ``Zee.EVT.root`` and merge worker outputs.
+
+    Dependencies: ``verify_evt_zee``.
+    Input: ``<out_dir>/Zee.EVT.root``.
+    Output: ``<out_dir>/Zee.HIT.root`` (with ``Metadata/`` embedded).
+    """
     run_cmd(
         [
             "simu_trf.py",
@@ -23,11 +29,23 @@ def stage_simulation(ctx: RunContext) -> None:
 
 @stage("verify_hit", deps=("simulation",), desc="Validate Zee.HIT.root Metadata & CaloHits")
 def stage_verify_hit(ctx: RunContext) -> None:
+    """Validate ``Zee.HIT.root`` Metadata (unique ``;1`` cycle, Detector, Flags) and CaloHits.
+
+    Dependencies: ``simulation``.
+    Objective: confirm hadd deduplication and finite calorimeter energy deposits.
+    """
     verify_hit_file(ctx.path("Zee.HIT.root"), expected_nov=ctx.nov, detector=ctx.detector)
 
 
 @stage("merge", deps=("simulation", "verify_evt_minbias"), desc="Simulate MinBias and merge pileup HITs")
 def stage_merge(ctx: RunContext) -> None:
+    """Simulate MinBias EVT events and overlay them onto ``Zee.HIT.root`` via ``merge_trf.py``.
+
+    Dependencies: ``simulation``, ``verify_evt_minbias``.
+    Inputs: ``<out_dir>/Zee.HIT.root``, ``<out_dir>/mb.EVT.root``.
+    Outputs: ``<out_dir>/mb.HIT.root``, ``<out_dir>/Zee.merged.HIT.root``.
+    """
+    # Step 1: simulate minimum-bias hits with the same detector geometry
     run_cmd(
         [
             "simu_trf.py",
@@ -41,6 +59,7 @@ def stage_merge(ctx: RunContext) -> None:
         ctx,
         "merge_simu_mb",
     )
+    # Step 2: overlay MinBias pileup onto signal hits (mu = 2)
     run_cmd(
         [
             "merge_trf.py",
@@ -57,6 +76,11 @@ def stage_merge(ctx: RunContext) -> None:
 
 @stage("verify_merge", deps=("merge",), desc="Validate Zee.merged.HIT.root Metadata & energy")
 def stage_verify_merge(ctx: RunContext) -> None:
+    """Verify merged HIT Metadata integrity and confirm pileup adds non-negative energy.
+
+    Dependencies: ``merge``.
+    Objective: ensure ``E_total(merged) >= E_total(signal)`` and Metadata remains deduplicated.
+    """
     verify_merge_file(
         merged_path=ctx.path("Zee.merged.HIT.root"),
         signal_path=ctx.path("Zee.HIT.root"),

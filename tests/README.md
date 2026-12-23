@@ -2,7 +2,48 @@
 
 Modular unit testing, end-to-end reconstruction pipeline, and EDM/physics validation framework for Lorenzetti.
 
-## Architecture
+---
+
+## Pipeline & Validation Flow (DAG)
+
+The diagram below shows the exact dependency graph executed both locally (`make test` / `reco_tests.py --stage all`) and in CI/CD (`.github/workflows/reco_sequence.yml`):
+
+```mermaid
+flowchart TD
+    B["build (make build_sources)"]
+
+    %% Main Zee Reconstruction Chain
+    B --> GZ["generation<br/>(Zee.EVT.root)"]
+    GZ --> VZ["verify_evt_zee<br/>(kinematics & electrons)"]
+    VZ --> SIM["simulation<br/>(Zee.HIT.root, GALTIC v2)"]
+    SIM --> VH["verify_hit<br/>(Metadata ;1 & CaloHits)"]
+
+    VH --> DIG["digitization<br/>(Zee.ESD.root, Metadata auto-detect)"]
+    DIG --> VE["verify_esd<br/>(CaloCell <-> Descriptor links)"]
+    VE --> REC["reconstruction<br/>(Zee.AOD.root)"]
+    REC --> VA["verify_aod<br/>(Egamma/Cluster/Rings links & shower shapes)"]
+
+    VA --> NT["ntuple<br/>(Zee.NTUPLE.root)"]
+    VA --> PQ["parquet<br/>(Zee.parquet)"]
+    NT --> VNP["verify_ntuple_parquet<br/>(ROOT + Arrow readability)"]
+    PQ --> VNP
+
+    %% Pileup Merge Branch
+    B --> GMB["gen_minbias<br/>(mb.EVT.root)"]
+    GMB --> VMB["verify_evt_minbias<br/>(kinematics)"]
+    SIM --> MRG["merge<br/>(Zee.merged.HIT.root)"]
+    VMB --> MRG
+    MRG --> VMRG["verify_merge<br/>(Metadata ;1 & E_merged >= E_signal)"]
+
+    %% Standalone Generator Checks
+    B --> GJ["gen_jets<br/>(JF17.EVT.root)"] --> VGJ["verify_evt_jets"]
+    B --> GS["gen_single<br/>(Electron.EVT.root)"] --> VGS["verify_evt_single"]
+    B --> GOZ["gen_overlapped_zee<br/>(OverlappedZee.EVT.root)"] --> VGOZ["verify_evt_overlapped_zee"]
+```
+
+---
+
+## Package Architecture
 
 Installed via `tests/CMakeLists.txt` as the `lzt_tests` Python module and two first-class CLI commands (`unit_tests.py` and `reco_tests.py`) available on `$PATH` after `source build/lzt_setup.sh`:
 
@@ -12,16 +53,43 @@ tests/
 ├── README.md
 ├── python/
 │   ├── registry.py          # RunContext, StageSpec, STAGES, @stage decorator, run_cmd
-│   ├── validators/          # Focused EDM & physics validators (EVT, HIT, ESD, AOD, NTUPLE/Parquet)
+│   ├── validators/          # Focused EDM & physics validators (metadata, evt, hit, esd, aod, persistence)
 │   └── stages/              # Auto-registered @stage modules (generators, simulation, digitization, reconstruction, persistence)
 └── scripts/
-    ├── unit_tests.py        # Discovers and runs all package unit tests (events, geometry, kernel, magfield, reconstruction, tools, visualizer)
-    └── reco_tests.py        # Modular reconstruction & validation runner (supports --stage all or single stages)
+    ├── unit_tests.py        # Discovers and runs all package unit tests across 7 domains
+    └── reco_tests.py        # Modular reconstruction & validation runner (--stage all or single stages)
 ```
+
+---
+
+## Stage Catalog & Objectives
+
+| Stage | Dependencies | Objective |
+|---|---|---|
+| `generation` | — | Generate `Zee.EVT.root` signal events with Pythia8. |
+| `verify_evt_zee` | `generation` | Verify `n_entries == NOV`, finite kinematics, and electron presence (`\|pdg\| == 11`). |
+| `gen_minbias` | — | Generate `mb.EVT.root` minimum-bias pileup events. |
+| `verify_evt_minbias` | `gen_minbias` | Verify `mb.EVT.root` entry count and finite kinematics. |
+| `simulation` | `verify_evt_zee` | Run Geant4 simulation (`simu_trf.py`) with `--detector GALTIC --version 2`. |
+| `verify_hit` | `simulation` | Verify `Metadata/` unique `;1` cycles, `Detector`, `Flags`, and finite `CaloHit` energies. |
+| `merge` | `simulation`, `verify_evt_minbias` | Simulate MinBias hits and overlay pileup (`merge_trf.py --pileup-files`). |
+| `verify_merge` | `merge` | Verify merged `Metadata/` deduplication and `E_total(merged) >= E_total(signal)`. |
+| `digitization` | `verify_hit` | Run `digit_trf.py` without `--detector` (verifies automatic `Metadata/` detection). |
+| `verify_esd` | `digitization` | Verify 1-to-1 `CaloCell <-> CaloDetDescriptor` link integrity and finite cell energies. |
+| `reconstruction` | `verify_esd` | Run `reco_trf.py` to build `CaloCluster`, `CaloRings`, and `Electron` (`Egamma`). |
+| `verify_aod` | `reconstruction` | Verify full EDM link chain (`Egamma -> Cluster -> Cell`, `Rings -> Cluster`) and shower shape bounds (`reta`, `rphi`, `eratio`, `weta2`). |
+| `ntuple` | `verify_aod` | Export `Zee.AOD.root` to flat ROOT `Zee.NTUPLE.root`. |
+| `parquet` | `verify_aod` | Export `Zee.AOD.root` to columnar `Zee.parquet`. |
+| `verify_ntuple_parquet` | `ntuple`, `parquet` | Verify both `Zee.NTUPLE.root` and `Zee.parquet` are non-empty and readable. |
+| `gen_jets` / `verify_evt_jets` | — | Standalone JF17 dijet generator and kinematics check. |
+| `gen_single` / `verify_evt_single` | — | Standalone single-electron particle-gun generator and kinematics check. |
+| `gen_overlapped_zee` / `verify_evt_overlapped_zee` | — | Standalone overlapped `Zee` generator and kinematics check. |
+
+---
 
 ## Quick Usage
 
-Run the complete test suite (unit tests + full `GALTIC v2` reconstruction & validation):
+Run the complete test suite (all unit tests + full `GALTIC v2` reconstruction & validation):
 ```bash
 make test
 ```
@@ -46,11 +114,3 @@ reco_tests.py --stage verify_hit     --output-dir build/reco_tests_out
 # Run multiple stages in sequence
 reco_tests.py -s digitization -s verify_esd -s reconstruction -s verify_aod
 ```
-
-## EDM & Physics Validations
-
-- **`verify_evt_*`**: verifies `n_entries == NOV`, finite kinematics (`et >= 0`, `|phi| <= pi`), and process-specific particles (`|pdg_id| == 11` for `Zee`/`Electron`).
-- **`verify_hit` / `verify_merge`**: verifies unique `;1` ROOT cycles in `Metadata/`, expected `Detector` and `Flags`, finite `CaloHit` energies, and pileup energy superposition (`E_merged >= E_signal`).
-- **`verify_esd`**: verifies `Metadata/` and 1-to-1 `CaloCell` <-> `CaloDetDescriptor` link integrity (`0 <= descriptor_link < len(descriptors)`).
-- **`verify_aod`**: verifies full EDM link chain (`Egamma -> CaloCluster -> CaloCell`, `CaloRings -> CaloCluster`) and shower shape physics bounds (`reta`, `rphi`, `eratio` in `[0, 1.05]`, `weta2 >= 0`).
-- **`verify_ntuple_parquet`**: verifies ROOT NTUPLE and Parquet readability.

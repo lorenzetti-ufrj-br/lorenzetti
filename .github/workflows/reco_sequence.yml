@@ -2,18 +2,21 @@ name: Test reconstruction sequence
 
 on: [push]
 
+env:
+  RUN_DIR: /__w/_reco_ci/${{ github.run_id }}
+
 jobs:
   build:
     runs-on: self-hosted
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Compile
+      - name: Clone & Compile
         shell: bash
         run: |
-          rm -rf *
-          git clone --depth 1 -b ${{ github.head_ref || github.ref_name }} https://github.com/lorenzetti-ufrj-br/lorenzetti.git
-          cd lorenzetti && make build_sources
+          rm -rf "$RUN_DIR" && mkdir -p "$RUN_DIR"
+          git clone --depth 1 -b ${{ github.head_ref || github.ref_name }} https://github.com/lorenzetti-ufrj-br/lorenzetti.git "$RUN_DIR"
+          cd "$RUN_DIR" && make build_sources
 
   generation:
     runs-on: self-hosted
@@ -24,7 +27,7 @@ jobs:
       - name: Generate Zee EVT
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage generation --nov 5 --output-dir build/reco_tests_out
 
   verify_evt_zee:
@@ -36,7 +39,7 @@ jobs:
       - name: Verify Zee EVT
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage verify_evt_zee --nov 5 --output-dir build/reco_tests_out
 
   simulation:
@@ -48,7 +51,7 @@ jobs:
       - name: Simulate Zee HIT (GALTIC v2)
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage simulation --detector GALTIC --version 2 --nov 5 --threads 5 --output-dir build/reco_tests_out
 
   verify_hit:
@@ -60,7 +63,7 @@ jobs:
       - name: Verify Zee HIT
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage verify_hit --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
 
   gen_minbias:
@@ -72,7 +75,7 @@ jobs:
       - name: Generate MinBias EVT
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage gen_minbias --output-dir build/reco_tests_out
 
   verify_evt_minbias:
@@ -84,7 +87,7 @@ jobs:
       - name: Verify MinBias EVT
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage verify_evt_minbias --output-dir build/reco_tests_out
 
   merge:
@@ -96,7 +99,7 @@ jobs:
       - name: Merge Pileup HITs
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage merge --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
 
   verify_merge:
@@ -108,7 +111,7 @@ jobs:
       - name: Verify Merged HIT
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage verify_merge --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
 
   digitalization:
@@ -120,7 +123,7 @@ jobs:
       - name: Digitize HIT to ESD
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage digitization --output-dir build/reco_tests_out
 
   verify_esd:
@@ -132,7 +135,7 @@ jobs:
       - name: Verify ESD Links
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage verify_esd --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
 
   reconstruction:
@@ -144,7 +147,7 @@ jobs:
       - name: Reconstruct ESD to AOD
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage reconstruction --output-dir build/reco_tests_out
 
   verify_aod:
@@ -156,7 +159,7 @@ jobs:
       - name: Verify AOD Links & Shower Shapes
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage verify_aod --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
 
   ntuple:
@@ -168,7 +171,7 @@ jobs:
       - name: Export NTUPLE
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage ntuple --output-dir build/reco_tests_out
 
   parquet:
@@ -180,7 +183,7 @@ jobs:
       - name: Export Parquet
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage parquet --output-dir build/reco_tests_out
 
   verify_ntuple_parquet:
@@ -192,7 +195,7 @@ jobs:
       - name: Verify NTUPLE & Parquet
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage verify_ntuple_parquet --output-dir build/reco_tests_out
 
   # Standalone Event Generator Checks
@@ -205,7 +208,7 @@ jobs:
       - name: Generate & Verify JF17 Jets EVT
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage gen_jets --stage verify_evt_jets --output-dir build/reco_tests_out
 
   gen_single_particle:
@@ -217,7 +220,7 @@ jobs:
       - name: Generate & Verify Single Electron EVT
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage gen_single --stage verify_evt_single --output-dir build/reco_tests_out
 
   gen_overlapped_zee:
@@ -229,5 +232,16 @@ jobs:
       - name: Generate & Verify Overlapped Zee EVT
         shell: bash
         run: |
-          cd lorenzetti && source build/lzt_setup.sh
+          cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage gen_overlapped_zee --stage verify_evt_overlapped_zee --output-dir build/reco_tests_out
+
+  cleanup:
+    runs-on: self-hosted
+    if: always()
+    needs: [verify_merge, verify_ntuple_parquet, gen_jets, gen_single_particle, gen_overlapped_zee]
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Clean shared run directory
+        shell: bash
+        run: rm -rf "$RUN_DIR"
