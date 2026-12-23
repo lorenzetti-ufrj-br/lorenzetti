@@ -49,26 +49,39 @@ def main(
     output_dir.mkdir(parents=True, exist_ok=True)
     ctx = RunContext(detector=detector, version=version, nov=nov, threads=threads, out_dir=output_dir)
 
+    total = len(selected)
+    console.print(
+        f"[bold]Running {total} stage(s) ({detector} v{version}, nov={nov}, out={output_dir})[/]"
+    )
+
     summary = Table(title=f"Lorenzetti Reco Tests ({detector} v{version}, nov={nov})")
     summary.add_column("Stage", style="cyan")
     summary.add_column("Status")
     summary.add_column("Time (s)", justify="right")
 
-    for name in selected:
+    t_all = time.perf_counter()
+    for idx, name in enumerate(selected, start=1):
         if name not in STAGES:
             console.print(f"[bold red]Unknown stage '{name}'.[/] Run `reco_tests.py --list-stages`.")
             raise typer.Exit(2)
+        spec = STAGES[name]
+        console.print(f"[dim][{idx:2d}/{total}][/] ▶ [cyan]{name}[/] — {spec.description} ... ", end="", highlight=False)
         t0 = time.perf_counter()
         try:
-            STAGES[name].callback(ctx)
-            summary.add_row(name, "[bold green]PASS[/]", f"{time.perf_counter() - t0:.2f}")
+            spec.callback(ctx)
+            dt = time.perf_counter() - t0
+            console.print(f"[bold green]PASS[/] ({dt:.2f}s)")
+            summary.add_row(name, "[bold green]PASS[/]", f"{dt:.2f}")
         except Exception as exc:
-            summary.add_row(name, "[bold red]FAIL[/]", f"{time.perf_counter() - t0:.2f}")
+            dt = time.perf_counter() - t0
+            console.print(f"[bold red]FAIL[/] ({dt:.2f}s)")
+            summary.add_row(name, "[bold red]FAIL[/]", f"{dt:.2f}")
             console.print(summary)
             console.print(f"[bold red]Stage '{name}' failed:[/] {exc}")
             raise typer.Exit(1)
 
     console.print(summary)
+    console.print(f"[bold green]All {total} stage(s) passed[/] in {time.perf_counter() - t_all:.2f}s")
 
 
 if __name__ == "__main__":

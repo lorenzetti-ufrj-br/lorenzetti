@@ -93,6 +93,7 @@ class MockAtlasTileSampling:
         self.Sampling = 5
         self.Detector = 2
         self.CollectionKey = "TileHits"
+        self.AbsorberMaterial = "Iron"
         self.Noise = 0.0
         self.BunchIdStart = -6
         self.BunchIdEnd = 4
@@ -188,6 +189,7 @@ class TestCaloHitMakerConfiguration(unittest.TestCase):
         class MockFcalModule:
             Name = "LAr::FCAL::Module1::A"
             CollectionKey = "Collection_LAr_FCAL_Module1_A"
+            AbsorberMaterial = "Copper"
             Sampling = 21
             Detector = 1
             Segment = 0

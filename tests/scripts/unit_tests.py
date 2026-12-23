@@ -31,13 +31,18 @@ def main(
         if base.is_dir():
             test_files.extend(sorted(base.rglob("test_*.py")))
 
-    table = Table(title=f"Lorenzetti Unit Tests ({len(test_files)} suites)")
+    total = len(test_files)
+    console.print(f"[bold]Running {total} Lorenzetti unit test suites...[/]")
+
+    table = Table(title=f"Lorenzetti Unit Tests Summary ({total} suites)")
     table.add_column("Test File", style="cyan")
     table.add_column("Status")
     table.add_column("Time (s)", justify="right")
 
     failures = []
-    for tf in test_files:
+    t_all = time.perf_counter()
+    for idx, tf in enumerate(test_files, start=1):
+        console.print(f"[dim][{idx:2d}/{total}][/] Running [cyan]{tf}[/] ... ", end="", highlight=False)
         t0 = time.perf_counter()
         proc = subprocess.run(
             [sys.executable, str(tf), "-v"],
@@ -47,14 +52,18 @@ def main(
         )
         dt = time.perf_counter() - t0
         if proc.returncode == 0:
+            console.print(f"[bold green]PASS[/] ({dt:.2f}s)")
             table.add_row(str(tf), "[bold green]PASS[/]", f"{dt:.2f}")
         else:
+            console.print(f"[bold red]FAIL[/] ({dt:.2f}s)")
             table.add_row(str(tf), "[bold red]FAIL[/]", f"{dt:.2f}")
             failures.append((tf, proc.stdout))
             if fail_fast:
                 break
 
+    passed = total - len(failures)
     console.print(table)
+    console.print(f"[bold]Result:[/] {passed}/{total} passed in {time.perf_counter() - t_all:.2f}s")
     if failures:
         for tf, out in failures:
             console.print(f"\n[bold red]--- Failure output: {tf} ---[/]")
