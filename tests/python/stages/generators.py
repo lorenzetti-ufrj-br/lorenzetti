@@ -16,7 +16,11 @@ def stage_generation(ctx: RunContext) -> None:
     Dependencies: none.
     Output: ``<out_dir>/Zee.EVT.root``.
     """
-    run_cmd(["gen_zee.py", "--nov", str(ctx.nov), "-o", str(ctx.path("Zee.EVT.root"))], ctx, "generation")
+    run_cmd(
+        ["gen_zee.py", "--nov", str(ctx.nov), "--seed", str(ctx.seed), "-o", str(ctx.path("Zee.EVT.root"))],
+        ctx,
+        "generation",
+    )
 
 
 @stage("verify_evt_zee", deps=("generation",), desc="Validate Zee.EVT.root kinematics")

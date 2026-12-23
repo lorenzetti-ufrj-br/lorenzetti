@@ -1,7 +1,8 @@
 """Reconstruction and AOD EDM/physics validation stages."""
 
+from pathlib import Path
 from lzt_tests.registry import RunContext, run_cmd, stage
-from lzt_tests.validators import verify_aod_links_and_physics
+from lzt_tests.validators import run_physval, verify_aod_links_and_physics
 
 
 @stage("reconstruction", deps=("verify_esd",), desc="Reconstruct ESD to AOD")
@@ -32,3 +33,26 @@ def stage_verify_aod(ctx: RunContext) -> None:
     links are valid and shower shapes (``reta``, ``rphi``, ``eratio``, ``weta2``) stay physical.
     """
     verify_aod_links_and_physics(ctx.path("Zee.AOD.root"), expected_nov=ctx.nov, detector=ctx.detector)
+
+
+@stage("physval", deps=("verify_aod",), desc="Physics validation against reference + PDF report")
+def stage_physval(ctx: RunContext) -> None:
+    """Compare AOD shower shape distributions against versioned JSON reference and emit PDF.
+
+    Dependencies: ``verify_aod``.
+    Reference: ``tests/references/<detector>_v<version>_zee_ref.json``.
+    Report: ``<out_dir>/physval_report.pdf`` (always generated).
+    """
+    ref_name = f"{ctx.detector.lower()}_v{ctx.version}_zee_ref.json"
+    ref_path = Path("tests/references") / ref_name
+    run_physval(
+        aod_path=ctx.path("Zee.AOD.root"),
+        ref_path=ref_path,
+        pdf_path=ctx.path("physval_report.pdf"),
+        detector=ctx.detector,
+        version=ctx.version,
+        seed=ctx.seed,
+        nov=ctx.nov,
+        update_ref=ctx.update_ref,
+        review_ref=ctx.review_ref,
+    )

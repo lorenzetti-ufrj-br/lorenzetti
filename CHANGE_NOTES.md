@@ -1001,6 +1001,25 @@ Following the successful modernization of GALTIC (parametric calorimeter) into a
 
 ---
 
+## 21. Global `ConfigFlags`, Persistent `Metadata/`, Standalone GeoView Visualizer & Modular Test Suite (`physval`)
+
+### 1. Central `ConfigFlags` Registry & ROOT/Parquet `Metadata/`
+- **Global `ConfigFlags` Registry (`kernel/GaugiKernel/python/JobFlags.py`):** Auto-registers every `JobFlags` subclass via `__init_subclass__` (`ConfigFlags.CaloFlags is CaloFlags`), with full `default_factory` support (`dataclasses.MISSING`), JSON-safe `to_dict()`, `from_dict()`, and `reset_all()`.
+- **Persistent `Metadata/` & Auto-Detection (`kernel/GaugiKernel/python/Metadata.py`):** `G4Kernel` and `GaugiKernel` `ComponentAccumulator` automatically persist detector info, provenance, and `ConfigFlags.to_dict()` inside ROOT (`Metadata/ConfigJSON` + generic scalar `TNamed` keys) and Parquet (`Arrow schema.metadata`). `digit_trf.py` and `CaloCellBuilder` auto-resolve the detector without requiring `--detector`/`--version`.
+- **Automatic `hadd` Cycle Deduplication:** `write_root_metadata()` and `deduplicate_root_metadata()` (invoked automatically after `hadd -f` in `Parallel.py` and `MultiProcessing.py`) purge duplicate ROOT cycles (`;2..N`), guaranteeing clean `;1` keys.
+
+### 2. Standalone Lorenzetti GeoView (`visualizer/`)
+- **Clean Architecture (`domain/` → `application/` → `interfaces/api/` + `interfaces/web/`):** Single-process FastAPI server serving both REST `/api/*` and a **CERN Phoenix full-bleed** Three.js WebGL + interactive SVG 2D SPA with `moda-hub` Light/Dark design tokens (`visualizer/LAYOUT_SPEC.md`).
+- **3D & 2D Capabilities:** ATLAS VP1 3-point + camera headlight lighting, deterministic radial `renderOrder` (zero transparency flickering), screen-space arrow-key panning, Z-rotation buttons, `ATLAS Official` palette, per-subsystem dropdowns with symmetric A/B auto-gradients and hatching (`///`, `XXX`, `···`, `gradient`), HIT/ESD 3D energy towers, and **100% vector 3D/2D PDF/SVG + configurable-DPI PNG export** matching the active camera.
+
+### 3. Modular Test Suite, CI/CD DAG & Physics Validation (`tests/`)
+- **First-Class CLI Commands (`tests/CMakeLists.txt`):** Removed legacy `ci_tests/`, `tests/test_reco/`, and `tests/test_units/`. Installed `unit_tests.py` (discovers and runs all 32 package unit tests with real-time progress) and `reco_tests.py` (decorator-registered `@stage` pipeline) on `$PATH`, wired to a single `make test` target.
+- **EDM Link & Physics Validators (`tests/python/validators/`):** Automated post-stage verification (`verify_evt_*`, `verify_hit`, `verify_merge`, `verify_esd`, `verify_aod`, `verify_ntuple_parquet`) validating kinematics, `Metadata/` `;1` cycles, `CaloCell <-> CaloDetDescriptor` and `CaloCluster -> CaloCell` hash links, `CaloRings`/`Egamma` links, and shower shape bounds.
+- **Physics Validation (`physval`):** Reproducible seed (`--seed 512`) comparison of AOD shower shapes (`et`, `reta`, `rphi`, `rhad`, `eratio`, `weta2`, `f1`, `f3`) against versioned JSON references (`tests/references/galtic_v2_zee_ref.json`), always generating an ATLAS-style `physval_report.pdf` with ratio plots, plus interactive `--review` and `--update-ref` workflows.
+- **CI/CD Workflows:** `.github/workflows/ci.yml` runs `make build_sources` + `make test`; `.github/workflows/reco_sequence.yml` runs the segmented DAG using a shared runner directory (`/__w/_reco_ci/${{ github.run_id }}`) with automatic `cleanup`.
+
+---
+
 ## Summary of Benefits
 
 | Feature | `master` | `python_refactory` | Benefit |
@@ -1029,5 +1048,6 @@ Following the successful modernization of GALTIC (parametric calorimeter) into a
 | **Modern Detector Visualizer** | Primitive `http.server` & static PNG screenshots | FastAPI backend, Three.js 3D WebGL, ROOT CAD, Vector PDF | Real-time interactive inspection, dynamic cutting planes, publication-ready vector PDFs |
 | **ATLAS v1/v2 Dual-Stack Architecture** | Monolithic legacy ATLAS with 24 flags and PyROOT AddVolume RPC loops | Coexisting `ATLAS::DetectorConstruction_v1` & `ATLAS::DetectorConstruction_v2`, `ATLAS.v1` & `ATLAS.v2`, `atlas_geometry.json` | Gradual migration; zero PyROOT loop overhead in v2; clean fluent builders; full backward compatibility |
 | **Volume-Bound Solenoid, ATLAS Consolidation & ESD RoI** | Duplicated solenoid params, dual ATLAS v1/v2, hardcoded `CaloHitMaker` materials, unfiltered 195k-cell ESD | `DM::Solenoid` `.magnetic_field()`, single `ATLAS::DetectorConstruction` + `GeoKernel.Layer`, `SkipMaterials` + histograms, `CaloCellMerge` `OnlyRoI` | Single source of truth for solenoid & OF weights; ~26× smaller default ESD (`11 MB` -> `426 KB`); clean `legacy/` archival |
+| **ConfigFlags, Metadata, GeoView & Modular `physval` Tests** | Fragmented flags, manual `--detector` per step, legacy `ci_tests/` & duplicated CI commands | Global `ConfigFlags`, auto-deduplicated ROOT/Parquet `Metadata/`, standalone Three.js/SVG `visualizer/`, modular `unit_tests.py` + `reco_tests.py` + `physval` PDF | Zero-config `digit_trf`, 100% vector 3D/2D PDF export, 32/32 unit tests, EDM link checks & ATLAS-style physics regression tracking |
 
 

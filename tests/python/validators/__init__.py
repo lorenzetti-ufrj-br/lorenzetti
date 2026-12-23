@@ -6,6 +6,7 @@ from lzt_tests.validators.hit import verify_hit_file, verify_merge_file
 from lzt_tests.validators.esd import verify_esd_links
 from lzt_tests.validators.aod import verify_aod_links_and_physics
 from lzt_tests.validators.persistence import verify_ntuple_parquet
+from lzt_tests.validators.physval import run_physval
 
 __all__ = [
     "verify_metadata_unique",
@@ -15,4 +16,5 @@ __all__ = [
     "verify_esd_links",
     "verify_aod_links_and_physics",
     "verify_ntuple_parquet",
+    "run_physval",
 ]

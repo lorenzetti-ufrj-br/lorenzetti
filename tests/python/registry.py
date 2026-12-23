@@ -15,6 +15,9 @@ class RunContext:
     nov: int
     threads: int
     out_dir: Path
+    seed: int = 512
+    update_ref: bool = False
+    review_ref: bool = False
 
     def path(self, filename: str) -> Path:
         """Return the full artifact path inside the run output directory."""

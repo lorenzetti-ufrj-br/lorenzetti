@@ -29,9 +29,12 @@ def main(
     version: int = typer.Option(2, "-v", "--version", help="Detector geometry version."),
     nov: int = typer.Option(5, "-n", "--nov", help="Number of signal events."),
     threads: int = typer.Option(2, "-nt", "--threads", help="Geant4 simulation threads."),
+    seed: int = typer.Option(512, "--seed", help="Fixed random seed for reproducible physics validation."),
     output_dir: Path = typer.Option(
         Path("build/reco_tests_out"), "-o", "--output-dir", help="Shared output and log directory."
     ),
+    review: bool = typer.Option(False, "--review", help="Interactively review PhysVal diff and optionally update reference."),
+    update_ref: bool = typer.Option(False, "--update-ref", help="Non-interactively overwrite PhysVal reference JSON."),
     list_stages: bool = typer.Option(False, "--list-stages", help="List all registered stages and exit."),
 ) -> None:
     if list_stages:
@@ -47,7 +50,16 @@ def main(
 
     selected = [k for k, v in STAGES.items() if v.in_all] if stages == ["all"] else stages
     output_dir.mkdir(parents=True, exist_ok=True)
-    ctx = RunContext(detector=detector, version=version, nov=nov, threads=threads, out_dir=output_dir)
+    ctx = RunContext(
+        detector=detector,
+        version=version,
+        nov=nov,
+        threads=threads,
+        out_dir=output_dir,
+        seed=seed,
+        update_ref=update_ref,
+        review_ref=review,
+    )
 
     total = len(selected)
     console.print(

@@ -25,6 +25,7 @@ flowchart TD
 
     VA --> NT["ntuple<br/>(Zee.NTUPLE.root)"]
     VA --> PQ["parquet<br/>(Zee.parquet)"]
+    VA --> PV["physval<br/>(PhysVal vs Reference + PDF)"]
     NT --> VNP["verify_ntuple_parquet<br/>(ROOT + Arrow readability)"]
     PQ --> VNP
 
@@ -51,9 +52,10 @@ Installed via `tests/CMakeLists.txt` as the `lzt_tests` Python module and two fi
 tests/
 ├── CMakeLists.txt
 ├── README.md
+├── references/              # Versioned PhysVal JSON references (e.g. galtic_v2_zee_ref.json)
 ├── python/
 │   ├── registry.py          # RunContext, StageSpec, STAGES, @stage decorator, run_cmd
-│   ├── validators/          # Focused EDM & physics validators (metadata, evt, hit, esd, aod, persistence)
+│   ├── validators/          # Focused EDM & physics validators (metadata, evt, hit, esd, aod, persistence, physval)
 │   └── stages/              # Auto-registered @stage modules (generators, simulation, digitization, reconstruction, persistence)
 └── scripts/
     ├── unit_tests.py        # Discovers and runs all package unit tests across 7 domains
@@ -78,6 +80,7 @@ tests/
 | `verify_esd` | `digitization` | Verify 1-to-1 `CaloCell <-> CaloDetDescriptor` link integrity and finite cell energies. |
 | `reconstruction` | `verify_esd` | Run `reco_trf.py` to build `CaloCluster`, `CaloRings`, and `Electron` (`Egamma`). |
 | `verify_aod` | `reconstruction` | Verify full EDM link chain (`Egamma -> Cluster -> Cell`, `Rings -> Cluster`) and shower shape bounds (`reta`, `rphi`, `eratio`, `weta2`). |
+| `physval` | `verify_aod` | Compare AOD shower shape distributions (`et`, `reta`, `rphi`, `rhad`, `eratio`, `weta2`, `f1`, `f3`) against `tests/references/` (`Δ(σ)` + `KS`) and always generate `physval_report.pdf`. |
 | `ntuple` | `verify_aod` | Export `Zee.AOD.root` to flat ROOT `Zee.NTUPLE.root`. |
 | `parquet` | `verify_aod` | Export `Zee.AOD.root` to columnar `Zee.parquet`. |
 | `verify_ntuple_parquet` | `ntuple`, `parquet` | Verify both `Zee.NTUPLE.root` and `Zee.parquet` are non-empty and readable. |
@@ -113,4 +116,19 @@ reco_tests.py --stage verify_hit     --output-dir build/reco_tests_out
 
 # Run multiple stages in sequence
 reco_tests.py -s digitization -s verify_esd -s reconstruction -s verify_aod
+```
+
+### Physics Validation (`physval`) & Reference Management
+
+`physval` compares reconstructed AOD shower shapes against a lightweight versioned reference in `tests/references/<detector>_v<version>_zee_ref.json` using fixed random seeds (`--seed 512`) and **always** generates a publication-quality PDF (`<out_dir>/physval_report.pdf`) with overlay histograms and `Current / Reference` ratio plots:
+
+```bash
+# Run physics validation against the current reference
+reco_tests.py --stage physval --detector GALTIC --version 2
+
+# Interactively review the diff table + PDF and optionally update the reference
+reco_tests.py --stage physval --detector GALTIC --version 2 --review
+
+# Non-interactively overwrite the reference JSON after an intentional physics change
+reco_tests.py --stage physval --detector GALTIC --version 2 --update-ref
 ```
