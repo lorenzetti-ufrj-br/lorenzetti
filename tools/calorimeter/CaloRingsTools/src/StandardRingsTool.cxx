@@ -38,6 +38,10 @@ StatusCode StandardRingsTool::execute(SG::EventContext &/*ctx*/, Gaugi::EDM *edm
     return StatusCode::FAILURE;
   }
 
+  if (!inEtaRange(clus->eta())) {
+    return StatusCode::SUCCESS;
+  }
+
   std::vector<RingSet> vec_rs;
   vec_rs.reserve(m_nRings.size());
   for (size_t rs = 0; rs < m_nRings.size(); ++rs) {

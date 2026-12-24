@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage generation --nov 5 --output-dir build/reco_tests_out
+          reco_tests.py --stage generation --nov 20 --output-dir build/reco_tests_out
 
   verify_evt_zee:
     runs-on: self-hosted
@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_evt_zee --nov 5 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_evt_zee --nov 20 --output-dir build/reco_tests_out
 
   simulation:
     runs-on: self-hosted
@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage simulation --detector GALTIC --version 2 --nov 5 --threads 5 --output-dir build/reco_tests_out
+          reco_tests.py --stage simulation --detector GALTIC --version 2 --nov 20 --threads 5 --output-dir build/reco_tests_out
 
   verify_hit:
     runs-on: self-hosted
@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_hit --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_hit --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
 
   gen_minbias:
     runs-on: self-hosted
@@ -100,7 +100,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage merge --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
+          reco_tests.py --stage merge --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
 
   verify_merge:
     runs-on: self-hosted
@@ -112,7 +112,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_merge --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_merge --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
 
   digitalization:
     runs-on: self-hosted
@@ -136,7 +136,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_esd --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_esd --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
 
   reconstruction:
     runs-on: self-hosted
@@ -160,7 +160,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_aod --detector GALTIC --version 2 --nov 5 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_aod --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
 
   ntuple:
     runs-on: self-hosted

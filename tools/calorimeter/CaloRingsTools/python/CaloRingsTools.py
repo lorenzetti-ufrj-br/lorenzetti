@@ -1,5 +1,6 @@
 __all__ = [
     "StandardRingsToolCfg",
+    "ForwardStandardRingsToolCfg",
     "AsymRingsToolCfg",
     "CrossRingsToolCfg",
     "CornerRingsToolCfg",
@@ -41,28 +42,32 @@ _DEFAULT_DELTA_PHI: List[float] = [
 _DEFAULT_N_RINGS: List[int] = [8, 64, 8, 8, 4, 4, 4]
 
 
+_FORWARD_LAYERS: List[List[int]] = [
+    [CaloSampling.EMEC1],
+    [CaloSampling.EMEC2],
+    [CaloSampling.EMEC3],
+    [CaloSampling.HEC1],
+    [CaloSampling.HEC2],
+    [CaloSampling.HEC3],
+]
+_FORWARD_DELTA_ETA: List[float] = [0.1, 0.1, 0.1, 0.1, 0.2, 0.2]
+_FORWARD_DELTA_PHI: List[float] = [_PI / 32.0] * 6
+_FORWARD_N_RINGS: List[int] = [8, 8, 8, 4, 4, 4]
+
+
 def StandardRingsToolCfg(
     name: str = "StandardRingsTool",
     DeltaEtaRings: Optional[List[float]] = None,
     DeltaPhiRings: Optional[List[float]] = None,
     NRings: Optional[List[int]] = None,
     LayerRings: Optional[List[List[int]]] = None,
+    EtaRange: Optional[List[float]] = None,
     DoSigmaCut: bool = False,
     SigmaCut: float = 2.0,
     OutputLevel: int = LoggingLevel.toC("INFO"),
 ) -> Configurable:
     """
     Configures the Gaugi::StandardRingsTool for concentric calorimeter rings.
-
-    :param name: Unique name of the tool instance.
-    :param DeltaEtaRings: Ring width in eta per sampling compartment.
-    :param DeltaPhiRings: Ring width in phi per sampling compartment.
-    :param NRings: Number of concentric rings per sampling compartment.
-    :param LayerRings: Calorimeter sampling layer groupings per RingSet.
-    :param DoSigmaCut: Whether to discard cells below the noise sigma threshold.
-    :param SigmaCut: Multiplicative factor for cell noise sigma threshold.
-    :param OutputLevel: Logging verbosity level.
-    :return: Configurable instance of Gaugi::StandardRingsTool.
     """
     return Configurable(
         ROOT.Gaugi.StandardRingsTool,
@@ -71,6 +76,34 @@ def StandardRingsToolCfg(
         DeltaPhiRings=DeltaPhiRings if DeltaPhiRings is not None else list(_DEFAULT_DELTA_PHI),
         NRings=NRings if NRings is not None else list(_DEFAULT_N_RINGS),
         LayerRings=LayerRings if LayerRings is not None else [list(l) for l in _DEFAULT_LAYERS],
+        EtaRange=EtaRange if EtaRange is not None else [0.0, 2.5],
+        DoSigmaCut=DoSigmaCut,
+        SigmaCut=SigmaCut,
+        OutputLevel=OutputLevel,
+    )
+
+
+def ForwardStandardRingsToolCfg(
+    name: str = "ForwardStandardRingsTool",
+    DeltaEtaRings: Optional[List[float]] = None,
+    DeltaPhiRings: Optional[List[float]] = None,
+    NRings: Optional[List[int]] = None,
+    LayerRings: Optional[List[List[int]]] = None,
+    EtaRange: Optional[List[float]] = None,
+    DoSigmaCut: bool = False,
+    SigmaCut: float = 2.0,
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+) -> Configurable:
+    """
+    Configures a Gaugi::StandardRingsTool tailored for the forward region (2.5 <= |eta| < 4.9).
+    """
+    return StandardRingsToolCfg(
+        name=name,
+        DeltaEtaRings=DeltaEtaRings if DeltaEtaRings is not None else list(_FORWARD_DELTA_ETA),
+        DeltaPhiRings=DeltaPhiRings if DeltaPhiRings is not None else list(_FORWARD_DELTA_PHI),
+        NRings=NRings if NRings is not None else list(_FORWARD_N_RINGS),
+        LayerRings=LayerRings if LayerRings is not None else [list(l) for l in _FORWARD_LAYERS],
+        EtaRange=EtaRange if EtaRange is not None else [2.5, 4.9],
         DoSigmaCut=DoSigmaCut,
         SigmaCut=SigmaCut,
         OutputLevel=OutputLevel,

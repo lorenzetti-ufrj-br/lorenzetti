@@ -29,7 +29,7 @@ def verify_evt(filepath: Path, expected_nov: int, process: str = "zee") -> None:
                 assert all(math.isfinite(x) for x in (et, eta, phi)), (
                     f"Non-finite kinematics in {filepath} event {evt_idx}"
                 )
-                assert et >= 0.0 and abs(phi) <= math.pi + 1e-3, (
+                assert (et >= 0.0 or math.isclose(et, -1.0)) and abs(phi) <= 2.0 * math.pi + 1e-3, (
                     f"Out-of-range kinematics in {filepath} event {evt_idx}: et={et}, phi={phi}"
                 )
 

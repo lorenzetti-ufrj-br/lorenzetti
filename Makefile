@@ -11,7 +11,7 @@ build_sources:
 
 DETECTOR ?= GALTIC
 VERSION ?= 2
-NOV ?= 5
+NOV ?= 20
 TEST_OUT_DIR ?= build/reco_tests_out
 
 test:

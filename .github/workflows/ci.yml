@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ master, python_refactory, main ]
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   test:
     name: Run Lorenzetti Test Suite (GALTIC v2)
@@ -15,13 +19,96 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Build Lorenzetti
         shell: bash
         run: |
           make build_sources
 
-      - name: Run Full Test Suite (Unit + Reco + EDM Validation)
+      - name: Run Unit Tests
         shell: bash
         run: |
-          make test DETECTOR=GALTIC VERSION=2 NOV=5
+          source build/lzt_setup.sh
+          unit_tests.py --markdown build/unit_summary.md
+
+      - name: Run Full Reconstruction, EDM Validation & PhysVal
+        shell: bash
+        run: |
+          source build/lzt_setup.sh
+          reco_tests.py --stage all --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
+
+      - name: Publish Job Summary
+        if: always()
+        shell: bash
+        run: |
+          echo "## Lorenzetti CI Report" >> "$GITHUB_STEP_SUMMARY"
+          [ -f build/unit_summary.md ] && cat build/unit_summary.md >> "$GITHUB_STEP_SUMMARY"
+          [ -f build/reco_tests_out/physval_summary.md ] && cat build/reco_tests_out/physval_summary.md >> "$GITHUB_STEP_SUMMARY"
+          [ -f build/reco_tests_out/object_counts.md ] && cat build/reco_tests_out/object_counts.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload PhysVal PDF Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: physval-report
+          path: |
+            build/reco_tests_out/physval_report.pdf
+            build/reco_tests_out/physval_summary.md
+          if-no-files-found: ignore
+
+      - name: Post or Update PR Report Comment
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const { execSync } = require('child_process');
+            const marker = '<!-- lorenzetti-ci-report -->';
+            const readOpt = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
+            const unitMd = readOpt('build/unit_summary.md');
+            const physMd = readOpt('build/reco_tests_out/physval_summary.md');
+            const countsMd = readOpt('build/reco_tests_out/object_counts.md');
+
+            let refBanner = '';
+            try {
+              const base = context.payload.pull_request.base.sha;
+              const diff = execSync(`git diff --name-only ${base}...HEAD -- tests/references/`, { encoding: 'utf8' }).trim();
+              if (diff) {
+                refBanner = '> ⚠️ **PhysVal reference updated in this PR** — please inspect `physval_report.pdf` before merging.\n\n';
+              }
+            } catch (_) {}
+
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              marker,
+              '## Lorenzetti CI & PhysVal Report',
+              refBanner,
+              unitMd,
+              physMd,
+              countsMd,
+              `📄 **PDF Report:** download \`physval-report\` from [this workflow run](${runUrl}).`,
+            ].filter(Boolean).join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }

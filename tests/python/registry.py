@@ -61,14 +61,29 @@ def stage(
 
 
 def run_cmd(cmd: List[str], ctx: RunContext, stage_name: str) -> None:
-    """Execute a Lorenzetti CLI command and persist stdout/stderr to logs/<stage>.log."""
+    """Execute a Lorenzetti CLI command with -v, streaming output live and saving logs/<stage>.log."""
     log_dir = ctx.out_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    (log_dir / f"{stage_name}.log").write_text(proc.stdout, encoding="utf-8")
-    if proc.returncode != 0:
-        tail = "\n".join(proc.stdout.splitlines()[-30:])
+    log_file = log_dir / f"{stage_name}.log"
+    full_cmd = list(cmd) + (["-v"] if "-v" not in cmd else [])
+    print(f"  $ {' '.join(full_cmd)}", flush=True)
+    lines: List[str] = []
+    with subprocess.Popen(
+        full_cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    ) as proc:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+            lines.append(line)
+        rc = proc.wait()
+    log_file.write_text("".join(lines), encoding="utf-8")
+    if rc != 0:
+        tail = "".join(lines[-30:])
         raise RuntimeError(
-            f"Stage '{stage_name}' failed (rc={proc.returncode}): {' '.join(cmd)}\n"
+            f"Stage '{stage_name}' failed (rc={rc}): {' '.join(full_cmd)}\n"
             f"--- Log tail ---\n{tail}"
         )

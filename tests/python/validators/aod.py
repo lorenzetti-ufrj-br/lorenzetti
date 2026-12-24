@@ -54,14 +54,14 @@ def verify_aod_links_and_physics(filepath: Path, expected_nov: int, detector: st
 
             for r in rings:
                 if clusters:
-                    link = getattr(r, "cluster_link", 0)
-                    assert 0 <= link < len(clusters), f"Event {i}: invalid ring cluster_link={link}"
+                    link = getattr(r, "cluster_index", getattr(r, "cluster_link", 0))
+                    assert 0 <= link < len(clusters), f"Event {i}: invalid ring cluster_index={link}"
                 rvals = list(getattr(r, "rings", []))
                 assert all(math.isfinite(v) for v in rvals), f"Event {i}: NaN/Inf in CaloRings"
 
             for el in electrons:
                 if clusters:
-                    link = getattr(el, "cluster_link", 0)
-                    assert 0 <= link < len(clusters), f"Event {i}: invalid electron cluster_link={link}"
+                    link = getattr(el, "cluster_index", getattr(el, "cluster_link", 0))
+                    assert 0 <= link < len(clusters), f"Event {i}: invalid electron cluster_index={link}"
     finally:
         f.Close()

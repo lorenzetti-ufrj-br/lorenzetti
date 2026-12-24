@@ -1,7 +1,7 @@
 """NTUPLE and Parquet persistence stages and output validation."""
 
 from lzt_tests.registry import RunContext, run_cmd, stage
-from lzt_tests.validators import verify_ntuple_parquet
+from lzt_tests.validators import run_object_counts, verify_ntuple_parquet
 
 
 @stage("ntuple", deps=("verify_aod",), desc="Export AOD to ROOT NTUPLE")
@@ -49,3 +49,16 @@ def stage_verify_ntuple_parquet(ctx: RunContext) -> None:
     Dependencies: ``ntuple``, ``parquet``.
     """
     verify_ntuple_parquet(ctx.path("Zee.NTUPLE.root"), ctx.path("Zee.parquet"))
+
+
+@stage("count_objects", deps=("verify_aod",), desc="Audit all EDM containers, object counts & links")
+def stage_count_objects(ctx: RunContext) -> None:
+    """Inspect HIT, ESD, and AOD files and print container/object/link count tables.
+
+    Dependencies: ``verify_aod``.
+    Output: ``<out_dir>/object_counts.md``.
+    """
+    run_object_counts(
+        files=[ctx.path("Zee.HIT.root"), ctx.path("Zee.ESD.root"), ctx.path("Zee.AOD.root")],
+        md_path=ctx.path("object_counts.md"),
+    )

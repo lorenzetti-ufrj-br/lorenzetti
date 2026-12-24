@@ -71,11 +71,13 @@ public:
 protected:
   const xAOD::CaloCell* maxCell(const xAOD::CaloCluster *clus, const RingSetBase &rs) const;
   bool passSigmaCut(const xAOD::CaloCell *cell) const;
+  bool inEtaRange(float eta) const;
 
   std::vector<float> m_detaRings;
   std::vector<float> m_dphiRings;
   std::vector<int> m_nRings;
   std::vector<std::vector<int>> m_layerRings;
+  std::vector<float> m_etaRange;
   bool m_doSigmaCut;
   float m_sigmaCut;
   mutable int m_maxRingsAccumulated;

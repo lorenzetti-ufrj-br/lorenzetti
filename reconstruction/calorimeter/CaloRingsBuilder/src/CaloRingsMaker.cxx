@@ -14,7 +14,7 @@ CaloRingsMaker::CaloRingsMaker(std::string name)
 {
   declareProperty("OutputRingerKey", m_ringerKey = "Rings");
   declareProperty("InputClusterKey", m_clusterKey = "Clusters");
-  declareProperty("EtaRange", m_etaRange = {0.0f, 2.5f});
+  declareProperty("EtaRange", m_etaRange = {0.0f, 5.0f});
   declareProperty("HistogramPath", m_histPath = "Expert/Rings");
   declareProperty("OutputLevel", m_outputLevel = 1);
   declareProperty("Tools", m_tools = {});

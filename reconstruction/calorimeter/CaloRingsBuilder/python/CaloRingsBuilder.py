@@ -16,6 +16,7 @@ import ROOT
 from GaugiKernel import Configurable, LoggingLevel
 from CaloRingsTools import (
     StandardRingsToolCfg,
+    ForwardStandardRingsToolCfg,
     AsymRingsToolCfg,
     CrossRingsToolCfg,
     CornerRingsToolCfg,
@@ -54,7 +55,7 @@ def CaloRingsMakerCfg(
         name,
         InputClusterKey=InputClusterKey,
         OutputRingerKey=OutputRingerKey,
-        EtaRange=EtaRange if EtaRange is not None else [0.0, 2.5],
+        EtaRange=EtaRange if EtaRange is not None else [0.0, 4.9],
         HistogramPath=HistogramPath,
         OutputLevel=OutputLevel,
     )
@@ -89,7 +90,15 @@ def StandardRingsMakerCfg(
         OutputLevel=OutputLevel,
     )
     maker += StandardRingsToolCfg(
-        f"{name}_Tool",
+        f"{name}_CentralTool",
+        EtaRange=[0.0, 2.5],
+        DoSigmaCut=DoSigmaCut,
+        SigmaCut=SigmaCut,
+        OutputLevel=OutputLevel,
+    )
+    maker += ForwardStandardRingsToolCfg(
+        f"{name}_ForwardTool",
+        EtaRange=[2.5, 4.9],
         DoSigmaCut=DoSigmaCut,
         SigmaCut=SigmaCut,
         OutputLevel=OutputLevel,

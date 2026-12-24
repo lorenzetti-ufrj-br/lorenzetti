@@ -15,6 +15,7 @@ CaloRingsBaseTool::CaloRingsBaseTool(std::string name)
   declareProperty("DeltaPhiRings", m_dphiRings = {});
   declareProperty("NRings", m_nRings = {});
   declareProperty("LayerRings", m_layerRings = {});
+  declareProperty("EtaRange", m_etaRange = {0.0f, 2.5f});
   declareProperty("DoSigmaCut", m_doSigmaCut = false);
   declareProperty("SigmaCut", m_sigmaCut = 2.0f);
   declareProperty("OutputLevel", m_outputLevel = 1);
@@ -52,4 +53,11 @@ bool CaloRingsBaseTool::passSigmaCut(const xAOD::CaloCell *cell) const
   if (!m_doSigmaCut) return true;
   if (!cell || !cell->descriptor()) return false;
   return (cell->e() > m_sigmaCut * cell->descriptor()->sigma());
+}
+
+bool CaloRingsBaseTool::inEtaRange(float eta) const
+{
+  if (m_etaRange.size() < 2) return true;
+  const float aeta = std::abs(eta);
+  return (aeta >= m_etaRange[0] && aeta < m_etaRange[1]);
 }

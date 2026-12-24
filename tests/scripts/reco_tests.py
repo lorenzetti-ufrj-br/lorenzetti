@@ -27,7 +27,7 @@ def main(
     ),
     detector: str = typer.Option("GALTIC", "-d", "--detector", help="Detector geometry name."),
     version: int = typer.Option(2, "-v", "--version", help="Detector geometry version."),
-    nov: int = typer.Option(5, "-n", "--nov", help="Number of signal events."),
+    nov: int = typer.Option(20, "-n", "--nov", help="Number of signal events."),
     threads: int = typer.Option(2, "-nt", "--threads", help="Geant4 simulation threads."),
     seed: int = typer.Option(512, "--seed", help="Fixed random seed for reproducible physics validation."),
     output_dir: Path = typer.Option(
@@ -77,16 +77,16 @@ def main(
             console.print(f"[bold red]Unknown stage '{name}'.[/] Run `reco_tests.py --list-stages`.")
             raise typer.Exit(2)
         spec = STAGES[name]
-        console.print(f"[dim][{idx:2d}/{total}][/] ▶ [cyan]{name}[/] — {spec.description} ... ", end="", highlight=False)
+        console.print(f"\n[bold][{idx:2d}/{total}] ▶ [cyan]{name}[/] — {spec.description}[/]")
         t0 = time.perf_counter()
         try:
             spec.callback(ctx)
             dt = time.perf_counter() - t0
-            console.print(f"[bold green]PASS[/] ({dt:.2f}s)")
+            console.print(f"[dim][{idx:2d}/{total}][/] [bold green]PASS[/] [cyan]{name}[/] ({dt:.2f}s)")
             summary.add_row(name, "[bold green]PASS[/]", f"{dt:.2f}")
         except Exception as exc:
             dt = time.perf_counter() - t0
-            console.print(f"[bold red]FAIL[/] ({dt:.2f}s)")
+            console.print(f"[dim][{idx:2d}/{total}][/] [bold red]FAIL[/] [cyan]{name}[/] ({dt:.2f}s)")
             summary.add_row(name, "[bold red]FAIL[/]", f"{dt:.2f}")
             console.print(summary)
             console.print(f"[bold red]Stage '{name}' failed:[/] {exc}")
