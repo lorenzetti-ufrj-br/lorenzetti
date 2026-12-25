@@ -182,6 +182,15 @@ export class View3D {
     this.group.rotation.z += THREE.MathUtils.degToRad(deg);
   }
 
+  zoom(factor) {
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    offset.multiplyScalar(factor);
+    const dist = offset.length();
+    if (dist < 200 || dist > 150000) return;
+    this.camera.position.copy(this.controls.target).add(offset);
+    this.controls.update();
+  }
+
   resetCamera() {
     this.group.rotation.z = 0;
     this.camera.up.set(0, 1, 0);

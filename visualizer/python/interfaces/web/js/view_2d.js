@@ -33,6 +33,195 @@ function resolveSvgFill(defs, volName, color, theme) {
   return `url(#${safeId})`;
 }
 
+const LATEX_SYMBOLS = {
+  "\\eta": "η", "\\phi": "φ", "\\theta": "θ", "\\Delta": "Δ", "\\delta": "δ",
+  "\\pi": "π", "\\mu": "μ", "\\sigma": "σ", "\\alpha": "α", "\\beta": "β",
+  "\\gamma": "γ", "\\lambda": "λ", "\\omega": "ω", "\\Omega": "Ω", "\\Sigma": "Σ",
+  "\\pm": "±", "\\le": "≤", "\\leq": "≤", "\\ge": "≥", "\\geq": "≥",
+  "\\times": "×", "\\cdot": "·", "\\approx": "≈", "\\neq": "≠", "\\infty": "∞",
+  "\\to": "→", "\\rightarrow": "→", "\\max": "max", "\\min": "min",
+};
+
+function populateSvgLatexText(textEl, raw, fontSize) {
+  textEl.textContent = "";
+  let s = String(raw || "").replace(/\$/g, "");
+  s = s.replace(/\\(?:mathrm|text|mathbf|mathit|operatorname)\{([^}]*)\}/g, "$1");
+  for (const [cmd, sym] of Object.entries(LATEX_SYMBOLS)) {
+    s = s.split(cmd).join(sym);
+  }
+  const re = /(_\{[^}]+\}|_[A-Za-z0-9]|\^\{[^}]+\}|\^[A-Za-z0-9])/g;
+  let lastIdx = 0;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    if (m.index > lastIdx) {
+      textEl.appendChild(svgEl("tspan", {}, s.slice(lastIdx, m.index)));
+    }
+    const tok = m[0];
+    const isSub = tok.startsWith("_");
+    const inner = tok.startsWith("_{") || tok.startsWith("^{") ? tok.slice(2, -1) : tok.slice(1);
+    textEl.appendChild(svgEl("tspan", {
+      "font-size": Math.max(7, Math.round(fontSize * 0.72)),
+      dy: isSub ? fontSize * 0.25 : -fontSize * 0.35,
+    }, inner));
+    textEl.appendChild(svgEl("tspan", { dy: isSub ? -fontSize * 0.25 : fontSize * 0.35 }, "\u200B"));
+    lastIdx = re.lastIndex;
+  }
+  if (lastIdx < s.length) {
+    textEl.appendChild(svgEl("tspan", {}, s.slice(lastIdx)));
+  }
+}
+
+function attachLabelsToWorld(svg, worldG, W, ox, oy, scale, labels, onRerender) {
+  const tx = (x) => ox + x * scale;
+  const ty = (y) => oy - y * scale;
+
+  const toWorldCoords = (clientX, clientY) => {
+    const wg = svg.querySelector("g.pz-world") || svg;
+    const ctm = wg.getScreenCTM();
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      return pt.matrixTransform(ctm.inverse());
+    }
+    return { x: 0, y: 0 };
+  };
+
+  const prevSelectedId = svg._rzState ? svg._rzState.selectedId : null;
+  const selRect = svgEl("rect", { class: "label-sel-box", rx: 3, ry: 3, visibility: "hidden" });
+  worldG.appendChild(selRect);
+
+  svg._rzState = {
+    labels,
+    ox,
+    oy,
+    scale,
+    selectedId: labels.some((l) => l.id === prevSelectedId) ? prevSelectedId : null,
+    dragging: null,
+    nodes: new Map(),
+    selRect,
+  };
+
+  const updateSelectionHighlight = () => {
+    const st = svg._rzState;
+    if (!st || !st.selRect) return;
+    const info = st.selectedId ? st.nodes.get(st.selectedId) : null;
+    if (!info) {
+      st.selRect.setAttribute("visibility", "hidden");
+      return;
+    }
+    try {
+      const bb = info.node.getBBox();
+      const padBox = 4;
+      st.selRect.setAttribute("x", bb.x - padBox);
+      st.selRect.setAttribute("y", bb.y - padBox);
+      st.selRect.setAttribute("width", bb.width + padBox * 2);
+      st.selRect.setAttribute("height", bb.height + padBox * 2);
+      st.selRect.setAttribute("visibility", "visible");
+    } catch {
+      st.selRect.setAttribute("visibility", "hidden");
+    }
+  };
+
+  if (!svg._rzListenersBound) {
+    svg._rzListenersBound = true;
+    window.addEventListener("mousemove", (e) => {
+      const st = svg._rzState;
+      if (!st || !st.dragging) return;
+      const p = toWorldCoords(e.clientX, e.clientY);
+      const { lbl, node, offsetX, offsetY } = st.dragging;
+      const sx = p.x - offsetX;
+      const sy = p.y - offsetY;
+      lbl.x = (sx - st.ox) / st.scale;
+      lbl.y = (st.oy - sy) / st.scale;
+      node.setAttribute("x", sx);
+      node.setAttribute("y", sy);
+      updateSelectionHighlight();
+    });
+    window.addEventListener("mouseup", () => {
+      if (svg._rzState) svg._rzState.dragging = null;
+    });
+    window.addEventListener("keydown", (e) => {
+      if (svg.offsetParent === null) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const st = svg._rzState;
+      if (!st || !st.selectedId) return;
+
+      if (e.key === "Escape") {
+        st.selectedId = null;
+        if (st.selRect) st.selRect.setAttribute("visibility", "hidden");
+        return;
+      }
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+
+      const info = st.nodes.get(st.selectedId);
+      if (!info) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      const k = svg._pz?.k || 1;
+      const stepWorld = (W / (st.scale * k)) * (e.shiftKey ? 0.004 : 0.02);
+      if (e.key === "ArrowRight") info.lbl.x += stepWorld;
+      else if (e.key === "ArrowLeft") info.lbl.x -= stepWorld;
+      else if (e.key === "ArrowUp") info.lbl.y += stepWorld;
+      else if (e.key === "ArrowDown") info.lbl.y -= stepWorld;
+
+      const sx = st.ox + info.lbl.x * st.scale;
+      const sy = st.oy - info.lbl.y * st.scale;
+      info.node.setAttribute("x", sx);
+      info.node.setAttribute("y", sy);
+      updateSelectionHighlight();
+    }, true);
+  }
+
+  for (const lbl of labels) {
+    const color = lbl.color || "#0E2942";
+    const fontSize = Number(lbl.font_size || 13);
+    const bold = lbl.bold !== false;
+    const italic = !!lbl.italic;
+
+    const node = svgEl("text", {
+      x: tx(lbl.x),
+      y: ty(lbl.y),
+      fill: color,
+      "font-size": fontSize,
+      "font-weight": bold ? "700" : "400",
+      "font-style": italic ? "italic" : "normal",
+      class: "draggable-label",
+    });
+    populateSvgLatexText(node, lbl.text, fontSize);
+
+    svg._rzState.nodes.set(lbl.id, { lbl, node, fontSize });
+
+    node.addEventListener("mousedown", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const p = toWorldCoords(e.clientX, e.clientY);
+      const curSx = tx(lbl.x);
+      const curSy = ty(lbl.y);
+      svg._rzState.selectedId = lbl.id;
+      svg._rzState.dragging = {
+        lbl,
+        node,
+        offsetX: p.x - curSx,
+        offsetY: p.y - curSy,
+      };
+      updateSelectionHighlight();
+    });
+    node.addEventListener("dblclick", (e) => {
+      e.stopPropagation();
+      const next = prompt("Edit label (supports LaTeX with $...$):", lbl.text);
+      if (next !== null) {
+        lbl.text = next;
+        onRerender();
+      }
+    });
+    worldG.appendChild(node);
+  }
+  updateSelectionHighlight();
+}
+
 /**
  * Interactive 2D R-Z Longitudinal SVG Renderer with draggable/editable labels.
  */
@@ -40,6 +229,12 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
   svg.innerHTML = "";
   const defs = svgEl("defs");
   svg.appendChild(defs);
+  const worldG = svgEl("g", { class: "pz-world" });
+  if (svg._pz) {
+    worldG.setAttribute("transform", `translate(${svg._pz.tx}, ${svg._pz.ty}) scale(${svg._pz.k})`);
+  }
+  svg.appendChild(worldG);
+
   const W = 1000, H = 580, pad = 55;
   const vols = geometry.volumes || [];
   const rmaxAll = Math.max(1000, ...vols.map((v) => v.rmax));
@@ -58,8 +253,8 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
   svg._worldTransform = { ox, oy, scale };
 
   // Axes
-  svg.appendChild(svgEl("line", { x1: pad, y1: ty(0), x2: W - pad, y2: ty(0), stroke: "#94a3b8", "stroke-dasharray": "4,4" }));
-  svg.appendChild(svgEl("line", { x1: tx(0), y1: pad, x2: tx(0), y2: H - pad, stroke: "#94a3b8", "stroke-dasharray": "4,4" }));
+  worldG.appendChild(svgEl("line", { x1: pad, y1: ty(0), x2: W - pad, y2: ty(0), stroke: "#94a3b8", "stroke-dasharray": "4,4" }));
+  worldG.appendChild(svgEl("line", { x1: tx(0), y1: pad, x2: tx(0), y2: H - pad, stroke: "#94a3b8", "stroke-dasharray": "4,4" }));
 
   // Volumes
   for (const v of vols) {
@@ -85,7 +280,7 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
         "stroke-width": 0.8,
       });
       rect.appendChild(svgEl("title", {}, `${v.name} (${v.group}) | R: ${v.rmin}–${v.rmax} mm | Z: ${v.zmin}–${v.zmax} mm`));
-      svg.appendChild(rect);
+      worldG.appendChild(rect);
     }
   }
 
@@ -96,7 +291,7 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
       const rEnd = Math.min(rmaxAll * 1.05, zmaxAll * Math.tan(theta));
       const zEnd = rEnd / Math.tan(theta);
       for (const sz of opts.symmetry === "quadrant" ? [1] : [1, -1]) {
-        svg.appendChild(svgEl("line", {
+        worldG.appendChild(svgEl("line", {
           x1: tx(0), y1: ty(0), x2: tx(sz * zEnd), y2: ty(rEnd),
           stroke: "#64748b", "stroke-width": 0.8, "stroke-dasharray": "3,3", opacity: 0.55,
         }));
@@ -106,180 +301,28 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
 
   // Dimensions
   if (opts.showDims) {
-    svg.appendChild(svgEl("text", { x: tx(zmaxAll * 1.02), y: ty(rmaxAll * 0.5), fill: "currentColor", "font-size": 12 }, `R_max = ${rmaxAll.toFixed(0)} mm`));
-    svg.appendChild(svgEl("text", { x: tx(opts.symmetry === "quadrant" ? zmaxAll * 0.5 : 0), y: ty(rmaxAll * 1.06), fill: "currentColor", "font-size": 12, "text-anchor": "middle" }, `L_Z = ${(2 * zmaxAll).toFixed(0)} mm`));
+    worldG.appendChild(svgEl("text", { x: tx(zmaxAll * 1.02), y: ty(rmaxAll * 0.5), fill: "currentColor", "font-size": 12 }, `R_max = ${rmaxAll.toFixed(0)} mm`));
+    worldG.appendChild(svgEl("text", { x: tx(opts.symmetry === "quadrant" ? zmaxAll * 0.5 : 0), y: ty(rmaxAll * 1.06), fill: "currentColor", "font-size": 12, "text-anchor": "middle" }, `L_Z = ${(2 * zmaxAll).toFixed(0)} mm`));
   }
 
-  // Draggable / editable labels (supports LaTeX $...$ via KaTeX + click-to-select & arrow-key nudging)
-  const renderLatexHtml = (raw) => {
-    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    return raw.replace(/\$([^$]+)\$/g, (_, expr) => {
-      try {
-        return window.katex.renderToString(expr, { throwOnError: false });
-      } catch {
-        return esc(`$${expr}$`);
-      }
-    });
-  };
-
-  const toSvgCoords = (clientX, clientY) => {
-    const ctm = svg.getScreenCTM();
-    if (ctm) {
-      const pt = svg.createSVGPoint();
-      pt.x = clientX;
-      pt.y = clientY;
-      return pt.matrixTransform(ctm.inverse());
-    }
-    const rect = svg.getBoundingClientRect();
-    const vbParts = (svg.getAttribute("viewBox") || `0 0 ${W} ${H}`).split(/\s+/).map(Number);
-    return {
-      x: vbParts[0] + ((clientX - rect.left) / rect.width) * vbParts[2],
-      y: vbParts[1] + ((clientY - rect.top) / rect.height) * vbParts[3],
-    };
-  };
-
-  const prevSelectedId = svg._rzState ? svg._rzState.selectedId : null;
-  svg._rzState = {
-    labels,
-    ox,
-    oy,
-    scale,
-    selectedId: labels.some((l) => l.id === prevSelectedId) ? prevSelectedId : null,
-    dragging: null,
-    nodes: new Map(),
-  };
-
-  const updateSelectionHighlight = () => {
-    const selId = svg._rzState?.selectedId;
-    svg._rzState?.nodes.forEach((info, id) => {
-      info.node.classList.toggle("selected", id === selId);
-    });
-  };
-
-  if (!svg._rzListenersBound) {
-    svg._rzListenersBound = true;
-    window.addEventListener("mousemove", (e) => {
-      const st = svg._rzState;
-      if (!st || !st.dragging) return;
-      const p = toSvgCoords(e.clientX, e.clientY);
-      const { lbl, node, hasLatex, fontSize, offsetX, offsetY } = st.dragging;
-      const sx = p.x - offsetX;
-      const sy = p.y - offsetY;
-      lbl.x = (sx - st.ox) / st.scale;
-      lbl.y = (st.oy - sy) / st.scale;
-      node.setAttribute("x", sx);
-      node.setAttribute("y", hasLatex ? sy - fontSize * 1.15 : sy);
-    });
-    window.addEventListener("mouseup", () => {
-      if (svg._rzState) svg._rzState.dragging = null;
-    });
-    window.addEventListener("keydown", (e) => {
-      if (svg.offsetParent === null) return;
-      const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      const st = svg._rzState;
-      if (!st || !st.selectedId) return;
-
-      if (e.key === "Escape") {
-        st.selectedId = null;
-        st.nodes.forEach((info) => info.node.classList.remove("selected"));
-        return;
-      }
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-
-      const info = st.nodes.get(st.selectedId);
-      if (!info) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-
-      const vbParts = (svg.getAttribute("viewBox") || `0 0 ${W} ${H}`).split(/\s+/).map(Number);
-      const stepWorld = ((vbParts[2] || W) / st.scale) * (e.shiftKey ? 0.004 : 0.02);
-      if (e.key === "ArrowRight") info.lbl.x += stepWorld;
-      else if (e.key === "ArrowLeft") info.lbl.x -= stepWorld;
-      else if (e.key === "ArrowUp") info.lbl.y += stepWorld;
-      else if (e.key === "ArrowDown") info.lbl.y -= stepWorld;
-
-      const sx = st.ox + info.lbl.x * st.scale;
-      const sy = st.oy - info.lbl.y * st.scale;
-      info.node.setAttribute("x", sx);
-      info.node.setAttribute("y", info.hasLatex ? sy - info.fontSize * 1.15 : sy);
-    }, true);
-  }
-
-  for (const lbl of labels) {
-    const color = lbl.color || "#0E2942";
-    const fontSize = Number(lbl.font_size || 13);
-    const bold = lbl.bold !== false;
-    const italic = !!lbl.italic;
-    const hasLatex = typeof lbl.text === "string" && lbl.text.includes("$") && typeof window.katex !== "undefined";
-
-    let node;
-    if (hasLatex) {
-      const fo = svgEl("foreignObject", {
-        x: tx(lbl.x),
-        y: ty(lbl.y) - fontSize * 1.15,
-        width: 420,
-        height: Math.max(36, fontSize * 2.4),
-        class: "draggable-label",
-        style: "overflow:visible;",
-      });
-      const div = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
-      div.className = "draggable-label";
-      div.style.cssText = `display:inline-block;white-space:nowrap;user-select:none;color:${color};font-size:${fontSize}px;font-weight:${bold ? 700 : 400};font-style:${italic ? "italic" : "normal"};`;
-      div.innerHTML = renderLatexHtml(lbl.text);
-      fo.appendChild(div);
-      node = fo;
-    } else {
-      node = svgEl("text", {
-        x: tx(lbl.x),
-        y: ty(lbl.y),
-        fill: color,
-        "font-size": fontSize,
-        "font-weight": bold ? "700" : "400",
-        "font-style": italic ? "italic" : "normal",
-        class: "draggable-label",
-      }, lbl.text);
-    }
-
-    svg._rzState.nodes.set(lbl.id, { lbl, node, hasLatex, fontSize });
-
-    node.addEventListener("mousedown", (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      const p = toSvgCoords(e.clientX, e.clientY);
-      const curSx = tx(lbl.x);
-      const curSy = ty(lbl.y);
-      svg._rzState.selectedId = lbl.id;
-      svg._rzState.dragging = {
-        lbl,
-        node,
-        hasLatex,
-        fontSize,
-        offsetX: p.x - curSx,
-        offsetY: p.y - curSy,
-      };
-      updateSelectionHighlight();
-    });
-    node.addEventListener("dblclick", (e) => {
-      e.stopPropagation();
-      const next = prompt("Editar texto (suporta LaTeX com $...$):", lbl.text);
-      if (next !== null) {
-        lbl.text = next;
-        renderRZ(svg, geometry, theme, opts, labels, resolveColor);
-      }
-    });
-    svg.appendChild(node);
-  }
-  updateSelectionHighlight();
+  attachLabelsToWorld(svg, worldG, W, ox, oy, scale, labels, () =>
+    renderRZ(svg, geometry, theme, opts, labels, resolveColor)
+  );
 }
 
 /**
- * Interactive 2D X-Y Transverse SVG Renderer at longitudinal slice Z.
+ * Interactive 2D X-Y Transverse SVG Renderer at longitudinal slice Z with draggable/editable labels.
  */
-export function renderXY(svg, geometry, theme, opts, resolveColor) {
+export function renderXY(svg, geometry, theme, opts, labels, resolveColor) {
   svg.innerHTML = "";
   const defs = svgEl("defs");
   svg.appendChild(defs);
+  const worldG = svgEl("g", { class: "pz-world" });
+  if (svg._pz) {
+    worldG.setAttribute("transform", `translate(${svg._pz.tx}, ${svg._pz.ty}) scale(${svg._pz.k})`);
+  }
+  svg.appendChild(worldG);
+
   const W = 800, H = 580, pad = 45;
   const vols = (geometry.volumes || []).filter((v) => v.zmin <= opts.zSlice && opts.zSlice <= v.zmax);
   const rmaxAll = Math.max(1000, ...(geometry.volumes || []).map((v) => v.rmax));
@@ -301,13 +344,13 @@ export function renderXY(svg, geometry, theme, opts, resolveColor) {
     const fill = resolveSvgFill(defs, v.name, color, theme);
     const path = svgEl("path", { d, fill, "fill-rule": "evenodd", "fill-opacity": 0.78, stroke: "#0E2942", "stroke-width": 0.8 });
     path.appendChild(svgEl("title", {}, `${v.name} (${v.group}) | R: ${v.rmin}–${v.rmax} mm`));
-    svg.appendChild(path);
+    worldG.appendChild(path);
   }
 
   if (opts.showPhi) {
     for (let k = 0; k < 16; k++) {
       const a = (2 * Math.PI * k) / 16;
-      svg.appendChild(svgEl("line", {
+      worldG.appendChild(svgEl("line", {
         x1: cx, y1: cy,
         x2: cx + rmaxAll * 1.04 * scale * Math.cos(a),
         y2: cy - rmaxAll * 1.04 * scale * Math.sin(a),
@@ -315,59 +358,88 @@ export function renderXY(svg, geometry, theme, opts, resolveColor) {
       }));
     }
   }
+  attachLabelsToWorld(svg, worldG, W, cx, cy, scale, labels || [], () =>
+    renderXY(svg, geometry, theme, opts, labels, resolveColor)
+  );
   return vols;
 }
 
 /**
  * Attaches mouse-wheel zoom (cursor-centered), background drag pan,
- * and keyboard arrow-key pan (Shift for fine step) to an SVG viewport.
+ * and keyboard arrow-key pan (Shift for fine step) using a unified <g class="pz-world"> transform
+ * so detector geometry and LaTeX <foreignObject> labels always pan and scale together.
  */
 export function attachSvgPanZoom(svg, baseW, baseH) {
-  const vb = { x: 0, y: 0, w: baseW, h: baseH };
+  const pz = { tx: 0, ty: 0, k: 1 };
+  svg._pz = pz;
+  svg.setAttribute("viewBox", `0 0 ${baseW} ${baseH}`);
 
-  const apply = () => svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  const apply = () => {
+    const wg = svg.querySelector("g.pz-world");
+    if (wg) wg.setAttribute("transform", `translate(${pz.tx}, ${pz.ty}) scale(${pz.k})`);
+  };
   const reset = () => {
-    vb.x = 0; vb.y = 0; vb.w = baseW; vb.h = baseH;
+    pz.tx = 0; pz.ty = 0; pz.k = 1;
     apply();
+  };
+  const zoomBy = (factor) => {
+    const cx = baseW / 2;
+    const cy = baseH / 2;
+    const nextK = Math.max(0.25, Math.min(12, pz.k * factor));
+    const ratio = nextK / pz.k;
+    pz.tx = cx - (cx - pz.tx) * ratio;
+    pz.ty = cy - (cy - pz.ty) * ratio;
+    pz.k = nextK;
+    apply();
+  };
+
+  const clientToSvg = (cx, cy) => {
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = cx;
+      pt.y = cy;
+      return pt.matrixTransform(ctm.inverse());
+    }
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: ((cx - rect.left) / rect.width) * baseW,
+      y: ((cy - rect.top) / rect.height) * baseH,
+    };
   };
 
   // Mouse-wheel zoom centered on cursor
   svg.addEventListener("wheel", (e) => {
     e.preventDefault();
-    const rect = svg.getBoundingClientRect();
-    const mx = (e.clientX - rect.left) / rect.width;
-    const my = (e.clientY - rect.top) / rect.height;
-    const factor = e.deltaY > 0 ? 1.12 : 1 / 1.12;
-    const newW = Math.max(baseW * 0.1, Math.min(baseW * 4, vb.w * factor));
-    const newH = Math.max(baseH * 0.1, Math.min(baseH * 4, vb.h * factor));
-    vb.x += (vb.w - newW) * mx;
-    vb.y += (vb.h - newH) * my;
-    vb.w = newW;
-    vb.h = newH;
+    const p = clientToSvg(e.clientX, e.clientY);
+    const factor = e.deltaY > 0 ? 1 / 1.12 : 1.12;
+    const nextK = Math.max(0.25, Math.min(12, pz.k * factor));
+    const ratio = nextK / pz.k;
+    pz.tx = p.x - (p.x - pz.tx) * ratio;
+    pz.ty = p.y - (p.y - pz.ty) * ratio;
+    pz.k = nextK;
     apply();
   }, { passive: false });
 
   // Background drag pan (ignores draggable labels and deselects active label)
   let panning = false;
-  let lastX = 0, lastY = 0;
+  let lastSvg = { x: 0, y: 0 };
   svg.addEventListener("mousedown", (e) => {
     if (e.target.closest && e.target.closest(".draggable-label")) return;
     if (svg._rzState && svg._rzState.selectedId) {
       svg._rzState.selectedId = null;
-      svg._rzState.nodes.forEach((info) => info.node.classList.remove("selected"));
+      if (svg._rzState.selRect) svg._rzState.selRect.setAttribute("visibility", "hidden");
     }
     panning = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    lastSvg = clientToSvg(e.clientX, e.clientY);
     svg.style.cursor = "grabbing";
   });
   window.addEventListener("mousemove", (e) => {
     if (!panning) return;
-    const rect = svg.getBoundingClientRect();
-    vb.x -= ((e.clientX - lastX) / rect.width) * vb.w;
-    vb.y -= ((e.clientY - lastY) / rect.height) * vb.h;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    const cur = clientToSvg(e.clientX, e.clientY);
+    pz.tx += cur.x - lastSvg.x;
+    pz.ty += cur.y - lastSvg.y;
+    lastSvg = cur;
     apply();
   });
   window.addEventListener("mouseup", () => {
@@ -383,10 +455,10 @@ export function attachSvgPanZoom(svg, baseW, baseH) {
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
     const frac = e.shiftKey ? 0.02 : 0.08;
-    if (e.key === "ArrowRight") vb.x += vb.w * frac;
-    else if (e.key === "ArrowLeft") vb.x -= vb.w * frac;
-    else if (e.key === "ArrowDown") vb.y += vb.h * frac;
-    else if (e.key === "ArrowUp") vb.y -= vb.h * frac;
+    if (e.key === "ArrowRight") pz.tx -= baseW * frac;
+    else if (e.key === "ArrowLeft") pz.tx += baseW * frac;
+    else if (e.key === "ArrowDown") pz.ty -= baseH * frac;
+    else if (e.key === "ArrowUp") pz.ty += baseH * frac;
     apply();
   });
 
@@ -394,25 +466,31 @@ export function attachSvgPanZoom(svg, baseW, baseH) {
   const getLimits = () => {
     const t = svg._worldTransform;
     if (!t) return null;
-    const xmin = (vb.x - t.ox) / t.scale;
-    const xmax = (vb.x + vb.w - t.ox) / t.scale;
-    const ymax = (t.oy - vb.y) / t.scale;
-    const ymin = (t.oy - (vb.y + vb.h)) / t.scale;
-    return [xmin, xmax, ymin, ymax];
+    const x0 = (0 - pz.tx) / pz.k;
+    const x1 = (baseW - pz.tx) / pz.k;
+    const y0 = (0 - pz.ty) / pz.k;
+    const y1 = (baseH - pz.ty) / pz.k;
+    return [
+      (x0 - t.ox) / t.scale,
+      (x1 - t.ox) / t.scale,
+      (t.oy - y1) / t.scale,
+      (t.oy - y0) / t.scale,
+    ];
   };
   const getLimitsForScreenRect = (screenRect) => {
     const t = svg._worldTransform;
-    const ctm = svg.getScreenCTM();
+    const wg = svg.querySelector("g.pz-world") || svg;
+    const ctm = wg.getScreenCTM();
     if (!t || !ctm) return getLimits();
     const inv = ctm.inverse();
-    const toSvg = (cx, cy) => {
+    const toWorld = (cx, cy) => {
       const pt = svg.createSVGPoint();
       pt.x = cx;
       pt.y = cy;
       return pt.matrixTransform(inv);
     };
-    const p0 = toSvg(screenRect.left, screenRect.top);
-    const p1 = toSvg(screenRect.right, screenRect.bottom);
+    const p0 = toWorld(screenRect.left, screenRect.top);
+    const p1 = toWorld(screenRect.right, screenRect.bottom);
     return [
       (p0.x - t.ox) / t.scale,
       (p1.x - t.ox) / t.scale,
@@ -420,5 +498,5 @@ export function attachSvgPanZoom(svg, baseW, baseH) {
       (t.oy - p0.y) / t.scale,
     ];
   };
-  return { reset, getLimits, getLimitsForScreenRect };
+  return { reset, zoomBy, getLimits, getLimitsForScreenRect };
 }

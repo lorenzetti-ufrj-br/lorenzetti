@@ -10,9 +10,9 @@ const PRESETS = {
 };
 
 const DRAWER_TITLES = {
-  controls: "Controles & Aparência",
-  events: "Eventos HIT / ESD",
-  export: "Exportação",
+  controls: "Controls & Appearance",
+  events: "HIT / ESD Events",
+  export: "Export",
 };
 
 const PAGE_INCHES = {
@@ -28,6 +28,7 @@ const state = {
   geometry: null,
   event: null,
   labelsRZ: [],
+  labelsXY: [],
   theme: {
     preset: "atlas_official",
     group_colors: { ...PRESETS.atlas_official },
@@ -90,75 +91,83 @@ function refresh3D() {
 
   view3d.render(state.geometry, state.theme, { wedgeDeg, opacity, axialCut, showGrid, showSolenoid }, state.event);
   const s = state.geometry.summary;
-  setStatus(`${s.detector} v${s.version} · ${s.num_volumes} vols · Wedge ${wedgeDeg}° · Opacidade ${Math.round(opacity * 100)}%`);
+  setStatus(`${s.detector} v${s.version} · ${s.num_volumes} vols · Wedge ${wedgeDeg}° · Opacity ${Math.round(opacity * 100)}%`);
 }
 
-function refreshRZLabelsUI() {
-  const box = document.getElementById("rz-labels-list");
+function refreshLabelsUI(listId, labelsArr, rerenderFn) {
+  const box = document.getElementById(listId);
   if (!box) return;
-  if (!state.labelsRZ.length) {
-    box.innerHTML = `<div class="text-muted" style="font-size:.72rem">Nenhum texto adicionado. Suporta LaTeX com <code>$...$</code>.</div>`;
+  if (!labelsArr.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:.72rem">No labels added. Supports LaTeX with <code>$...$</code>.</div>`;
     return;
   }
   box.innerHTML = "";
-  state.labelsRZ.forEach((lbl, idx) => {
+  labelsArr.forEach((lbl, idx) => {
     const row = document.createElement("div");
     row.className = "border rounded p-1 d-flex flex-column gap-1";
     row.innerHTML = `
       <div class="d-flex align-items-center gap-1">
-        <input type="text" class="form-control form-control-sm lbl-text py-0 px-1" data-idx="${idx}" value="${(lbl.text || "").replace(/"/g, "&quot;")}" placeholder="Texto ou $LaTeX$" style="font-size:.74rem" />
-        <button class="btn btn-outline-danger btn-sm py-0 px-1 lbl-del" data-idx="${idx}" title="Remover" style="font-size:.7rem"><i class="bi bi-x-lg"></i></button>
+        <input type="text" class="form-control form-control-sm lbl-text py-0 px-1" data-idx="${idx}" value="${(lbl.text || "").replace(/"/g, "&quot;")}" placeholder="Text or $LaTeX$" style="font-size:.74rem" />
+        <button class="btn btn-outline-danger btn-sm py-0 px-1 lbl-del" data-idx="${idx}" title="Remove" style="font-size:.7rem"><i class="bi bi-x-lg"></i></button>
       </div>
       <div class="d-flex align-items-center gap-1">
-        <input type="color" class="form-control form-control-color form-control-sm lbl-color" data-idx="${idx}" value="${lbl.color || "#0E2942"}" title="Cor do texto" style="width:28px;height:22px;padding:1px" />
-        <input type="number" class="form-control form-control-sm lbl-size py-0 px-1" data-idx="${idx}" min="8" max="32" value="${lbl.font_size || 13}" title="Tamanho da fonte" style="width:52px;font-size:.72rem" />
-        <button class="btn btn-sm py-0 px-2 lbl-bold ${lbl.bold !== false ? "btn-primary" : "btn-outline-secondary"}" data-idx="${idx}" title="Negrito" style="font-size:.72rem;font-weight:700">B</button>
-        <button class="btn btn-sm py-0 px-2 lbl-italic ${lbl.italic ? "btn-primary" : "btn-outline-secondary"}" data-idx="${idx}" title="Itálico" style="font-size:.72rem;font-style:italic">I</button>
+        <input type="color" class="form-control form-control-color form-control-sm lbl-color" data-idx="${idx}" value="${lbl.color || "#0E2942"}" title="Text color" style="width:28px;height:22px;padding:1px" />
+        <input type="number" class="form-control form-control-sm lbl-size py-0 px-1" data-idx="${idx}" min="8" max="200" value="${lbl.font_size || 13}" title="Font size" style="width:58px;font-size:.72rem" />
+        <button class="btn btn-sm py-0 px-2 lbl-bold ${lbl.bold !== false ? "btn-primary" : "btn-outline-secondary"}" data-idx="${idx}" title="Bold" style="font-size:.72rem;font-weight:700">B</button>
+        <button class="btn btn-sm py-0 px-2 lbl-italic ${lbl.italic ? "btn-primary" : "btn-outline-secondary"}" data-idx="${idx}" title="Italic" style="font-size:.72rem;font-style:italic">I</button>
       </div>`;
     box.appendChild(row);
   });
 
   box.querySelectorAll(".lbl-text").forEach((inp) =>
     inp.addEventListener("input", (e) => {
-      state.labelsRZ[Number(e.target.dataset.idx)].text = e.target.value;
-      refreshRZ();
+      labelsArr[Number(e.target.dataset.idx)].text = e.target.value;
+      rerenderFn();
     })
   );
   box.querySelectorAll(".lbl-color").forEach((inp) =>
     inp.addEventListener("input", (e) => {
-      state.labelsRZ[Number(e.target.dataset.idx)].color = e.target.value;
-      refreshRZ();
+      labelsArr[Number(e.target.dataset.idx)].color = e.target.value;
+      rerenderFn();
     })
   );
   box.querySelectorAll(".lbl-size").forEach((inp) =>
     inp.addEventListener("input", (e) => {
-      state.labelsRZ[Number(e.target.dataset.idx)].font_size = Math.max(8, Math.min(32, Number(e.target.value) || 13));
-      refreshRZ();
+      labelsArr[Number(e.target.dataset.idx)].font_size = Math.max(8, Math.min(200, Number(e.target.value) || 13));
+      rerenderFn();
     })
   );
   box.querySelectorAll(".lbl-bold").forEach((btn) =>
     btn.addEventListener("click", () => {
       const i = Number(btn.dataset.idx);
-      state.labelsRZ[i].bold = state.labelsRZ[i].bold === false;
-      refreshRZLabelsUI();
-      refreshRZ();
+      labelsArr[i].bold = labelsArr[i].bold === false;
+      refreshLabelsUI(listId, labelsArr, rerenderFn);
+      rerenderFn();
     })
   );
   box.querySelectorAll(".lbl-italic").forEach((btn) =>
     btn.addEventListener("click", () => {
       const i = Number(btn.dataset.idx);
-      state.labelsRZ[i].italic = !state.labelsRZ[i].italic;
-      refreshRZLabelsUI();
-      refreshRZ();
+      labelsArr[i].italic = !labelsArr[i].italic;
+      refreshLabelsUI(listId, labelsArr, rerenderFn);
+      rerenderFn();
     })
   );
   box.querySelectorAll(".lbl-del").forEach((btn) =>
     btn.addEventListener("click", () => {
-      state.labelsRZ.splice(Number(btn.dataset.idx), 1);
-      refreshRZLabelsUI();
-      refreshRZ();
+      labelsArr.splice(Number(btn.dataset.idx), 1);
+      refreshLabelsUI(listId, labelsArr, rerenderFn);
+      rerenderFn();
     })
   );
+}
+
+function refreshRZLabelsUI() {
+  refreshLabelsUI("rz-labels-list", state.labelsRZ, refreshRZ);
+}
+
+function refreshXYLabelsUI() {
+  refreshLabelsUI("xy-labels-list", state.labelsXY, refreshXY);
 }
 
 function refreshRZ() {
@@ -171,7 +180,7 @@ function refreshRZ() {
   };
   renderRZ(document.getElementById("svg-rz"), state.geometry, state.theme, opts, state.labelsRZ, resolveColor);
   const s = state.geometry.summary;
-  setStatus(`2D R-Z · R_max=${s.rmax_mm} mm · L_Z=${s.lz_mm} mm · Arraste textos com o mouse`);
+  setStatus(`2D R-Z · R_max=${s.rmax_mm} mm · L_Z=${s.lz_mm} mm · Drag labels or click + use arrow keys`);
 }
 
 function refreshXY() {
@@ -179,8 +188,8 @@ function refreshXY() {
   const zSlice = Number(document.getElementById("slider-xy-z").value);
   const showPhi = document.getElementById("sw-xy-phi").checked;
   document.getElementById("val-xy-z").textContent = `${zSlice} mm`;
-  const vols = renderXY(document.getElementById("svg-xy"), state.geometry, state.theme, { zSlice, showPhi }, resolveColor);
-  setStatus(`2D X-Y · Fatia Z = ${zSlice} mm · ${vols.length} camadas interceptadas`);
+  const vols = renderXY(document.getElementById("svg-xy"), state.geometry, state.theme, { zSlice, showPhi }, state.labelsXY, resolveColor);
+  setStatus(`2D X-Y · Z Slice = ${zSlice} mm · ${vols.length} layers intersected`);
 }
 
 function refreshActiveView() {
@@ -204,7 +213,7 @@ function setView(view) {
   );
   const viewNames = { "3d": "3D", rz: "2D R-Z", xy: "2D X-Y" };
   const expBadge = document.getElementById("exp-active-view");
-  if (expBadge) expBadge.textContent = `Vista ativa: ${viewNames[view] || view}`;
+  if (expBadge) expBadge.textContent = `Active view: ${viewNames[view] || view}`;
 
   const defaultFmt = view === "3d" ? "png" : "pdf";
   const expFmt = document.getElementById("exp-fmt");
@@ -255,12 +264,12 @@ function refreshColors() {
     const volRows = isOpen
       ? `<div class="mt-2 pt-2 border-top d-flex flex-column gap-1">
           <div class="d-flex align-items-center gap-2 mb-1">
-            <span class="text-muted" style="font-size:.7rem;white-space:nowrap">Opac. Grupo</span>
+            <span class="text-muted" style="font-size:.7rem;white-space:nowrap">Group Opac.</span>
             <input type="range" class="form-range grp-opacity flex-fill" data-group="${g.name}" min="5" max="100" step="5" value="${grpOpPct}" />
             <span class="grp-op-val text-muted" style="font-size:.7rem;width:30px;text-align:right">${grpOpPct}%</span>
           </div>
           <div class="d-flex gap-1 mb-1">
-            <button class="btn btn-outline-primary btn-sm py-0 flex-fill grp-grad" data-group="${g.name}" style="font-size:.72rem">Degradê Auto</button>
+            <button class="btn btn-outline-primary btn-sm py-0 flex-fill grp-grad" data-group="${g.name}" style="font-size:.72rem">Auto Gradient</button>
             <button class="btn btn-outline-secondary btn-sm py-0 grp-clear" data-group="${g.name}" style="font-size:.72rem">Reset</button>
           </div>
           ${g.volumes.map((vn) => {
@@ -276,11 +285,11 @@ function refreshColors() {
                 <div class="d-flex align-items-center gap-1">
                   <input type="color" class="form-control form-control-color form-control-sm vol-color" data-vol="${vn}" value="${vc}" style="width:26px;height:22px;padding:1px" />
                   <select class="form-select form-select-sm vol-pat py-0 px-1" data-vol="${vn}" style="font-size:.7rem;width:68px">
-                    <option value="solid" ${vp === "solid" ? "selected" : ""}>Sólido</option>
+                    <option value="solid" ${vp === "solid" ? "selected" : ""}>Solid</option>
                     <option value="hatch_diag" ${vp === "hatch_diag" ? "selected" : ""}>///</option>
                     <option value="hatch_cross" ${vp === "hatch_cross" ? "selected" : ""}>XXX</option>
                     <option value="hatch_dots" ${vp === "hatch_dots" ? "selected" : ""}>···</option>
-                    <option value="gradient" ${vp === "gradient" ? "selected" : ""}>Degradê</option>
+                    <option value="gradient" ${vp === "gradient" ? "selected" : ""}>Gradient</option>
                   </select>
                   <input type="checkbox" class="form-check-input vol-vis m-0" data-vol="${vn}" ${vv ? "checked" : ""} />
                 </div>
@@ -394,7 +403,7 @@ async function refreshEvents() {
   const info = await (await fetch("/api/events/info")).json();
   const box = document.getElementById("events-content");
   if (!info.loaded) {
-    box.innerHTML = `<div class="text-muted text-center py-3"><i class="bi bi-activity fs-3 d-block mb-1"></i>Nenhum arquivo HIT/ESD carregado.</div>`;
+    box.innerHTML = `<div class="text-muted text-center py-3"><i class="bi bi-activity fs-3 d-block mb-1"></i>No HIT/ESD file loaded.</div>`;
     return;
   }
   state.event = await (await fetch("/api/events/0")).json();
@@ -403,7 +412,7 @@ async function refreshEvents() {
   badge.classList.remove("d-none");
   badge.innerHTML = `<i class="bi bi-activity"></i> ${info.source_type} (${info.total_events} evts)`;
   const top = [...(state.event.cells || [])].sort((a, b) => b.energy - a.energy).slice(0, 10);
-  box.innerHTML = `<div class="mb-2 fw-semibold">E_tot: ${state.event.total_energy_gev} GeV (${state.event.cells.length} células)</div>` +
+  box.innerHTML = `<div class="mb-2 fw-semibold">E_tot: ${state.event.total_energy_gev} GeV (${state.event.cells.length} cells)</div>` +
     `<table class="table table-sm mb-0"><thead><tr><th>Layer</th><th>η</th><th>E [MeV]</th></tr></thead><tbody>${top.map((c) => `<tr><td>${c.layer}</td><td>${c.eta.toFixed(2)}</td><td>${c.energy.toFixed(1)}</td></tr>`).join("")}</tbody></table>`;
 }
 
@@ -416,14 +425,16 @@ async function triggerExport(payload, statusEl = null) {
   a.download = `${state.geometry.summary.detector}_${payload.view}.${payload.fmt}`;
   a.click();
   URL.revokeObjectURL(url);
-  if (statusEl) statusEl.innerHTML = `<div class="alert alert-success py-1 px-2 mb-0">Baixado: ${a.download}</div>`;
+  if (statusEl) statusEl.innerHTML = `<div class="alert alert-success py-1 px-2 mb-0">Downloaded: ${a.download}</div>`;
 }
 
 async function init() {
   try {
   state.geometry = await (await fetch("/api/geometry")).json();
   state.labelsRZ = [];
+  state.labelsXY = [];
   refreshRZLabelsUI();
+  refreshXYLabelsUI();
   const s = state.geometry.summary;
   document.getElementById("badge-detector").innerHTML = `<i class="bi bi-cpu"></i> ${s.detector} v${s.version} · ${s.num_volumes} vols`;
 
@@ -436,13 +447,13 @@ async function init() {
     if (vp) {
       vp.innerHTML = `<div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted p-4 text-center">
         <i class="bi bi-exclamation-triangle fs-1 mb-2"></i>
-        <div class="fw-semibold mb-1">WebGL 3D indisponível nesta aba</div>
-        <div class="small">Feche abas duplicadas ou reinicie o navegador para liberar contextos WebGL. As vistas 2D R-Z e 2D X-Y continuam funcionando normalmente.</div>
+        <div class="fw-semibold mb-1">WebGL 3D unavailable in this tab</div>
+        <div class="small">Close duplicate tabs or restart your browser to free WebGL contexts. 2D R-Z and 2D X-Y views continue working normally.</div>
       </div>`;
     }
   }
-  panZoomRZ = attachSvgPanZoom(document.getElementById("svg-rz"), 1200, 720);
-  panZoomXY = attachSvgPanZoom(document.getElementById("svg-xy"), 900, 720);
+  panZoomRZ = attachSvgPanZoom(document.getElementById("svg-rz"), 1000, 580);
+  panZoomXY = attachSvgPanZoom(document.getElementById("svg-xy"), 800, 580);
 
   document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
   document.querySelectorAll("[data-drawer]").forEach((b) => b.addEventListener("click", () => toggleDrawer(b.dataset.drawer)));
@@ -461,6 +472,16 @@ async function init() {
   document.getElementById("dock-align").addEventListener("click", () => view3d?.alignHorizontal());
   document.getElementById("dock-rot-up").addEventListener("click", (e) => view3d?.rotateAroundZ(e.shiftKey ? 5 : 15));
   document.getElementById("dock-rot-down").addEventListener("click", (e) => view3d?.rotateAroundZ(e.shiftKey ? -5 : -15));
+  document.getElementById("dock-zoom-in").addEventListener("click", () => {
+    if (state.view === "3d") view3d?.zoom(0.85);
+    else if (state.view === "rz") panZoomRZ?.zoomBy(1.18);
+    else if (state.view === "xy") panZoomXY?.zoomBy(1.18);
+  });
+  document.getElementById("dock-zoom-out").addEventListener("click", () => {
+    if (state.view === "3d") view3d?.zoom(1 / 0.85);
+    else if (state.view === "rz") panZoomRZ?.zoomBy(1 / 1.18);
+    else if (state.view === "xy") panZoomXY?.zoomBy(1 / 1.18);
+  });
   document.getElementById("dock-reset").addEventListener("click", () => {
     if (state.view === "3d") view3d?.resetCamera();
     else if (state.view === "rz") panZoomRZ?.reset();
@@ -493,7 +514,7 @@ async function init() {
       axial_cut: document.getElementById("sw-3d-axial").checked,
       opacity: Number(document.getElementById("slider-3d-opacity").value) / 100,
       show_solenoid: document.getElementById("sw-3d-solenoid").checked,
-      labels: view === "rz" ? state.labelsRZ : [],
+      labels: view === "rz" ? state.labelsRZ : (view === "xy" ? state.labelsXY : []),
       camera_3d: view3d ? view3d.getCameraState() : undefined,
     };
     const payload = {
@@ -548,7 +569,7 @@ async function init() {
   document.getElementById("btn-rz-add-label").addEventListener("click", () => {
     state.labelsRZ.push({
       id: `lbl_${Date.now()}`,
-      text: "$\\mathrm{Legenda}$",
+      text: "$\\mathrm{Label}$",
       x: 0,
       y: state.geometry.summary.rmax_mm * 0.6,
       font_size: 13,
@@ -566,6 +587,25 @@ async function init() {
   });
   document.getElementById("slider-xy-z").addEventListener("input", refreshXY);
   document.getElementById("sw-xy-phi").addEventListener("change", refreshXY);
+  document.getElementById("btn-xy-add-label").addEventListener("click", () => {
+    state.labelsXY.push({
+      id: `lbl_xy_${Date.now()}`,
+      text: "$\\mathrm{Label}$",
+      x: 0,
+      y: state.geometry.summary.rmax_mm * 0.6,
+      font_size: 13,
+      color: "#0E2942",
+      bold: true,
+      italic: false,
+    });
+    refreshXYLabelsUI();
+    refreshXY();
+  });
+  document.getElementById("btn-xy-reset-labels").addEventListener("click", () => {
+    state.labelsXY = [];
+    refreshXYLabelsUI();
+    refreshXY();
+  });
   document.querySelectorAll(".xy-preset").forEach((b) =>
     b.addEventListener("click", () => { document.getElementById("slider-xy-z").value = b.dataset.z; refreshXY(); })
   );
@@ -610,7 +650,7 @@ async function init() {
     frame.style.height = `${Math.round(bh)}px`;
     if (lbl && pageSel) {
       const optText = pageSel.options[pageSel.selectedIndex]?.text || pageKey;
-      lbl.textContent = `Área de Exportação · ${optText}`;
+      lbl.textContent = `Export Area · ${optText}`;
     }
   };
   document.getElementById("exp-show-crop")?.addEventListener("change", updateCropBox);
@@ -641,7 +681,7 @@ async function init() {
   setView(view3d ? "3d" : "rz");
   } catch (err) {
     console.error("GeoView init error:", err);
-    setStatus(`Erro ao inicializar: ${err?.message || err}`);
+    setStatus(`Initialization error: ${err?.message || err}`);
   }
 }
 

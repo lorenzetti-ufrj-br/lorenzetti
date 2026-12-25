@@ -28,7 +28,7 @@ def main(
     if export_pdf is not None:
         fmt = export_pdf.suffix.lstrip(".").lower() or "pdf"
         out = export_vector_pdf(str(input_file), str(export_pdf), view=view, fmt=fmt)
-        console.print(Panel.fit(f"[bold green]Exportado:[/] {out}", title="Lorenzetti GeoView"))
+        console.print(Panel.fit(f"[bold green]Exported:[/] {out}", title="Lorenzetti GeoView"))
         return
 
     console.print(

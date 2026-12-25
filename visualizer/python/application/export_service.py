@@ -155,6 +155,18 @@ class ExportService:
                 )
                 ax.add_patch(ring)
                 legend_handles.setdefault(v.group, Rectangle((0, 0), 1, 1, facecolor=color))
+
+            for lbl in req.drawing.labels:
+                ax.text(
+                    lbl.x,
+                    lbl.y,
+                    lbl.text,
+                    fontsize=lbl.font_size,
+                    fontweight="bold" if lbl.bold else "normal",
+                    fontstyle="italic" if lbl.italic else "normal",
+                    color=lbl.color,
+                )
+
             if req.view_limits and len(req.view_limits) == 4:
                 ax.set_xlim(req.view_limits[0], req.view_limits[1])
                 ax.set_ylim(req.view_limits[2], req.view_limits[3])

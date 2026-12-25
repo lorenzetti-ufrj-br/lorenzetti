@@ -64,9 +64,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg-mai
   background: var(--bg-main); overflow: hidden;
 }
 .stage-pane, .viewport-full { width: 100%; height: 100%; display: block; }
-.draggable-label { cursor: move; font-weight: 700; }
-text.draggable-label.selected { filter: drop-shadow(0 0 3px var(--color-secondary)); text-decoration: underline dotted var(--color-secondary); }
-foreignObject.draggable-label.selected > div { outline: 1.5px dashed var(--color-secondary); outline-offset: 2px; border-radius: 3px; }
+.draggable-label { cursor: move; font-weight: 700; user-select: none; }
+.label-sel-box { fill: rgba(0, 163, 224, .08); stroke: var(--color-secondary); stroke-width: 1.2; stroke-dasharray: 4,2; pointer-events: none; }
 
 /* Floating Bottom Dock */
 .gv-dock {
