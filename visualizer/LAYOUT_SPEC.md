@@ -93,7 +93,7 @@ Pílula translúcida (`border-radius: 999px`) centralizada na base do viewport c
 - **Painéis internos:**
   - `panel-controls`: drawer unificado com os controles da vista ativa (`ctrl-3d`, `ctrl-rz` ou `ctrl-xy`), **opacidade global**, presets de cor (`ATLAS Official`, `Classic Blue`, `Paper`, `P&B`) e lista expansível de subsistemas/módulos com color picker, hachura/degradê, **opacidade por grupo/módulo** e checkbox de visibilidade.
   - `panel-events`: campo para carregar `.root` (`HIT`/`ESD`) + energia total e top 10 células.
-  - `panel-export`: na vista **3D**, seleciona **PNG** por padrão com controle de **DPI** (`150`–`1200` DPI) e renderização WebGL em alta resolução; nas vistas **2D**, seleciona **PDF vetorial** com cotas LaTeX, página, título, fundo transparente e legenda.
+  - `panel-export`: suporta **PDF Vetorial (LaTeX)**, **SVG** e **PNG com controle de DPI (`150`–`2000` DPI)** em todas as vistas (**3D**, **2D R-Z** e **2D X-Y**), com padrão **PNG** no 3D e **PDF** no 2D, além de página, título, fundo transparente e legenda.
 
 ### 4.5 Status Bar (`.gv-statusbar`)
 - **Esquerda (`#status-left`):** resumo dinâmico da vista ativa (ex.: `GALTIC v1 · 34 vols · Wedge 270° · Opacidade 70%`).

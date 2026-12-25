@@ -66,10 +66,11 @@ function makePatternTexture(baseColor, pattern) {
  * and Z-fighting, plus full (eta, phi) 3D grid and Inferno-colored HIT/ESD energy towers.
  */
 export class View3D {
-  constructor(containerEl, tooltipEl, resolveColorFn) {
+  constructor(containerEl, tooltipEl, resolveColorFn, resolveOpacityFn = null) {
     this.container = containerEl;
     this.tooltip = tooltipEl;
     this.resolveColor = resolveColorFn;
+    this.resolveOpacity = resolveOpacityFn || ((_v, _theme, globalOpacity) => globalOpacity);
     this.scene = new THREE.Scene();
     this.group = new THREE.Group();
     this.scene.add(this.group);
@@ -110,6 +111,9 @@ export class View3D {
 
     this.raycaster = new THREE.Raycaster();
     this.mouse = new THREE.Vector2();
+    window.addEventListener("beforeunload", () => {
+      try { this.renderer?.dispose(); } catch {}
+    });
     this._bindEvents();
     this._animate();
   }
@@ -196,11 +200,59 @@ export class View3D {
     };
   }
 
-  /** Renders the current 3D camera view at high resolution and returns a PNG data URL. */
-  captureHighResDataUrl() {
+  /** Renders the current 3D camera view at target pixel resolution (DPI-aware, optional cropNorm) and returns a PNG data URL. */
+  captureHighResDataUrl(widthPx = null, heightPx = null, transparentBg = false, cropNorm = null) {
     this.controls.update();
+    const prevW = this.container.clientWidth || this.renderer.domElement.width;
+    const prevH = this.container.clientHeight || this.renderer.domElement.height;
+    const prevRatio = this.renderer.getPixelRatio();
+    const prevAspect = this.camera.aspect;
+    const prevBg = this.scene.background;
+
+    const gl = this.renderer.getContext();
+    const maxTex = Math.min(gl ? (gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096) : 4096, 8192);
+    let targetW = widthPx ? Math.round(widthPx) : prevW;
+    let targetH = heightPx ? Math.round(heightPx) : prevH;
+    if (targetW > maxTex || targetH > maxTex) {
+      const scale = Math.min(maxTex / targetW, maxTex / targetH);
+      targetW = Math.max(1, Math.round(targetW * scale));
+      targetH = Math.max(1, Math.round(targetH * scale));
+    }
+
+    if (!transparentBg) {
+      const bgHex = getComputedStyle(document.documentElement).getPropertyValue("--bg-main").trim() || "#F7FAFC";
+      this.scene.background = new THREE.Color(bgHex);
+    } else {
+      this.scene.background = null;
+    }
+
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(targetW, targetH, false);
+    if (cropNorm && cropNorm.w > 0 && cropNorm.h > 0) {
+      this.camera.aspect = prevW / prevH;
+      this.camera.setViewOffset(
+        prevW,
+        prevH,
+        cropNorm.x * prevW,
+        cropNorm.y * prevH,
+        cropNorm.w * prevW,
+        cropNorm.h * prevH
+      );
+    } else {
+      this.camera.aspect = targetW / targetH;
+      this.camera.updateProjectionMatrix();
+    }
     this.renderer.render(this.scene, this.camera);
-    return this.renderer.domElement.toDataURL("image/png");
+    const dataUrl = this.renderer.domElement.toDataURL("image/png");
+
+    if (cropNorm) this.camera.clearViewOffset();
+    this.scene.background = prevBg;
+    this.renderer.setPixelRatio(prevRatio);
+    this.renderer.setSize(prevW, prevH, false);
+    this.camera.aspect = prevAspect;
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+    return dataUrl;
   }
 
   _buildHollowCylinder(rmin, rmax, zmin, zmax, wedgeRad) {
@@ -255,7 +307,8 @@ export class View3D {
       zmaxAll = Math.max(zmaxAll, Math.abs(v.zmin), Math.abs(v.zmax));
 
       const geo = this._buildHollowCylinder(v.rmin, v.rmax, zmin, zmax, wedgeRad);
-      const isOpaque = opts.opacity >= 0.99;
+      const volOpacity = this.resolveOpacity(v, theme, opts.opacity);
+      const isOpaque = volOpacity >= 0.99;
       const pat = (theme.volume_patterns || {})[v.name] || "solid";
       const tex = makePatternTexture(color, pat);
       const mat = new THREE.MeshStandardMaterial({
@@ -264,7 +317,7 @@ export class View3D {
         emissive: new THREE.Color(color),
         emissiveIntensity: 0.14,
         transparent: !isOpaque,
-        opacity: opts.opacity,
+        opacity: volOpacity,
         roughness: 0.35,
         metalness: 0.05,
         side: THREE.FrontSide,
@@ -285,7 +338,7 @@ export class View3D {
         new THREE.LineBasicMaterial({
           color: isDark ? 0x1e293b : 0x0e2942,
           transparent: true,
-          opacity: Math.min(0.35, opts.opacity * 0.45),
+          opacity: Math.min(0.35, volOpacity * 0.45),
         })
       );
       edges.renderOrder = mesh.renderOrder + 1;

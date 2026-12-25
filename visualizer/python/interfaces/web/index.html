@@ -6,7 +6,8 @@
   <title>Lorenzetti GeoView</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-  <link href="/static/css/geoview.css?v=3" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" rel="stylesheet" />
+  <link href="/static/css/geoview.css?v=4" rel="stylesheet" />
   <script type="importmap">
   {
     "imports": {
@@ -15,6 +16,7 @@
     }
   }
   </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 </head>
 <body>
   <!-- Compact Topbar (48px) -->
@@ -42,10 +44,9 @@
     <button class="rail-btn" data-view="rz" title="2D Longitudinal (R-Z)"><i class="bi bi-arrows-expand"></i></button>
     <button class="rail-btn" data-view="xy" title="2D Transversal (X-Y)"><i class="bi bi-bullseye"></i></button>
     <hr class="rail-sep" />
-    <button class="rail-btn" data-drawer="controls" title="Controles da Vista"><i class="bi bi-sliders"></i></button>
-    <button class="rail-btn" data-drawer="colors" title="Cores & Módulos"><i class="bi bi-palette"></i></button>
+    <button class="rail-btn" data-drawer="controls" title="Controles & Aparência"><i class="bi bi-sliders"></i></button>
     <button class="rail-btn" data-drawer="events" title="Eventos HIT/ESD"><i class="bi bi-activity"></i></button>
-    <button class="rail-btn" data-drawer="export" title="Exportar PDF / SVG / PNG"><i class="bi bi-file-earmark-pdf"></i></button>
+    <button class="rail-btn" data-drawer="export" title="Exportar PNG / PDF"><i class="bi bi-file-earmark-arrow-down"></i></button>
   </aside>
 
   <!-- Full-Bleed Viewport Workspace (~94% of screen) -->
@@ -61,6 +62,13 @@
       <svg id="svg-xy" class="viewport-full" viewBox="0 0 900 720" preserveAspectRatio="xMidYMid meet"></svg>
     </div>
 
+    <!-- Export Framing Box Overlay (visual guide only, never exported) -->
+    <div id="export-crop-overlay" class="export-crop-overlay d-none">
+      <div id="export-crop-frame" class="export-crop-box">
+        <span id="export-crop-label" class="export-crop-label">Área de Exportação</span>
+      </div>
+    </div>
+
     <!-- Floating Bottom Dock (CERN Phoenix style) -->
     <div class="gv-dock" id="gv-dock">
       <button id="dock-align" class="dock-btn" title="Alinhar Horizontal (3D)"><i class="bi bi-distribute-horizontal"></i><span>Alinhar</span></button>
@@ -69,8 +77,8 @@
       <button id="dock-reset" class="dock-btn" title="Resetar Câmera"><i class="bi bi-arrow-counterclockwise"></i><span>Reset</span></button>
       <button id="dock-axial" class="dock-btn" title="Alternar Corte Axial Z ≥ 0"><i class="bi bi-scissors"></i><span>Axial</span></button>
       <button id="dock-grid" class="dock-btn" title="Alternar Grade (η, φ)"><i class="bi bi-grid-3x3"></i><span>Grade</span></button>
-      <button id="dock-controls" class="dock-btn" title="Abrir/Fechar Controles"><i class="bi bi-sliders"></i><span>Controles</span></button>
-      <button id="dock-pdf" class="dock-btn dock-btn-primary" title="Download PDF Vetorial Rápido"><i class="bi bi-download"></i><span>PDF</span></button>
+      <button id="dock-controls" class="dock-btn" title="Abrir/Fechar Controles & Aparência"><i class="bi bi-sliders"></i><span>Controles</span></button>
+      <button id="dock-pdf" class="dock-btn dock-btn-primary" title="Download Rápido (PNG no 3D / PDF no 2D)"><i class="bi bi-download"></i><span id="dock-export-label">PNG</span></button>
     </div>
 
     <!-- Collapsible Right Overlay Drawer (310px, hidden by default for max 3D space) -->
@@ -80,12 +88,12 @@
         <button id="btn-close-drawer" class="btn-close btn-sm" title="Fechar (Esc)"></button>
       </div>
       <div class="drawer-body">
-        <!-- Panel: Controls -->
+        <!-- Panel: Unified Controls & Appearance -->
         <div id="panel-controls" class="drawer-panel">
           <div id="ctrl-3d">
             <label class="small fw-semibold">Abertura Wedge: <span id="val-3d-wedge">270°</span></label>
             <input type="range" id="slider-3d-wedge" class="form-range mb-2" min="15" max="360" step="15" value="270" />
-            <label class="small fw-semibold">Opacidade: <span id="val-3d-opacity">100%</span></label>
+            <label class="small fw-semibold">Opacidade Global: <span id="val-3d-opacity">100%</span></label>
             <input type="range" id="slider-3d-opacity" class="form-range mb-3" min="5" max="100" step="5" value="100" />
             <div class="form-check form-switch mb-2">
               <input class="form-check-input" type="checkbox" id="sw-3d-axial" />
@@ -120,8 +128,11 @@
               <input class="form-check-input" type="checkbox" id="sw-rz-dims" checked />
               <label class="form-check-label small" for="sw-rz-dims">Cotas (R_max, L_Z)</label>
             </div>
-            <button id="btn-rz-add-label" class="btn btn-outline-primary btn-sm w-100 mb-2"><i class="bi bi-type me-1"></i>+ Adicionar Texto</button>
-            <button id="btn-rz-reset-labels" class="btn btn-outline-secondary btn-sm w-100"><i class="bi bi-arrow-counterclockwise me-1"></i>Resetar Labels</button>
+            <div class="d-flex gap-1 mb-2">
+              <button id="btn-rz-add-label" class="btn btn-outline-primary btn-sm flex-fill"><i class="bi bi-type me-1"></i>+ Adicionar Texto</button>
+              <button id="btn-rz-reset-labels" class="btn btn-outline-secondary btn-sm" title="Limpar todos os textos"><i class="bi bi-trash"></i></button>
+            </div>
+            <div id="rz-labels-list" class="d-flex flex-column gap-2"></div>
           </div>
 
           <div id="ctrl-xy" class="d-none">
@@ -138,11 +149,9 @@
               <label class="form-check-label small" for="sw-xy-phi">Grade Azimutal (φ)</label>
             </div>
           </div>
-        </div>
 
-        <!-- Panel: Colors -->
-        <div id="panel-colors" class="drawer-panel d-none">
-          <div class="small fw-semibold mb-2">Presets</div>
+          <hr class="my-3" />
+          <div class="small fw-bold mb-2"><i class="bi bi-palette me-1"></i>Pintura, Módulos &amp; Opacidade</div>
           <div class="d-grid gap-1 mb-3" style="grid-template-columns: 1fr 1fr;">
             <button class="btn btn-outline-primary btn-sm preset-btn" data-preset="atlas_official">ATLAS Official</button>
             <button class="btn btn-outline-primary btn-sm preset-btn" data-preset="atlas_classic">Classic Blue</button>
@@ -176,7 +185,8 @@
               <option value="150">150 DPI (Rápido)</option>
               <option value="300">300 DPI (Padrão)</option>
               <option value="600" selected>600 DPI (Publicação)</option>
-              <option value="1200">1200 DPI (Ultra HD)</option>
+              <option value="1200">1200 DPI (HD)</option>
+              <option value="2000">2000 DPI (Ultra HD)</option>
             </select>
           </div>
           <label class="small fw-semibold">Página</label>
@@ -187,6 +197,7 @@
             <option value="article_col">Coluna de Artigo</option>
           </select>
           <input type="text" id="exp-title" class="form-control form-control-sm mb-2" placeholder="Título (opcional)" />
+          <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-show-crop" /><label class="form-check-label small" for="exp-show-crop">Caixa de Enquadramento</label></div>
           <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-transparent" /><label class="form-check-label small" for="exp-transparent">Fundo Transparente</label></div>
           <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-legend" checked /><label class="form-check-label small" for="exp-legend">Legenda</label></div>
           <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="exp-dims" checked /><label class="form-check-label small" for="exp-dims">Cotas LaTeX</label></div>
@@ -203,6 +214,6 @@
     <span id="status-right">Three.js WebGL · Mouse: orbitar/zoom · Setas: mover</span>
   </footer>
 
-  <script type="module" src="/static/js/app.js?v=3"></script>
+  <script type="module" src="/static/js/app.js?v=4"></script>
 </body>
 </html>

@@ -65,6 +65,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg-mai
 }
 .stage-pane, .viewport-full { width: 100%; height: 100%; display: block; }
 .draggable-label { cursor: move; font-weight: 700; }
+text.draggable-label.selected { filter: drop-shadow(0 0 3px var(--color-secondary)); text-decoration: underline dotted var(--color-secondary); }
+foreignObject.draggable-label.selected > div { outline: 1.5px dashed var(--color-secondary); outline-offset: 2px; border-radius: 3px; }
 
 /* Floating Bottom Dock */
 .gv-dock {
@@ -101,6 +103,24 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg-mai
 .hover-tooltip {
   position: absolute; pointer-events: none; background: rgba(14, 41, 66, .92); color: #fff;
   padding: .4rem .65rem; border-radius: 8px; font-size: .78rem; z-index: 25;
+}
+
+/* Export Framing Box Overlay (visual guide only, never exported) */
+.export-crop-overlay {
+  position: absolute; inset: 0; pointer-events: none; z-index: 20; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.export-crop-box {
+  position: relative;
+  border: 2px dashed var(--color-secondary);
+  box-shadow: 0 0 0 9999px rgba(0, 28, 51, .35);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.export-crop-label {
+  position: absolute; top: 6px; left: 8px;
+  background: rgba(14, 41, 66, .85); color: #fff;
+  padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 600;
 }
 
 /* Slim Status Bar (28px) */

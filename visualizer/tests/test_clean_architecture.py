@@ -107,6 +107,82 @@ class TestGeoViewCleanArchitecture(unittest.TestCase):
         self.assertEqual(mime_svg, "image/svg+xml")
         self.assertIn(b"<svg", svg_bytes)
 
+    def test_opacity_cascade_and_3d_png_dpi_export(self):
+        import base64
+
+        geo = GeometryService(str(self.geo_path))
+        exp = ExportService()
+        vols = {v.name: v for v in geo.volumes()}
+        req = ExportRequest(
+            view="3d",
+            fmt="png",
+            dpi=600,
+            theme=ColorTheme(
+                group_opacities={"TILE": 0.4},
+                volume_opacities={"EMB_1": 0.85},
+            ),
+            drawing=DrawingConfig(opacity=0.6),
+        )
+        self.assertAlmostEqual(exp._resolve_opacity(vols["EMB_1"], req), 0.85)
+        self.assertAlmostEqual(exp._resolve_opacity(vols["TILE_1"], req), 0.4)
+        self.assertAlmostEqual(exp._resolve_opacity(vols["FCAL_1"], req), 0.6)
+
+        # 1x1 valid PNG data URL for 3D snapshot export
+        tiny_png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        )
+        b64_url = "data:image/png;base64," + base64.b64encode(tiny_png).decode("ascii")
+
+        # Passthrough when no title and no legend
+        raw_req = ExportRequest(view="3d", fmt="png", dpi=600, show_legend=False, title=None, snapshot_3d_b64=b64_url)
+        out_raw, mime_raw = exp.export_bytes(raw_req, geo.volumes(), geo.detector_name)
+        self.assertEqual(mime_raw, "image/png")
+        self.assertEqual(out_raw, tiny_png)
+
+        # Composed with legend/title at requested DPI
+        comp_req = ExportRequest(view="3d", fmt="png", dpi=300, show_legend=True, title="3D Test", snapshot_3d_b64=b64_url)
+        out_comp, mime_comp = exp.export_bytes(comp_req, geo.volumes(), geo.detector_name)
+        self.assertEqual(mime_comp, "image/png")
+        self.assertTrue(out_comp.startswith(b"\x89PNG"))
+
+        # 2D R-Z and X-Y PNG export with custom DPI and styled LaTeX label
+        from visualizer.domain.drawing import LabelItem
+
+        rz_png_lo, mime_rz = exp.export_bytes(
+            ExportRequest(
+                view="rz",
+                fmt="png",
+                dpi=150,
+                drawing=DrawingConfig(
+                    labels=[
+                        LabelItem(
+                            id="l1",
+                            text=r"$|\eta| < 1.475$",
+                            x=0.0,
+                            y=2000.0,
+                            font_size=14,
+                            color="#D64545",
+                            bold=True,
+                            italic=True,
+                        )
+                    ]
+                ),
+            ),
+            geo.volumes(),
+            geo.detector_name,
+        )
+        rz_png_hi, _ = exp.export_bytes(
+            ExportRequest(view="rz", fmt="png", dpi=300), geo.volumes(), geo.detector_name
+        )
+        xy_png, mime_xy = exp.export_bytes(
+            ExportRequest(view="xy", fmt="png", dpi=300), geo.volumes(), geo.detector_name
+        )
+        self.assertEqual(mime_rz, "image/png")
+        self.assertEqual(mime_xy, "image/png")
+        self.assertTrue(rz_png_lo.startswith(b"\x89PNG"))
+        self.assertTrue(xy_png.startswith(b"\x89PNG"))
+        self.assertGreater(len(rz_png_hi), len(rz_png_lo))
+
 
 if __name__ == "__main__":
     unittest.main()

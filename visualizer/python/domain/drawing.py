@@ -18,7 +18,7 @@ class ColorTheme(BaseModel):
 
 
 class LabelItem(BaseModel):
-    """Draggable/editable text annotation on 2D plots."""
+    """Draggable/editable text annotation on 2D plots (supports LaTeX $...$)."""
 
     id: str
     text: str
@@ -28,6 +28,8 @@ class LabelItem(BaseModel):
     ay: float = -24.0
     font_size: int = 12
     color: str = "#0E2942"
+    bold: bool = True
+    italic: bool = False
     show_arrow: bool = True
 
 

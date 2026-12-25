@@ -10,10 +10,16 @@ const PRESETS = {
 };
 
 const DRAWER_TITLES = {
-  controls: "Controles da Vista",
-  colors: "Cores & Módulos",
+  controls: "Controles & Aparência",
   events: "Eventos HIT / ESD",
-  export: "Exportação Vetorial",
+  export: "Exportação",
+};
+
+const PAGE_INCHES = {
+  a4_landscape: [11.69, 8.27],
+  a4_portrait: [8.27, 11.69],
+  slide_16_9: [13.33, 7.5],
+  article_col: [7.0, 4.5],
 };
 
 const state = {
@@ -27,6 +33,8 @@ const state = {
     group_colors: { ...PRESETS.atlas_official },
     volume_colors: {},
     volume_patterns: {},
+    group_opacities: {},
+    volume_opacities: {},
     hidden_groups: [],
     hidden_volumes: [],
   },
@@ -41,6 +49,16 @@ function resolveColor(vol, theme) {
   if (theme.hidden_groups.includes(vol.group) || (theme.hidden_volumes || []).includes(vol.name)) return null;
   if ((theme.volume_colors || {})[vol.name]) return theme.volume_colors[vol.name];
   return theme.group_colors[vol.group] || PRESETS[theme.preset]?.[vol.group] || vol.color || "#64748b";
+}
+
+function resolveOpacity(vol, theme, globalOpacity) {
+  if (theme.volume_opacities && theme.volume_opacities[vol.name] !== undefined) {
+    return theme.volume_opacities[vol.name];
+  }
+  if (theme.group_opacities && theme.group_opacities[vol.group] !== undefined) {
+    return theme.group_opacities[vol.group];
+  }
+  return globalOpacity;
 }
 
 function canonicalModuleName(name) {
@@ -73,6 +91,74 @@ function refresh3D() {
   view3d.render(state.geometry, state.theme, { wedgeDeg, opacity, axialCut, showGrid, showSolenoid }, state.event);
   const s = state.geometry.summary;
   setStatus(`${s.detector} v${s.version} · ${s.num_volumes} vols · Wedge ${wedgeDeg}° · Opacidade ${Math.round(opacity * 100)}%`);
+}
+
+function refreshRZLabelsUI() {
+  const box = document.getElementById("rz-labels-list");
+  if (!box) return;
+  if (!state.labelsRZ.length) {
+    box.innerHTML = `<div class="text-muted" style="font-size:.72rem">Nenhum texto adicionado. Suporta LaTeX com <code>$...$</code>.</div>`;
+    return;
+  }
+  box.innerHTML = "";
+  state.labelsRZ.forEach((lbl, idx) => {
+    const row = document.createElement("div");
+    row.className = "border rounded p-1 d-flex flex-column gap-1";
+    row.innerHTML = `
+      <div class="d-flex align-items-center gap-1">
+        <input type="text" class="form-control form-control-sm lbl-text py-0 px-1" data-idx="${idx}" value="${(lbl.text || "").replace(/"/g, "&quot;")}" placeholder="Texto ou $LaTeX$" style="font-size:.74rem" />
+        <button class="btn btn-outline-danger btn-sm py-0 px-1 lbl-del" data-idx="${idx}" title="Remover" style="font-size:.7rem"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="d-flex align-items-center gap-1">
+        <input type="color" class="form-control form-control-color form-control-sm lbl-color" data-idx="${idx}" value="${lbl.color || "#0E2942"}" title="Cor do texto" style="width:28px;height:22px;padding:1px" />
+        <input type="number" class="form-control form-control-sm lbl-size py-0 px-1" data-idx="${idx}" min="8" max="32" value="${lbl.font_size || 13}" title="Tamanho da fonte" style="width:52px;font-size:.72rem" />
+        <button class="btn btn-sm py-0 px-2 lbl-bold ${lbl.bold !== false ? "btn-primary" : "btn-outline-secondary"}" data-idx="${idx}" title="Negrito" style="font-size:.72rem;font-weight:700">B</button>
+        <button class="btn btn-sm py-0 px-2 lbl-italic ${lbl.italic ? "btn-primary" : "btn-outline-secondary"}" data-idx="${idx}" title="Itálico" style="font-size:.72rem;font-style:italic">I</button>
+      </div>`;
+    box.appendChild(row);
+  });
+
+  box.querySelectorAll(".lbl-text").forEach((inp) =>
+    inp.addEventListener("input", (e) => {
+      state.labelsRZ[Number(e.target.dataset.idx)].text = e.target.value;
+      refreshRZ();
+    })
+  );
+  box.querySelectorAll(".lbl-color").forEach((inp) =>
+    inp.addEventListener("input", (e) => {
+      state.labelsRZ[Number(e.target.dataset.idx)].color = e.target.value;
+      refreshRZ();
+    })
+  );
+  box.querySelectorAll(".lbl-size").forEach((inp) =>
+    inp.addEventListener("input", (e) => {
+      state.labelsRZ[Number(e.target.dataset.idx)].font_size = Math.max(8, Math.min(32, Number(e.target.value) || 13));
+      refreshRZ();
+    })
+  );
+  box.querySelectorAll(".lbl-bold").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.idx);
+      state.labelsRZ[i].bold = state.labelsRZ[i].bold === false;
+      refreshRZLabelsUI();
+      refreshRZ();
+    })
+  );
+  box.querySelectorAll(".lbl-italic").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.idx);
+      state.labelsRZ[i].italic = !state.labelsRZ[i].italic;
+      refreshRZLabelsUI();
+      refreshRZ();
+    })
+  );
+  box.querySelectorAll(".lbl-del").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      state.labelsRZ.splice(Number(btn.dataset.idx), 1);
+      refreshRZLabelsUI();
+      refreshRZ();
+    })
+  );
 }
 
 function refreshRZ() {
@@ -119,6 +205,16 @@ function setView(view) {
   const viewNames = { "3d": "3D", rz: "2D R-Z", xy: "2D X-Y" };
   const expBadge = document.getElementById("exp-active-view");
   if (expBadge) expBadge.textContent = `Vista ativa: ${viewNames[view] || view}`;
+
+  const defaultFmt = view === "3d" ? "png" : "pdf";
+  const expFmt = document.getElementById("exp-fmt");
+  if (expFmt) {
+    expFmt.value = defaultFmt;
+    document.getElementById("exp-dpi-wrap")?.classList.toggle("d-none", defaultFmt !== "png");
+  }
+  const dockLbl = document.getElementById("dock-export-label");
+  if (dockLbl) dockLbl.textContent = defaultFmt.toUpperCase();
+
   refreshActiveView();
 }
 
@@ -133,7 +229,7 @@ function toggleDrawer(name) {
     document.getElementById("drawer-title").textContent = DRAWER_TITLES[name] || name;
     document.querySelectorAll(".drawer-panel").forEach((p) => p.classList.add("d-none"));
     document.getElementById(`panel-${name}`)?.classList.remove("d-none");
-    if (name === "colors") refreshColors();
+    if (name === "controls") refreshColors();
     if (name === "events") refreshEvents();
   }
   document.querySelectorAll(".gv-rail .rail-btn[data-drawer]").forEach((b) =>
@@ -144,16 +240,25 @@ function toggleDrawer(name) {
 function refreshColors() {
   if (!state.geometry) return;
   const list = document.getElementById("colors-list");
+  const globalOpPct = Number(document.getElementById("slider-3d-opacity")?.value || 100);
   list.innerHTML = "";
   for (const g of state.geometry.groups) {
     const visible = !state.theme.hidden_groups.includes(g.name);
     const color = state.theme.group_colors[g.name] || g.color;
+    const grpOpPct = state.theme.group_opacities[g.name] !== undefined
+      ? Math.round(state.theme.group_opacities[g.name] * 100)
+      : globalOpPct;
     const isOpen = !!state.expandedGroups[g.name];
 
     const card = document.createElement("div");
     card.className = "border rounded p-2";
     const volRows = isOpen
       ? `<div class="mt-2 pt-2 border-top d-flex flex-column gap-1">
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="text-muted" style="font-size:.7rem;white-space:nowrap">Opac. Grupo</span>
+            <input type="range" class="form-range grp-opacity flex-fill" data-group="${g.name}" min="5" max="100" step="5" value="${grpOpPct}" />
+            <span class="grp-op-val text-muted" style="font-size:.7rem;width:30px;text-align:right">${grpOpPct}%</span>
+          </div>
           <div class="d-flex gap-1 mb-1">
             <button class="btn btn-outline-primary btn-sm py-0 flex-fill grp-grad" data-group="${g.name}" style="font-size:.72rem">Degradê Auto</button>
             <button class="btn btn-outline-secondary btn-sm py-0 grp-clear" data-group="${g.name}" style="font-size:.72rem">Reset</button>
@@ -162,18 +267,28 @@ function refreshColors() {
             const vc = state.theme.volume_colors[vn] || color;
             const vp = state.theme.volume_patterns[vn] || "solid";
             const vv = !state.theme.hidden_volumes.includes(vn);
-            return `<div class="d-flex align-items-center justify-content-between gap-1">
-              <span class="text-truncate" style="font-size:.74rem;max-width:105px" title="${vn}">${vn}</span>
-              <div class="d-flex align-items-center gap-1">
-                <input type="color" class="form-control form-control-color form-control-sm vol-color" data-vol="${vn}" value="${vc}" style="width:26px;height:22px;padding:1px" />
-                <select class="form-select form-select-sm vol-pat py-0 px-1" data-vol="${vn}" style="font-size:.7rem;width:68px">
-                  <option value="solid" ${vp === "solid" ? "selected" : ""}>Sólido</option>
-                  <option value="hatch_diag" ${vp === "hatch_diag" ? "selected" : ""}>///</option>
-                  <option value="hatch_cross" ${vp === "hatch_cross" ? "selected" : ""}>XXX</option>
-                  <option value="hatch_dots" ${vp === "hatch_dots" ? "selected" : ""}>···</option>
-                  <option value="gradient" ${vp === "gradient" ? "selected" : ""}>Degradê</option>
-                </select>
-                <input type="checkbox" class="form-check-input vol-vis m-0" data-vol="${vn}" ${vv ? "checked" : ""} />
+            const vOpPct = state.theme.volume_opacities[vn] !== undefined
+              ? Math.round(state.theme.volume_opacities[vn] * 100)
+              : grpOpPct;
+            return `<div class="d-flex flex-column gap-1 py-1 border-top">
+              <div class="d-flex align-items-center justify-content-between gap-1">
+                <span class="text-truncate" style="font-size:.74rem;max-width:105px" title="${vn}">${vn}</span>
+                <div class="d-flex align-items-center gap-1">
+                  <input type="color" class="form-control form-control-color form-control-sm vol-color" data-vol="${vn}" value="${vc}" style="width:26px;height:22px;padding:1px" />
+                  <select class="form-select form-select-sm vol-pat py-0 px-1" data-vol="${vn}" style="font-size:.7rem;width:68px">
+                    <option value="solid" ${vp === "solid" ? "selected" : ""}>Sólido</option>
+                    <option value="hatch_diag" ${vp === "hatch_diag" ? "selected" : ""}>///</option>
+                    <option value="hatch_cross" ${vp === "hatch_cross" ? "selected" : ""}>XXX</option>
+                    <option value="hatch_dots" ${vp === "hatch_dots" ? "selected" : ""}>···</option>
+                    <option value="gradient" ${vp === "gradient" ? "selected" : ""}>Degradê</option>
+                  </select>
+                  <input type="checkbox" class="form-check-input vol-vis m-0" data-vol="${vn}" ${vv ? "checked" : ""} />
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="text-muted" style="font-size:.66rem">Opac.</span>
+                <input type="range" class="form-range vol-opacity flex-fill" data-vol="${vn}" min="5" max="100" step="5" value="${vOpPct}" />
+                <span class="vol-op-val text-muted" style="font-size:.66rem;width:28px;text-align:right">${vOpPct}%</span>
               </div>
             </div>`;
           }).join("")}
@@ -227,15 +342,35 @@ function refreshColors() {
       refreshActiveView();
     })
   );
+  list.querySelectorAll(".grp-opacity").forEach((sl) =>
+    sl.addEventListener("input", (e) => {
+      const pct = Number(e.target.value);
+      state.theme.group_opacities[e.target.dataset.group] = pct / 100;
+      const lbl = e.target.parentElement.querySelector(".grp-op-val");
+      if (lbl) lbl.textContent = `${pct}%`;
+      refreshActiveView();
+    })
+  );
   list.querySelectorAll(".grp-clear").forEach((b) =>
     b.addEventListener("click", () => {
       const grp = state.geometry.groups.find((x) => x.name === b.dataset.group);
       if (!grp) return;
+      delete state.theme.group_opacities[grp.name];
       grp.volumes.forEach((vn) => {
         delete state.theme.volume_colors[vn];
         delete state.theme.volume_patterns[vn];
+        delete state.theme.volume_opacities[vn];
       });
       refreshColors();
+      refreshActiveView();
+    })
+  );
+  list.querySelectorAll(".vol-opacity").forEach((sl) =>
+    sl.addEventListener("input", (e) => {
+      const pct = Number(e.target.value);
+      state.theme.volume_opacities[e.target.dataset.vol] = pct / 100;
+      const lbl = e.target.parentElement.querySelector(".vol-op-val");
+      if (lbl) lbl.textContent = `${pct}%`;
       refreshActiveView();
     })
   );
@@ -285,12 +420,27 @@ async function triggerExport(payload, statusEl = null) {
 }
 
 async function init() {
+  try {
   state.geometry = await (await fetch("/api/geometry")).json();
-  state.labelsRZ = structuredClone(state.geometry.default_labels || []);
+  state.labelsRZ = [];
+  refreshRZLabelsUI();
   const s = state.geometry.summary;
   document.getElementById("badge-detector").innerHTML = `<i class="bi bi-cpu"></i> ${s.detector} v${s.version} · ${s.num_volumes} vols`;
 
-  view3d = new View3D(document.getElementById("viewport-3d"), document.getElementById("tooltip-3d"), resolveColor);
+  try {
+    view3d = new View3D(document.getElementById("viewport-3d"), document.getElementById("tooltip-3d"), resolveColor, resolveOpacity);
+  } catch (webglErr) {
+    console.warn("WebGL unavailable:", webglErr);
+    view3d = null;
+    const vp = document.getElementById("viewport-3d");
+    if (vp) {
+      vp.innerHTML = `<div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted p-4 text-center">
+        <i class="bi bi-exclamation-triangle fs-1 mb-2"></i>
+        <div class="fw-semibold mb-1">WebGL 3D indisponível nesta aba</div>
+        <div class="small">Feche abas duplicadas ou reinicie o navegador para liberar contextos WebGL. As vistas 2D R-Z e 2D X-Y continuam funcionando normalmente.</div>
+      </div>`;
+    }
+  }
   panZoomRZ = attachSvgPanZoom(document.getElementById("svg-rz"), 1200, 720);
   panZoomXY = attachSvgPanZoom(document.getElementById("svg-xy"), 900, 720);
 
@@ -308,11 +458,11 @@ async function init() {
   });
 
   // Floating Dock quick actions
-  document.getElementById("dock-align").addEventListener("click", () => view3d.alignHorizontal());
-  document.getElementById("dock-rot-up").addEventListener("click", (e) => view3d.rotateAroundZ(e.shiftKey ? 5 : 15));
-  document.getElementById("dock-rot-down").addEventListener("click", (e) => view3d.rotateAroundZ(e.shiftKey ? -5 : -15));
+  document.getElementById("dock-align").addEventListener("click", () => view3d?.alignHorizontal());
+  document.getElementById("dock-rot-up").addEventListener("click", (e) => view3d?.rotateAroundZ(e.shiftKey ? 5 : 15));
+  document.getElementById("dock-rot-down").addEventListener("click", (e) => view3d?.rotateAroundZ(e.shiftKey ? -5 : -15));
   document.getElementById("dock-reset").addEventListener("click", () => {
-    if (state.view === "3d") view3d.resetCamera();
+    if (state.view === "3d") view3d?.resetCamera();
     else if (state.view === "rz") panZoomRZ?.reset();
     else if (state.view === "xy") panZoomXY?.reset();
   });
@@ -329,7 +479,12 @@ async function init() {
   document.getElementById("dock-controls").addEventListener("click", () => toggleDrawer("controls"));
   const buildExportPayload = (overrides = {}) => {
     const view = state.view;
-    const fmt = overrides.fmt || "pdf";
+    const fmt = overrides.fmt || (view === "3d" ? "png" : "pdf");
+    const dpi = Number(overrides.dpi || document.getElementById("exp-dpi")?.value || 600);
+    const pageSize = overrides.page_size || document.getElementById("exp-page")?.value || "a4_landscape";
+    const transparentBg = overrides.transparent_bg !== undefined
+      ? overrides.transparent_bg
+      : !!document.getElementById("exp-transparent")?.checked;
     const drawing = {
       view,
       symmetry: document.getElementById("sel-rz-sym").value,
@@ -344,19 +499,44 @@ async function init() {
     const payload = {
       view,
       fmt,
+      dpi,
+      page_size: pageSize,
+      transparent_bg: transparentBg,
       theme: state.theme,
       drawing,
       ...overrides,
     };
-    if (view === "3d" && fmt === "png" && view3d) payload.snapshot_3d_b64 = view3d.captureHighResDataUrl();
-    else if (view === "rz" && panZoomRZ) payload.view_limits = panZoomRZ.getLimits();
-    else if (view === "xy" && panZoomXY) payload.view_limits = panZoomXY.getLimits();
+    const cropActive = !!document.getElementById("exp-show-crop")?.checked;
+    const cropFrame = cropActive ? document.getElementById("export-crop-frame") : null;
+    const cropRect = cropFrame ? cropFrame.getBoundingClientRect() : null;
+
+    if (view === "3d" && fmt === "png" && view3d) {
+      const [wIn, hIn] = PAGE_INCHES[pageSize] || PAGE_INCHES.a4_landscape;
+      let cropNorm = null;
+      if (cropRect && cropRect.width > 0 && cropRect.height > 0) {
+        const cRect = view3d.renderer.domElement.getBoundingClientRect();
+        if (cRect.width > 0 && cRect.height > 0) {
+          cropNorm = {
+            x: Math.max(0, (cropRect.left - cRect.left) / cRect.width),
+            y: Math.max(0, (cropRect.top - cRect.top) / cRect.height),
+            w: Math.min(1, cropRect.width / cRect.width),
+            h: Math.min(1, cropRect.height / cRect.height),
+          };
+        }
+      }
+      payload.snapshot_3d_b64 = view3d.captureHighResDataUrl(wIn * dpi, hIn * dpi, transparentBg, cropNorm);
+    } else if (view === "rz" && panZoomRZ) {
+      payload.view_limits = cropRect ? panZoomRZ.getLimitsForScreenRect(cropRect) : panZoomRZ.getLimits();
+    } else if (view === "xy" && panZoomXY) {
+      payload.view_limits = cropRect ? panZoomXY.getLimitsForScreenRect(cropRect) : panZoomXY.getLimits();
+    }
     return payload;
   };
 
-  document.getElementById("dock-pdf").addEventListener("click", () =>
-    triggerExport(buildExportPayload({ fmt: "pdf" }))
-  );
+  document.getElementById("dock-pdf").addEventListener("click", () => {
+    const fmt = document.getElementById("exp-fmt")?.value || (state.view === "3d" ? "png" : "pdf");
+    triggerExport(buildExportPayload({ fmt }));
+  });
 
   // Controls listeners
   ["slider-3d-wedge", "slider-3d-opacity", "sw-3d-axial", "sw-3d-grid", "sw-3d-solenoid"].forEach((id) =>
@@ -366,11 +546,22 @@ async function init() {
     document.getElementById(id).addEventListener("change", refreshRZ)
   );
   document.getElementById("btn-rz-add-label").addEventListener("click", () => {
-    state.labelsRZ.push({ id: `lbl_${Date.now()}`, text: "Novo Texto", x: 0, y: state.geometry.summary.rmax_mm * 0.6 });
+    state.labelsRZ.push({
+      id: `lbl_${Date.now()}`,
+      text: "$\\mathrm{Legenda}$",
+      x: 0,
+      y: state.geometry.summary.rmax_mm * 0.6,
+      font_size: 13,
+      color: "#0E2942",
+      bold: true,
+      italic: false,
+    });
+    refreshRZLabelsUI();
     refreshRZ();
   });
   document.getElementById("btn-rz-reset-labels").addEventListener("click", () => {
-    state.labelsRZ = structuredClone(state.geometry.default_labels || []);
+    state.labelsRZ = [];
+    refreshRZLabelsUI();
     refreshRZ();
   });
   document.getElementById("slider-xy-z").addEventListener("input", refreshXY);
@@ -393,8 +584,44 @@ async function init() {
     await refreshEvents();
     refreshActiveView();
   });
+  const updateCropBox = () => {
+    const on = !!document.getElementById("exp-show-crop")?.checked;
+    const overlay = document.getElementById("export-crop-overlay");
+    const frame = document.getElementById("export-crop-frame");
+    const lbl = document.getElementById("export-crop-label");
+    if (!overlay || !frame) return;
+    overlay.classList.toggle("d-none", !on);
+    if (!on) return;
+
+    const stage = document.querySelector(".gv-stage");
+    const pageSel = document.getElementById("exp-page");
+    const pageKey = pageSel?.value || "a4_landscape";
+    const [wIn, hIn] = PAGE_INCHES[pageKey] || PAGE_INCHES.a4_landscape;
+    const ratio = wIn / hIn;
+    const maxW = (stage?.clientWidth || 900) * 0.78;
+    const maxH = (stage?.clientHeight || 600) * 0.78;
+    let bw = maxW;
+    let bh = bw / ratio;
+    if (bh > maxH) {
+      bh = maxH;
+      bw = bh * ratio;
+    }
+    frame.style.width = `${Math.round(bw)}px`;
+    frame.style.height = `${Math.round(bh)}px`;
+    if (lbl && pageSel) {
+      const optText = pageSel.options[pageSel.selectedIndex]?.text || pageKey;
+      lbl.textContent = `Área de Exportação · ${optText}`;
+    }
+  };
+  document.getElementById("exp-show-crop")?.addEventListener("change", updateCropBox);
+  document.getElementById("exp-page")?.addEventListener("change", updateCropBox);
+  window.addEventListener("resize", updateCropBox);
+
   document.getElementById("exp-fmt").addEventListener("change", (e) => {
-    document.getElementById("exp-dpi-wrap").classList.toggle("d-none", e.target.value !== "png");
+    const fmt = e.target.value;
+    document.getElementById("exp-dpi-wrap").classList.toggle("d-none", fmt !== "png");
+    const dockLbl = document.getElementById("dock-export-label");
+    if (dockLbl) dockLbl.textContent = fmt.toUpperCase();
   });
   document.getElementById("btn-run-export").addEventListener("click", () =>
     triggerExport(
@@ -411,7 +638,11 @@ async function init() {
     )
   );
 
-  setView("3d");
+  setView(view3d ? "3d" : "rz");
+  } catch (err) {
+    console.error("GeoView init error:", err);
+    setStatus(`Erro ao inicializar: ${err?.message || err}`);
+  }
 }
 
 init();

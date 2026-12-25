@@ -110,31 +110,167 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
     svg.appendChild(svgEl("text", { x: tx(opts.symmetry === "quadrant" ? zmaxAll * 0.5 : 0), y: ty(rmaxAll * 1.06), fill: "currentColor", "font-size": 12, "text-anchor": "middle" }, `L_Z = ${(2 * zmaxAll).toFixed(0)} mm`));
   }
 
-  // Draggable / editable labels
-  for (const lbl of labels) {
-    const txt = svgEl("text", {
-      x: tx(lbl.x), y: ty(lbl.y), fill: "currentColor", "font-size": 13, class: "draggable-label",
-    }, lbl.text);
+  // Draggable / editable labels (supports LaTeX $...$ via KaTeX + click-to-select & arrow-key nudging)
+  const renderLatexHtml = (raw) => {
+    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return raw.replace(/\$([^$]+)\$/g, (_, expr) => {
+      try {
+        return window.katex.renderToString(expr, { throwOnError: false });
+      } catch {
+        return esc(`$${expr}$`);
+      }
+    });
+  };
 
-    let dragging = false;
-    txt.addEventListener("mousedown", (e) => { dragging = true; e.preventDefault(); });
+  const toSvgCoords = (clientX, clientY) => {
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      return pt.matrixTransform(ctm.inverse());
+    }
+    const rect = svg.getBoundingClientRect();
+    const vbParts = (svg.getAttribute("viewBox") || `0 0 ${W} ${H}`).split(/\s+/).map(Number);
+    return {
+      x: vbParts[0] + ((clientX - rect.left) / rect.width) * vbParts[2],
+      y: vbParts[1] + ((clientY - rect.top) / rect.height) * vbParts[3],
+    };
+  };
+
+  const prevSelectedId = svg._rzState ? svg._rzState.selectedId : null;
+  svg._rzState = {
+    labels,
+    ox,
+    oy,
+    scale,
+    selectedId: labels.some((l) => l.id === prevSelectedId) ? prevSelectedId : null,
+    dragging: null,
+    nodes: new Map(),
+  };
+
+  const updateSelectionHighlight = () => {
+    const selId = svg._rzState?.selectedId;
+    svg._rzState?.nodes.forEach((info, id) => {
+      info.node.classList.toggle("selected", id === selId);
+    });
+  };
+
+  if (!svg._rzListenersBound) {
+    svg._rzListenersBound = true;
     window.addEventListener("mousemove", (e) => {
-      if (!dragging) return;
-      const pt = svg.getBoundingClientRect();
-      const sx = ((e.clientX - pt.left) / pt.width) * W;
-      const sy = ((e.clientY - pt.top) / pt.height) * H;
-      lbl.x = (sx - ox) / scale;
-      lbl.y = (oy - sy) / scale;
-      txt.setAttribute("x", sx);
-      txt.setAttribute("y", sy);
+      const st = svg._rzState;
+      if (!st || !st.dragging) return;
+      const p = toSvgCoords(e.clientX, e.clientY);
+      const { lbl, node, hasLatex, fontSize, offsetX, offsetY } = st.dragging;
+      const sx = p.x - offsetX;
+      const sy = p.y - offsetY;
+      lbl.x = (sx - st.ox) / st.scale;
+      lbl.y = (st.oy - sy) / st.scale;
+      node.setAttribute("x", sx);
+      node.setAttribute("y", hasLatex ? sy - fontSize * 1.15 : sy);
     });
-    window.addEventListener("mouseup", () => { dragging = false; });
-    txt.addEventListener("dblclick", () => {
-      const next = prompt("Editar texto:", lbl.text);
-      if (next !== null) { lbl.text = next; txt.textContent = next; }
+    window.addEventListener("mouseup", () => {
+      if (svg._rzState) svg._rzState.dragging = null;
     });
-    svg.appendChild(txt);
+    window.addEventListener("keydown", (e) => {
+      if (svg.offsetParent === null) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const st = svg._rzState;
+      if (!st || !st.selectedId) return;
+
+      if (e.key === "Escape") {
+        st.selectedId = null;
+        st.nodes.forEach((info) => info.node.classList.remove("selected"));
+        return;
+      }
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+
+      const info = st.nodes.get(st.selectedId);
+      if (!info) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      const vbParts = (svg.getAttribute("viewBox") || `0 0 ${W} ${H}`).split(/\s+/).map(Number);
+      const stepWorld = ((vbParts[2] || W) / st.scale) * (e.shiftKey ? 0.004 : 0.02);
+      if (e.key === "ArrowRight") info.lbl.x += stepWorld;
+      else if (e.key === "ArrowLeft") info.lbl.x -= stepWorld;
+      else if (e.key === "ArrowUp") info.lbl.y += stepWorld;
+      else if (e.key === "ArrowDown") info.lbl.y -= stepWorld;
+
+      const sx = st.ox + info.lbl.x * st.scale;
+      const sy = st.oy - info.lbl.y * st.scale;
+      info.node.setAttribute("x", sx);
+      info.node.setAttribute("y", info.hasLatex ? sy - info.fontSize * 1.15 : sy);
+    }, true);
   }
+
+  for (const lbl of labels) {
+    const color = lbl.color || "#0E2942";
+    const fontSize = Number(lbl.font_size || 13);
+    const bold = lbl.bold !== false;
+    const italic = !!lbl.italic;
+    const hasLatex = typeof lbl.text === "string" && lbl.text.includes("$") && typeof window.katex !== "undefined";
+
+    let node;
+    if (hasLatex) {
+      const fo = svgEl("foreignObject", {
+        x: tx(lbl.x),
+        y: ty(lbl.y) - fontSize * 1.15,
+        width: 420,
+        height: Math.max(36, fontSize * 2.4),
+        class: "draggable-label",
+        style: "overflow:visible;",
+      });
+      const div = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
+      div.className = "draggable-label";
+      div.style.cssText = `display:inline-block;white-space:nowrap;user-select:none;color:${color};font-size:${fontSize}px;font-weight:${bold ? 700 : 400};font-style:${italic ? "italic" : "normal"};`;
+      div.innerHTML = renderLatexHtml(lbl.text);
+      fo.appendChild(div);
+      node = fo;
+    } else {
+      node = svgEl("text", {
+        x: tx(lbl.x),
+        y: ty(lbl.y),
+        fill: color,
+        "font-size": fontSize,
+        "font-weight": bold ? "700" : "400",
+        "font-style": italic ? "italic" : "normal",
+        class: "draggable-label",
+      }, lbl.text);
+    }
+
+    svg._rzState.nodes.set(lbl.id, { lbl, node, hasLatex, fontSize });
+
+    node.addEventListener("mousedown", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const p = toSvgCoords(e.clientX, e.clientY);
+      const curSx = tx(lbl.x);
+      const curSy = ty(lbl.y);
+      svg._rzState.selectedId = lbl.id;
+      svg._rzState.dragging = {
+        lbl,
+        node,
+        hasLatex,
+        fontSize,
+        offsetX: p.x - curSx,
+        offsetY: p.y - curSy,
+      };
+      updateSelectionHighlight();
+    });
+    node.addEventListener("dblclick", (e) => {
+      e.stopPropagation();
+      const next = prompt("Editar texto (suporta LaTeX com $...$):", lbl.text);
+      if (next !== null) {
+        lbl.text = next;
+        renderRZ(svg, geometry, theme, opts, labels, resolveColor);
+      }
+    });
+    svg.appendChild(node);
+  }
+  updateSelectionHighlight();
 }
 
 /**
@@ -211,11 +347,15 @@ export function attachSvgPanZoom(svg, baseW, baseH) {
     apply();
   }, { passive: false });
 
-  // Background drag pan (ignores draggable labels)
+  // Background drag pan (ignores draggable labels and deselects active label)
   let panning = false;
   let lastX = 0, lastY = 0;
   svg.addEventListener("mousedown", (e) => {
-    if (e.target.classList && e.target.classList.contains("draggable-label")) return;
+    if (e.target.closest && e.target.closest(".draggable-label")) return;
+    if (svg._rzState && svg._rzState.selectedId) {
+      svg._rzState.selectedId = null;
+      svg._rzState.nodes.forEach((info) => info.node.classList.remove("selected"));
+    }
     panning = true;
     lastX = e.clientX;
     lastY = e.clientY;
@@ -234,9 +374,12 @@ export function attachSvgPanZoom(svg, baseW, baseH) {
     if (panning) { panning = false; svg.style.cursor = "grab"; }
   });
 
-  // Keyboard arrow-key pan (Shift for 25% fine step)
+  // Keyboard arrow-key pan (Shift for 25% fine step; skipped when a label is selected or typing in an input)
   window.addEventListener("keydown", (e) => {
     if (svg.offsetParent === null) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (svg._rzState && svg._rzState.selectedId) return;
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
     const frac = e.shiftKey ? 0.02 : 0.08;
@@ -257,5 +400,25 @@ export function attachSvgPanZoom(svg, baseW, baseH) {
     const ymin = (t.oy - (vb.y + vb.h)) / t.scale;
     return [xmin, xmax, ymin, ymax];
   };
-  return { reset, getLimits };
+  const getLimitsForScreenRect = (screenRect) => {
+    const t = svg._worldTransform;
+    const ctm = svg.getScreenCTM();
+    if (!t || !ctm) return getLimits();
+    const inv = ctm.inverse();
+    const toSvg = (cx, cy) => {
+      const pt = svg.createSVGPoint();
+      pt.x = cx;
+      pt.y = cy;
+      return pt.matrixTransform(inv);
+    };
+    const p0 = toSvg(screenRect.left, screenRect.top);
+    const p1 = toSvg(screenRect.right, screenRect.bottom);
+    return [
+      (p0.x - t.ox) / t.scale,
+      (p1.x - t.ox) / t.scale,
+      (t.oy - p1.y) / t.scale,
+      (t.oy - p0.y) / t.scale,
+    ];
+  };
+  return { reset, getLimits, getLimitsForScreenRect };
 }
