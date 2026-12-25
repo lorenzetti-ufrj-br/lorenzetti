@@ -19,6 +19,8 @@ def stage_digitization(ctx: RunContext) -> None:
             "digit_trf.py",
             "-i", str(ctx.path("Zee.HIT.root")),
             "-o", str(ctx.path("Zee.ESD.root")),
+            "-nt", str(ctx.threads),
+            "--merge",
         ],
         ctx,
         "digitization",

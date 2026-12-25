@@ -18,6 +18,8 @@ def stage_reconstruction(ctx: RunContext) -> None:
             "reco_trf.py",
             "-i", str(ctx.path("Zee.ESD.root")),
             "-o", str(ctx.path("Zee.AOD.root")),
+            "-nt", str(ctx.threads),
+            "--merge",
         ],
         ctx,
         "reconstruction",
@@ -35,7 +37,7 @@ def stage_verify_aod(ctx: RunContext) -> None:
     verify_aod_links_and_physics(ctx.path("Zee.AOD.root"), expected_nov=ctx.nov, detector=ctx.detector)
 
 
-@stage("physval", deps=("verify_aod",), desc="Physics validation against reference + PDF report")
+@stage("physval", deps=("verify_aod",), in_all=False, desc="Physics validation against reference + PDF report")
 def stage_physval(ctx: RunContext) -> None:
     """Compare AOD shower shape distributions against versioned JSON reference and emit PDF.
 

@@ -272,6 +272,8 @@ class ParallelJob(Logger):
             self.number_of_workers = number_of_threads
         else:
             self.number_of_workers = number_of_workers
+        if number_of_events > 0 and self.number_of_workers > number_of_events:
+            self.number_of_workers = number_of_events
         self.number_of_threads = self.number_of_workers  # backwards-compatibility alias
         self.number_of_events = number_of_events
         self.events_per_job = events_per_job

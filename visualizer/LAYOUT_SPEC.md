@@ -76,7 +76,7 @@ Definidos em [geoview.css](file:///home/joao.pinto/git_repos/lorenzetti/visualiz
 ### 4.2 Icon Rail (`.gv-rail`)
 Dividido em dois blocos separados por `<hr class="rail-sep">`:
 1. **Seletores de Vista (`data-view`):** `bi-box` (`3D`), `bi-arrows-expand` (`2D R-Z`), `bi-bullseye` (`2D X-Y`).
-2. **Gavetas Retráteis (`data-drawer`):** `bi-sliders` (`Controles`), `bi-palette` (`Cores & Módulos`), `bi-activity` (`Eventos HIT/ESD`), `bi-file-earmark-pdf` (`Exportar PDF`).
+2. **Gavetas Retráteis (`data-drawer`):** `bi-sliders` (`Controles & Aparência`), `bi-activity` (`Eventos HIT/ESD`), `bi-download` (`Exportar PNG / PDF`).
 
 ### 4.3 Floating Bottom Dock (`.gv-dock`)
 Pílula translúcida (`border-radius: 999px`) centralizada na base do viewport com ações de 1 clique:
@@ -84,17 +84,16 @@ Pílula translúcida (`border-radius: 999px`) centralizada na base do viewport c
 - `Reset` (`bi-arrow-counterclockwise`) — restaura a câmera padrão.
 - `Axial` (`bi-scissors`) — alterna corte $Z \ge 0$.
 - `Grade` (`bi-grid-3x3`) — alterna grade $(\eta, \phi)$.
-- `Controles` (`bi-sliders`) — abre/fecha o drawer de controles.
-- `PDF` (`bi-download`, destaque primário) — baixa PDF vetorial da vista ativa.
+- `Controles` (`bi-sliders`) — abre/fecha o drawer unificado de controles e aparência.
+- `PNG` / `PDF` (`bi-download`, destaque primário) — baixa **PNG em alta resolução (DPI configurável)** na vista 3D ou **PDF vetorial** nas vistas 2D (`R-Z` / `X-Y`).
 
 ### 4.4 Overlay Drawer (`.gv-drawer`)
 - **Estado inicial:** oculto (`d-none`) para maximizar o 3D.
 - **Fechamento:** botão `×`, clique repetido no ícone do rail, ou tecla **`Esc`**.
 - **Painéis internos:**
-  - `panel-controls`: exibe automaticamente apenas os controles da vista ativa (`ctrl-3d`, `ctrl-rz` ou `ctrl-xy`).
-  - `panel-colors`: presets (`ATLAS`, `Paper`, `P&B`, `Dark`) + lista compacta de subsistemas com color picker e checkbox de visibilidade.
+  - `panel-controls`: drawer unificado com os controles da vista ativa (`ctrl-3d`, `ctrl-rz` ou `ctrl-xy`), **opacidade global**, presets de cor (`ATLAS Official`, `Classic Blue`, `Paper`, `P&B`) e lista expansível de subsistemas/módulos com color picker, hachura/degradê, **opacidade por grupo/módulo** e checkbox de visibilidade.
   - `panel-events`: campo para carregar `.root` (`HIT`/`ESD`) + energia total e top 10 células.
-  - `panel-export`: vista, formato (`PDF`/`SVG`/`PNG`), página, título, fundo transparente, legenda e cotas LaTeX.
+  - `panel-export`: na vista **3D**, seleciona **PNG** por padrão com controle de **DPI** (`150`–`1200` DPI) e renderização WebGL em alta resolução; nas vistas **2D**, seleciona **PDF vetorial** com cotas LaTeX, página, título, fundo transparente e legenda.
 
 ### 4.5 Status Bar (`.gv-statusbar`)
 - **Esquerda (`#status-left`):** resumo dinâmico da vista ativa (ex.: `GALTIC v1 · 34 vols · Wedge 270° · Opacidade 70%`).

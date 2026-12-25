@@ -26,6 +26,7 @@ flowchart TD
     VA --> NT["ntuple<br/>(Zee.NTUPLE.root)"]
     VA --> PQ["parquet<br/>(Zee.parquet)"]
     VA --> PV["physval<br/>(PhysVal vs Reference + PDF)"]
+    VA --> CO["count_objects<br/>(EDM Container & Link Audit)"]
     NT --> VNP["verify_ntuple_parquet<br/>(ROOT + Arrow readability)"]
     PQ --> VNP
 
@@ -54,8 +55,8 @@ tests/
 ├── README.md
 ├── references/              # Versioned PhysVal JSON references (e.g. galtic_v2_zee_ref.json)
 ├── python/
-│   ├── registry.py          # RunContext, StageSpec, STAGES, @stage decorator, run_cmd
-│   ├── validators/          # Focused EDM & physics validators (metadata, evt, hit, esd, aod, persistence, physval)
+│   ├── registry.py          # RunContext, StageSpec, STAGES, @stage decorator, live-streaming run_cmd (-v)
+│   ├── validators/          # Focused EDM & physics validators (metadata, evt, hit, esd, aod, persistence, physval, counts)
 │   └── stages/              # Auto-registered @stage modules (generators, simulation, digitization, reconstruction, persistence)
 └── scripts/
     ├── unit_tests.py        # Discovers and runs all package unit tests across 7 domains
@@ -84,6 +85,7 @@ tests/
 | `ntuple` | `verify_aod` | Export `Zee.AOD.root` to flat ROOT `Zee.NTUPLE.root`. |
 | `parquet` | `verify_aod` | Export `Zee.AOD.root` to columnar `Zee.parquet`. |
 | `verify_ntuple_parquet` | `ntuple`, `parquet` | Verify both `Zee.NTUPLE.root` and `Zee.parquet` are non-empty and readable. |
+| `count_objects` | `verify_aod` | Dynamically audit all `CollectionTree` containers across `HIT`, `ESD`, and `AOD` (object counts, min/max/mean per event, and zero broken EDM links) and emit `object_counts.md`. |
 | `gen_jets` / `verify_evt_jets` | — | Standalone JF17 dijet generator and kinematics check. |
 | `gen_single` / `verify_evt_single` | — | Standalone single-electron particle-gun generator and kinematics check. |
 | `gen_overlapped_zee` / `verify_evt_overlapped_zee` | — | Standalone overlapped `Zee` generator and kinematics check. |
@@ -97,9 +99,19 @@ Run the complete test suite (all unit tests + full `GALTIC v2` reconstruction & 
 make test
 ```
 
-Override detector, version, or event count:
+Override detector, version, or event count (default: `GALTIC v2`, `20` events):
 ```bash
-make test DETECTOR=GALTIC VERSION=2 NOV=5
+make test DETECTOR=GALTIC VERSION=2 NOV=20
+```
+
+### Running Unit Tests (`unit_tests.py`)
+
+```bash
+# Run all 32 package unit test suites with real-time progress
+unit_tests.py
+
+# Export a Markdown summary (used by GitHub Actions Job Summary & PR comments)
+unit_tests.py --markdown build/unit_summary.md
 ```
 
 ### Running Individual Stages (`reco_tests.py`)
@@ -113,14 +125,15 @@ reco_tests.py --stage generation     --output-dir build/reco_tests_out
 reco_tests.py --stage verify_evt_zee --output-dir build/reco_tests_out
 reco_tests.py --stage simulation     --output-dir build/reco_tests_out --detector GALTIC --version 2 --threads 5
 reco_tests.py --stage verify_hit     --output-dir build/reco_tests_out
+reco_tests.py --stage count_objects  --output-dir build/reco_tests_out
 
 # Run multiple stages in sequence
-reco_tests.py -s digitization -s verify_esd -s reconstruction -s verify_aod
+reco_tests.py -s digitization -s verify_esd -s reconstruction -s verify_aod -s count_objects
 ```
 
-### Physics Validation (`physval`) & Reference Management
+### Physics Validation (`physval`), Reference Management & CI PR Reports
 
-`physval` compares reconstructed AOD shower shapes against a lightweight versioned reference in `tests/references/<detector>_v<version>_zee_ref.json` using fixed random seeds (`--seed 512`) and **always** generates a publication-quality PDF (`<out_dir>/physval_report.pdf`) with overlay histograms and `Current / Reference` ratio plots:
+`physval` compares reconstructed AOD shower shapes against a lightweight versioned reference in `tests/references/<detector>_v<version>_zee_ref.json` using fixed random seeds (`--seed 512`) and **always** generates a publication-quality PDF (`<out_dir>/physval_report.pdf`, black unfilled line for Reference, blue unfilled line for New, plus `New/Ref` ratio plots) and Markdown summary (`<out_dir>/physval_summary.md`):
 
 ```bash
 # Run physics validation against the current reference
@@ -132,3 +145,5 @@ reco_tests.py --stage physval --detector GALTIC --version 2 --review
 # Non-interactively overwrite the reference JSON after an intentional physics change
 reco_tests.py --stage physval --detector GALTIC --version 2 --update-ref
 ```
+
+In GitHub Actions (`.github/workflows/ci.yml`), `unit_summary.md`, `physval_summary.md`, and `object_counts.md` are automatically published to the **Job Summary** and posted as a single auto-updating comment on Pull Requests alongside the downloadable `physval-report` PDF artifact.

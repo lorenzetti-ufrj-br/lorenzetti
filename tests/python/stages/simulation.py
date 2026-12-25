@@ -67,6 +67,8 @@ def stage_merge(ctx: RunContext) -> None:
             "--pileup-files", str(ctx.path("mb.HIT.root")),
             "--pileup-avg", "2",
             "--pileup-sigma", "0",
+            "-nt", str(ctx.threads),
+            "--merge",
             "-o", str(ctx.path("Zee.merged.HIT.root")),
         ],
         ctx,

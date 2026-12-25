@@ -7,6 +7,7 @@ Installed on $PATH via tests/CMakeLists.txt (available after `source build/lzt_s
 
 from pathlib import Path
 from typing import List
+import os
 import time
 
 import typer
@@ -27,8 +28,8 @@ def main(
     ),
     detector: str = typer.Option("GALTIC", "-d", "--detector", help="Detector geometry name."),
     version: int = typer.Option(2, "-v", "--version", help="Detector geometry version."),
-    nov: int = typer.Option(20, "-n", "--nov", help="Number of signal events."),
-    threads: int = typer.Option(2, "-nt", "--threads", help="Geant4 simulation threads."),
+    nov: int = typer.Option(10, "-n", "--nov", help="Number of signal events."),
+    threads: int = typer.Option(0, "-nt", "--threads", help="Geant4 threads (0 = auto-detect all CPU cores)."),
     seed: int = typer.Option(512, "--seed", help="Fixed random seed for reproducible physics validation."),
     output_dir: Path = typer.Option(
         Path("build/reco_tests_out"), "-o", "--output-dir", help="Shared output and log directory."
@@ -48,13 +49,16 @@ def main(
         console.print(tbl)
         raise typer.Exit(0)
 
+    resolved_threads = threads if threads > 0 else max(1, os.cpu_count() or 2)
+    if nov > 0:
+        resolved_threads = min(resolved_threads, nov)
     selected = [k for k, v in STAGES.items() if v.in_all] if stages == ["all"] else stages
     output_dir.mkdir(parents=True, exist_ok=True)
     ctx = RunContext(
         detector=detector,
         version=version,
         nov=nov,
-        threads=threads,
+        threads=resolved_threads,
         out_dir=output_dir,
         seed=seed,
         update_ref=update_ref,
@@ -63,7 +67,7 @@ def main(
 
     total = len(selected)
     console.print(
-        f"[bold]Running {total} stage(s) ({detector} v{version}, nov={nov}, out={output_dir})[/]"
+        f"[bold]Running {total} stage(s) ({detector} v{version}, nov={nov}, threads={resolved_threads}, out={output_dir})[/]"
     )
 
     summary = Table(title=f"Lorenzetti Reco Tests ({detector} v{version}, nov={nov})")

@@ -17,7 +17,14 @@ def stage_generation(ctx: RunContext) -> None:
     Output: ``<out_dir>/Zee.EVT.root``.
     """
     run_cmd(
-        ["gen_zee.py", "--nov", str(ctx.nov), "--seed", str(ctx.seed), "-o", str(ctx.path("Zee.EVT.root"))],
+        [
+            "gen_zee.py",
+            "--nov", str(ctx.nov),
+            "--seed", str(ctx.seed),
+            "-nt", str(ctx.threads),
+            "--merge",
+            "-o", str(ctx.path("Zee.EVT.root")),
+        ],
         ctx,
         "generation",
     )

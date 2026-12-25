@@ -5,12 +5,14 @@ from pydantic import BaseModel, Field
 
 
 class ColorTheme(BaseModel):
-    """Color and visibility configuration shared across all dashboard pages."""
+    """Color, pattern, opacity, and visibility configuration shared across all dashboard pages."""
 
     preset: str = "atlas_classic"
     group_colors: Dict[str, str] = Field(default_factory=dict)
     volume_colors: Dict[str, str] = Field(default_factory=dict)
     volume_patterns: Dict[str, str] = Field(default_factory=dict)
+    group_opacities: Dict[str, float] = Field(default_factory=dict)
+    volume_opacities: Dict[str, float] = Field(default_factory=dict)
     hidden_groups: List[str] = Field(default_factory=list)
     hidden_volumes: List[str] = Field(default_factory=list)
 

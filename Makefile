@@ -11,13 +11,28 @@ build_sources:
 
 DETECTOR ?= GALTIC
 VERSION ?= 2
-NOV ?= 20
+NOV ?= 10
+PTEST_NOV ?= 1000
+SEED ?= 512
 TEST_OUT_DIR ?= build/reco_tests_out
+PTEST_OUT_DIR ?= build/physval_out
 
 test:
-	source build/lzt_setup.sh && unit_tests.py && reco_tests.py --stage all --detector $(DETECTOR) --version $(VERSION) --nov $(NOV) --output-dir $(TEST_OUT_DIR)
+	source build/lzt_setup.sh && unit_tests.py
 
-.PHONY: all build_sources test docs doc_clean doc_venv_clean
+rtest:
+	source build/lzt_setup.sh && reco_tests.py --stage all --detector $(DETECTOR) --version $(VERSION) --nov $(NOV) --seed $(SEED) --output-dir $(TEST_OUT_DIR)
+
+ptest:
+	source build/lzt_setup.sh && reco_tests.py \
+		-s generation -s verify_evt_zee \
+		-s simulation -s verify_hit \
+		-s digitization -s verify_esd \
+		-s reconstruction -s verify_aod \
+		-s physval -s count_objects \
+		--detector $(DETECTOR) --version $(VERSION) --nov $(PTEST_NOV) --seed $(SEED) --output-dir $(PTEST_OUT_DIR)
+
+.PHONY: all build_sources test rtest ptest docs doc_clean doc_venv_clean
 
 VENV_DOC = doc/venv_doc
 

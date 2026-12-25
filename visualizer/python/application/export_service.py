@@ -49,6 +49,10 @@ class ExportService:
             return buf.getvalue(), "application/pdf"
 
         view = "rz" if req.view == "report" else req.view
+        if view == "3d" and req.fmt == "png" and req.snapshot_3d_b64 and not req.title and not req.show_legend:
+            raw_b64 = req.snapshot_3d_b64.split(",", 1)[-1]
+            return base64.b64decode(raw_b64), "image/png"
+
         fig = self._build_figure(view, req, volumes, detector_name, figsize, event)
         dpi = int(req.dpi) if req.fmt == "png" else 300
         fig.savefig(buf, format=req.fmt, dpi=dpi, transparent=req.transparent_bg, bbox_inches="tight")
@@ -70,6 +74,16 @@ class ExportService:
             return req.theme.group_colors[vol.group]
         preset = get_preset_colors(req.theme.preset)
         return preset.get(vol.group, vol.color)
+
+    @staticmethod
+    def _resolve_opacity(vol: VolumeBounds, req: ExportRequest) -> float:
+        if vol.name in req.theme.volume_opacities:
+            val = float(req.theme.volume_opacities[vol.name])
+        elif vol.group in req.theme.group_opacities:
+            val = float(req.theme.group_opacities[vol.group])
+        else:
+            val = float(req.drawing.opacity)
+        return max(0.05, min(1.0, val))
 
     @staticmethod
     def _resolve_hatch(vol: VolumeBounds, req: ExportRequest) -> Optional[str]:
@@ -136,7 +150,7 @@ class ExportService:
                     facecolor=color,
                     edgecolor="#0E2942",
                     linewidth=0.5,
-                    alpha=0.75,
+                    alpha=0.75 * self._resolve_opacity(v, req),
                     hatch=self._resolve_hatch(v, req),
                 )
                 ax.add_patch(ring)
@@ -157,6 +171,7 @@ class ExportService:
                 if color is None:
                     continue
                 hatch = self._resolve_hatch(v, req)
+                vol_alpha = 0.75 * self._resolve_opacity(v, req)
                 rect = Rectangle(
                     (v.zmin, v.rmin),
                     v.zmax - v.zmin,
@@ -164,7 +179,7 @@ class ExportService:
                     facecolor=color,
                     edgecolor="#0E2942",
                     linewidth=0.5,
-                    alpha=0.75,
+                    alpha=vol_alpha,
                     hatch=hatch,
                 )
                 ax.add_patch(rect)
@@ -176,7 +191,7 @@ class ExportService:
                         facecolor=color,
                         edgecolor="#0E2942",
                         linewidth=0.5,
-                        alpha=0.75,
+                        alpha=vol_alpha,
                         hatch=hatch,
                     )
                     ax.add_patch(rect_neg)
@@ -255,7 +270,6 @@ class ExportService:
         rot_z = math.radians(req.drawing.camera_3d.rotation_z_deg)
         n_seg = 24
         phis = [rot_z + wedge_rad * k / n_seg for k in range(n_seg + 1)]
-        alpha = max(0.15, min(1.0, req.drawing.opacity))
 
         legend_handles: Dict[str, Rectangle] = {}
         max_extent = 1000.0
@@ -310,12 +324,13 @@ class ExportService:
                         _pt(v.rmin * cc, v.rmin * ss, z1),
                     ])
 
+            vol_alpha = max(0.15, self._resolve_opacity(v, req))
             coll = Poly3DCollection(
                 polys,
                 facecolors=color,
                 edgecolors="#0E2942",
                 linewidths=0.18,
-                alpha=alpha,
+                alpha=vol_alpha,
             )
             ax.add_collection3d(coll)
             legend_handles.setdefault(v.group, Rectangle((0, 0), 1, 1, facecolor=color))
