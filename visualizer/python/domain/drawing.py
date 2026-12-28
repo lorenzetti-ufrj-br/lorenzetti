@@ -64,6 +64,7 @@ class DrawingConfig(BaseModel):
     axial_cut: bool = False
     opacity: float = 1.0
     show_grid: bool = True
+    show_cell_grid: bool = False
     show_eta_rays: bool = True
     show_solenoid: bool = True
     show_dimensions: bool = True
@@ -82,7 +83,9 @@ class ExportRequest(BaseModel):
     view: Literal["rz", "xy", "3d", "report"] = "rz"
     fmt: Literal["pdf", "svg", "png"] = "pdf"
     dpi: int = 600
-    page_size: Literal["a4_landscape", "a4_portrait", "slide_16_9", "article_col"] = "a4_landscape"
+    page_size: Literal["a4_landscape", "a4_portrait", "slide_16_9", "article_col", "square", "custom"] = "a4_landscape"
+    custom_width_in: Optional[float] = None
+    custom_height_in: Optional[float] = None
     transparent_bg: bool = False
     show_legend: bool = True
     show_dimensions: bool = True

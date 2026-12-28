@@ -106,6 +106,10 @@
               <label class="form-check-label small" for="sw-3d-grid">3D (η, φ) Grid</label>
             </div>
             <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="sw-3d-cell-grid" />
+              <label class="form-check-label small" for="sw-3d-cell-grid">Cell Grid</label>
+            </div>
+            <div class="form-check form-switch mb-2">
               <input class="form-check-input" type="checkbox" id="sw-3d-solenoid" checked />
               <label class="form-check-label small" for="sw-3d-solenoid">Highlight Solenoid</label>
             </div>
@@ -121,6 +125,10 @@
             <div class="form-check form-switch mb-2">
               <input class="form-check-input" type="checkbox" id="sw-rz-eta" checked />
               <label class="form-check-label small" for="sw-rz-eta">η Rays</label>
+            </div>
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="sw-rz-cell-grid" />
+              <label class="form-check-label small" for="sw-rz-cell-grid">Cell Grid</label>
             </div>
             <div class="form-check form-switch mb-2">
               <input class="form-check-input" type="checkbox" id="sw-rz-solenoid" checked />
@@ -149,6 +157,10 @@
             <div class="form-check form-switch mb-2">
               <input class="form-check-input" type="checkbox" id="sw-xy-phi" checked />
               <label class="form-check-label small" for="sw-xy-phi">Azimuthal Grid (φ)</label>
+            </div>
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="sw-xy-cell-grid" />
+              <label class="form-check-label small" for="sw-xy-cell-grid">Cell Grid</label>
             </div>
             <div class="d-flex gap-1 mb-2">
               <button id="btn-xy-add-label" class="btn btn-outline-primary btn-sm flex-fill"><i class="bi bi-type me-1"></i>+ Add Label</button>
@@ -202,7 +214,17 @@
             <option value="a4_portrait">A4 Portrait</option>
             <option value="slide_16_9">Slide 16:9</option>
             <option value="article_col">Article Column</option>
+            <option value="square">Square (1:1)</option>
+            <option value="custom">Custom (W × H in)</option>
           </select>
+          <div id="exp-custom-size-wrap" class="d-none mb-2">
+            <div class="d-flex align-items-center gap-1">
+              <input type="number" id="exp-custom-w" class="form-control form-control-sm" min="1" max="30" step="0.5" value="8.0" placeholder="W (in)" title="Width (inches)" />
+              <span class="small text-muted">×</span>
+              <input type="number" id="exp-custom-h" class="form-control form-control-sm" min="1" max="30" step="0.5" value="8.0" placeholder="H (in)" title="Height (inches)" />
+              <span class="small text-muted">in</span>
+            </div>
+          </div>
           <input type="text" id="exp-title" class="form-control form-control-sm mb-2" placeholder="Title (optional)" />
           <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-show-crop" /><label class="form-check-label small" for="exp-show-crop">Framing Box</label></div>
           <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-transparent" /><label class="form-check-label small" for="exp-transparent">Transparent Background</label></div>

@@ -23,6 +23,7 @@ PAGE_SIZES: Dict[str, Tuple[float, float]] = {
     "a4_portrait": (8.27, 11.69),
     "slide_16_9": (13.33, 7.50),
     "article_col": (7.00, 4.50),
+    "square": (8.00, 8.00),
 }
 
 
@@ -37,7 +38,13 @@ class ExportService:
         event: Optional[EventPayload] = None,
     ) -> Tuple[bytes, str]:
         """Renders the requested view (rz, xy, 3d, or 3-page report) and returns (bytes, mime_type)."""
-        figsize = PAGE_SIZES.get(req.page_size, PAGE_SIZES["a4_landscape"])
+        if req.page_size == "custom" and req.custom_width_in and req.custom_height_in:
+            figsize = (
+                max(1.0, min(30.0, float(req.custom_width_in))),
+                max(1.0, min(30.0, float(req.custom_height_in))),
+            )
+        else:
+            figsize = PAGE_SIZES.get(req.page_size, PAGE_SIZES["a4_landscape"])
         buf = BytesIO()
 
         if req.view == "report" and req.fmt == "pdf":
@@ -155,6 +162,36 @@ class ExportService:
                 )
                 ax.add_patch(ring)
                 legend_handles.setdefault(v.group, Rectangle((0, 0), 1, 1, facecolor=color))
+                if req.drawing.show_cell_grid and v.rmax > v.rmin:
+                    segs = v.segments if v.segments else (
+                        [{"eta_min": None, "eta_max": None, "dphi": v.dphi}] if (v.dphi and v.dphi > 0) else []
+                    )
+                    abs_z = abs(z_slice)
+                    for seg in segs:
+                        s_dphi = seg.dphi if hasattr(seg, "dphi") else seg["dphi"]
+                        s_emin = seg.eta_min if hasattr(seg, "eta_min") else seg["eta_min"]
+                        s_emax = seg.eta_max if hasattr(seg, "eta_max") else seg["eta_max"]
+                        if not s_dphi or s_dphi <= 0:
+                            continue
+                        r_lo, r_hi = v.rmin, v.rmax
+                        if abs_z > 1e-3:
+                            if s_emax is not None and s_emax > 0:
+                                r_lo = max(r_lo, abs_z / math.sinh(s_emax))
+                            if s_emin is not None and s_emin > 0:
+                                r_hi = min(r_hi, abs_z / math.sinh(s_emin))
+                        if r_hi <= r_lo + 1e-2:
+                            continue
+                        n_phi = max(4, min(256, int(round(2.0 * math.pi / s_dphi))))
+                        for k in range(n_phi):
+                            ang = 2.0 * math.pi * k / n_phi
+                            c_a, s_a = math.cos(ang), math.sin(ang)
+                            ax.plot(
+                                [r_lo * c_a, r_hi * c_a],
+                                [r_lo * s_a, r_hi * s_a],
+                                color="#0E2942",
+                                linewidth=0.25,
+                                alpha=0.45,
+                            )
 
             for lbl in req.drawing.labels:
                 ax.text(
@@ -184,13 +221,14 @@ class ExportService:
                     continue
                 hatch = self._resolve_hatch(v, req)
                 vol_alpha = 0.75 * self._resolve_opacity(v, req)
+                lw = max(0.1, min(0.5, min(v.zmax - v.zmin, v.rmax - v.rmin) / 100.0))
                 rect = Rectangle(
                     (v.zmin, v.rmin),
                     v.zmax - v.zmin,
                     v.rmax - v.rmin,
                     facecolor=color,
                     edgecolor="#0E2942",
-                    linewidth=0.5,
+                    linewidth=lw,
                     alpha=vol_alpha,
                     hatch=hatch,
                 )
@@ -202,12 +240,90 @@ class ExportService:
                         v.rmax - v.rmin,
                         facecolor=color,
                         edgecolor="#0E2942",
-                        linewidth=0.5,
+                        linewidth=lw,
                         alpha=vol_alpha,
                         hatch=hatch,
                     )
                     ax.add_patch(rect_neg)
+                if req.drawing.show_cell_grid and v.rmax > v.rmin:
+                    segs = v.segments if v.segments else (
+                        [{"eta_min": None, "eta_max": None, "deta": v.deta}] if (v.deta and v.deta > 0) else []
+                    )
+                    z_lo = max(0.0, v.zmin) if req.drawing.symmetry == "quadrant" else v.zmin
+                    if segs and v.zmax > z_lo:
+                        eta_corners = [
+                            math.asinh(z_lo / max(1.0, v.rmin)),
+                            math.asinh(z_lo / max(1.0, v.rmax)),
+                            math.asinh(v.zmax / max(1.0, v.rmin)),
+                            math.asinh(v.zmax / max(1.0, v.rmax)),
+                        ]
+                        vol_lo = max(-5.0, min(eta_corners))
+                        vol_hi = min(5.0, max(eta_corners))
+                        signs = [1.0, -1.0] if req.drawing.symmetry == "full" else [1.0]
+
+                        def _draw_band(lo: float, hi: float, deta_val: float) -> None:
+                            if hi <= lo or not deta_val or deta_val <= 0:
+                                return
+                            mult = max(1, int(round(0.025 / deta_val))) if deta_val < 0.025 else 1
+                            step = deta_val * mult
+                            for k in range(math.ceil(lo / step), math.floor(hi / step) + 1):
+                                sh = math.sinh(k * step)
+                                r_a, r_b = v.rmin, v.rmax
+                                if abs(sh) < 1e-6:
+                                    if not (z_lo <= 0.0 <= v.zmax):
+                                        continue
+                                else:
+                                    rz0, rz1 = z_lo / sh, v.zmax / sh
+                                    r_a = max(v.rmin, min(rz0, rz1))
+                                    r_b = min(v.rmax, max(rz0, rz1))
+                                    if r_b <= r_a + 1e-3:
+                                        continue
+                                z_a, z_b = r_a * sh, r_b * sh
+                                for s_r in signs:
+                                    ax.plot(
+                                        [z_a, z_b],
+                                        [s_r * r_a, s_r * r_b],
+                                        color="#0E2942",
+                                        linewidth=0.25,
+                                        alpha=0.45,
+                                    )
+
+                        for seg in segs:
+                            s_deta = seg.deta if hasattr(seg, "deta") else seg["deta"]
+                            s_emin = seg.eta_min if hasattr(seg, "eta_min") else seg["eta_min"]
+                            s_emax = seg.eta_max if hasattr(seg, "eta_max") else seg["eta_max"]
+                            emin = s_emin if s_emin is not None else 0.0
+                            emax = s_emax if s_emax is not None else 5.0
+                            if vol_hi > 0:
+                                _draw_band(max(vol_lo, emin), min(vol_hi, emax), s_deta)
+                            if vol_lo < 0:
+                                _draw_band(max(vol_lo, -emax), min(vol_hi, -emin), s_deta)
                 legend_handles.setdefault(v.group, Rectangle((0, 0), 1, 1, facecolor=color))
+
+            if req.drawing.show_eta_rays:
+                eta_signs = [1.0] if req.drawing.symmetry == "quadrant" else [1.0, -1.0]
+                for eta in (0.5, 1.0, 1.5, 2.0, 2.5, 3.2):
+                    theta = 2.0 * math.atan(math.exp(-eta))
+                    r_end = min(rmax_all * 1.05, zmax_all * math.tan(theta))
+                    z_end = r_end / math.tan(theta)
+                    for sz in eta_signs:
+                        ax.plot(
+                            [0.0, sz * z_end],
+                            [0.0, r_end],
+                            color="#64748b",
+                            linewidth=0.7,
+                            linestyle="--",
+                            alpha=0.55,
+                        )
+                        ax.text(
+                            sz * z_end * 1.02,
+                            r_end * 1.02,
+                            rf"$\eta={sz * eta:.1f}$",
+                            fontsize=7.5,
+                            color="#475569",
+                            ha="left" if sz > 0 else "right",
+                            va="bottom",
+                        )
 
             if req.show_dimensions:
                 ax.annotate(

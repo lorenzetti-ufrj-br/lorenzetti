@@ -225,11 +225,16 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .geometry(RMin=302.0, RMax=2042.0, ZSize=96.0, ZCenter=3788.0)
         .materials(Absorber="G4_Pb", Gap="liquidArgon")
         .segmentation(NofLayers=16, AbsorberThickness=2.27, GapThickness=3.73)
-        .granularity(DeltaEta=0.025, DeltaPhi=np.pi / 32.0)
+        .granularity(DeltaEta=0.003125, DeltaPhi=np.pi / 32.0)
         .electronics(
             Noise=35.0,
             **_LAR_ELECTRONICS,
         )
+        .add_segment(Segment=0, EtaMin=None, EtaMax=1.80, DeltaEta=0.025 / 8.0, DeltaPhi=np.pi / 32.0)
+        .add_segment(Segment=1, EtaMin=1.80, EtaMax=2.00, DeltaEta=0.025 / 6.0, DeltaPhi=np.pi / 32.0)
+        .add_segment(Segment=2, EtaMin=2.00, EtaMax=2.40, DeltaEta=0.025 / 4.0, DeltaPhi=np.pi / 32.0)
+        .add_segment(Segment=3, EtaMin=2.40, EtaMax=2.50, DeltaEta=0.025, DeltaPhi=np.pi / 32.0)
+        .add_segment(Segment=4, EtaMin=2.50, EtaMax=None, DeltaEta=0.100, DeltaPhi=np.pi / 32.0)
         .build(),
 
         LArEMECBuilder("LAr::EMEC2", CaloSampling.EMEC2, SideA=SideA)
@@ -241,6 +246,8 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
             Noise=45.0,
             **_LAR_ELECTRONICS,
         )
+        .add_segment(Segment=0, EtaMin=None, EtaMax=2.50, DeltaEta=0.025, DeltaPhi=np.pi / 128.0)
+        .add_segment(Segment=1, EtaMin=2.50, EtaMax=None, DeltaEta=0.100, DeltaPhi=np.pi / 32.0)
         .build(),
 
         LArEMECBuilder("LAr::EMEC3", CaloSampling.EMEC3, SideA=SideA)
@@ -252,6 +259,8 @@ def getGalticLArEMECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
             Noise=25.0,
             **_LAR_ELECTRONICS,
         )
+        .add_segment(Segment=0, EtaMin=None, EtaMax=2.50, DeltaEta=0.050, DeltaPhi=np.pi / 128.0)
+        .add_segment(Segment=1, EtaMin=2.50, EtaMax=None, DeltaEta=0.100, DeltaPhi=np.pi / 32.0)
         .build(),
     ]
 
@@ -263,33 +272,39 @@ def getGalticHECCfg(SideA: bool = True) -> List[CaloSamplingLayer]:
         .geometry(RMin=372.0, RMax=2030.0, ZSize=189.0, ZCenter=4356.5)
         .materials(Absorber="G4_Cu", Gap="liquidArgon")
         .segmentation(NofLayers=9, AbsorberThickness=12.5, GapThickness=8.5)
-        .granularity(DeltaEta=0.1, DeltaPhi=0.1)
+        .granularity(DeltaEta=0.1, DeltaPhi=np.pi / 32.0)
         .electronics(
             Noise=80.0,
             **_LAR_ELECTRONICS,
         )
+        .add_segment(Segment=0, EtaMin=None, EtaMax=2.50, DeltaEta=0.1, DeltaPhi=np.pi / 32.0)
+        .add_segment(Segment=1, EtaMin=2.50, EtaMax=None, DeltaEta=0.2, DeltaPhi=np.pi / 16.0)
         .build(),
 
         HECBuilder("FCal::HEC2", CaloSampling.HEC2, SideA=SideA)
         .geometry(RMin=475.0, RMax=2030.0, ZSize=336.0, ZCenter=4619.0)
         .materials(Absorber="G4_Cu", Gap="liquidArgon")
         .segmentation(NofLayers=16, AbsorberThickness=12.5, GapThickness=8.5)
-        .granularity(DeltaEta=0.1, DeltaPhi=0.1)
+        .granularity(DeltaEta=0.1, DeltaPhi=np.pi / 32.0)
         .electronics(
             Noise=100.0,
             **_LAR_ELECTRONICS,
         )
+        .add_segment(Segment=0, EtaMin=None, EtaMax=2.50, DeltaEta=0.1, DeltaPhi=np.pi / 32.0)
+        .add_segment(Segment=1, EtaMin=2.50, EtaMax=None, DeltaEta=0.2, DeltaPhi=np.pi / 16.0)
         .build(),
 
         HECBuilder("FCal::HEC3", CaloSampling.HEC3, SideA=SideA)
         .geometry(RMin=475.0, RMax=2030.0, ZSize=936.0, ZCenter=5255.0)
         .materials(Absorber="G4_Cu", Gap="liquidArgon")
         .segmentation(NofLayers=16, AbsorberThickness=50.0, GapThickness=8.5)
-        .granularity(DeltaEta=0.2, DeltaPhi=0.1)
+        .granularity(DeltaEta=0.1, DeltaPhi=np.pi / 32.0)
         .electronics(
             Noise=120.0,
             **_LAR_ELECTRONICS,
         )
+        .add_segment(Segment=0, EtaMin=None, EtaMax=2.50, DeltaEta=0.1, DeltaPhi=np.pi / 32.0)
+        .add_segment(Segment=1, EtaMin=2.50, EtaMax=None, DeltaEta=0.2, DeltaPhi=np.pi / 16.0)
         .build(),
     ]
 

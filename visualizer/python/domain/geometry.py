@@ -4,6 +4,15 @@ from typing import List, Optional, Tuple
 from pydantic import BaseModel, Field
 
 
+class ReadoutSegmentBounds(BaseModel):
+    """Single eta-segment readout granularity within a calorimeter volume."""
+
+    eta_min: Optional[float] = None
+    eta_max: Optional[float] = None
+    deta: float
+    dphi: float
+
+
 class VolumeBounds(BaseModel):
     """Normalized cylindrical/polycone bounds for a detector volume."""
 
@@ -18,6 +27,7 @@ class VolumeBounds(BaseModel):
     has_grid: bool = False
     deta: Optional[float] = None
     dphi: Optional[float] = None
+    segments: List[ReadoutSegmentBounds] = Field(default_factory=list)
     eta_bins: List[float] = Field(default_factory=list)
     r_profile: List[Tuple[float, float, float]] = Field(default_factory=list)
 

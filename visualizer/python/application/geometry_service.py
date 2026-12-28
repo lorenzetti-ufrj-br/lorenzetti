@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 import json
 
-from visualizer.domain.geometry import VolumeBounds, SubsystemGroup, classify_volume_group
+from visualizer.domain.geometry import ReadoutSegmentBounds, VolumeBounds, SubsystemGroup, classify_volume_group
 from visualizer.domain.palettes import get_preset_colors
 
 
@@ -70,6 +70,26 @@ class GeometryService:
             deta = readout.get("delta_eta", item.get("deta"))
             dphi = readout.get("delta_phi", item.get("dphi"))
 
+            segments: List[ReadoutSegmentBounds] = []
+            raw_readouts = item.get("readouts")
+            if isinstance(raw_readouts, list) and raw_readouts:
+                for seg in raw_readouts:
+                    if not isinstance(seg, dict):
+                        continue
+                    s_deta = seg.get("delta_eta")
+                    s_dphi = seg.get("delta_phi")
+                    if s_deta is not None and s_dphi is not None:
+                        segments.append(
+                            ReadoutSegmentBounds(
+                                eta_min=float(seg["eta_min"]) if seg.get("eta_min") is not None else None,
+                                eta_max=float(seg["eta_max"]) if seg.get("eta_max") is not None else None,
+                                deta=float(s_deta),
+                                dphi=float(s_dphi),
+                            )
+                        )
+            elif deta is not None and dphi is not None:
+                segments.append(ReadoutSegmentBounds(deta=float(deta), dphi=float(dphi)))
+
             vol = VolumeBounds(
                 name=name,
                 group=group,
@@ -79,9 +99,10 @@ class GeometryService:
                 zmax=zmax,
                 color=str(item.get("color") or palette.get(group, palette["Other"])),
                 is_solenoid=(group == "Solenoid" or "SOLENOID" in name.upper()),
-                has_grid=bool(deta or item.get("eta_bins")),
+                has_grid=bool(segments or deta or item.get("eta_bins")),
                 deta=float(deta) if deta is not None else None,
                 dphi=float(dphi) if dphi is not None else None,
+                segments=segments,
                 eta_bins=list(item.get("eta_bins", []) or []),
             )
             volumes.append(vol)

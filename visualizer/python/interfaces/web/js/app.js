@@ -20,7 +20,17 @@ const PAGE_INCHES = {
   a4_portrait: [8.27, 11.69],
   slide_16_9: [13.33, 7.5],
   article_col: [7.0, 4.5],
+  square: [8.0, 8.0],
 };
+
+function getPageInches(pageKey) {
+  if (pageKey === "custom") {
+    const w = Math.max(1, Math.min(30, Number(document.getElementById("exp-custom-w")?.value) || 8.0));
+    const h = Math.max(1, Math.min(30, Number(document.getElementById("exp-custom-h")?.value) || 8.0));
+    return [w, h];
+  }
+  return PAGE_INCHES[pageKey] || PAGE_INCHES.a4_landscape;
+}
 
 const state = {
   view: "3d",
@@ -84,12 +94,13 @@ function refresh3D() {
   const opacity = Number(document.getElementById("slider-3d-opacity").value) / 100;
   const axialCut = document.getElementById("sw-3d-axial").checked;
   const showGrid = document.getElementById("sw-3d-grid").checked;
+  const showCellGrid = !!document.getElementById("sw-3d-cell-grid")?.checked;
   const showSolenoid = document.getElementById("sw-3d-solenoid").checked;
 
   document.getElementById("val-3d-wedge").textContent = `${wedgeDeg}°`;
   document.getElementById("val-3d-opacity").textContent = `${Math.round(opacity * 100)}%`;
 
-  view3d.render(state.geometry, state.theme, { wedgeDeg, opacity, axialCut, showGrid, showSolenoid }, state.event);
+  view3d.render(state.geometry, state.theme, { wedgeDeg, opacity, axialCut, showGrid, showCellGrid, showSolenoid }, state.event);
   const s = state.geometry.summary;
   setStatus(`${s.detector} v${s.version} · ${s.num_volumes} vols · Wedge ${wedgeDeg}° · Opacity ${Math.round(opacity * 100)}%`);
 }
@@ -112,7 +123,7 @@ function refreshLabelsUI(listId, labelsArr, rerenderFn) {
       </div>
       <div class="d-flex align-items-center gap-1">
         <input type="color" class="form-control form-control-color form-control-sm lbl-color" data-idx="${idx}" value="${lbl.color || "#0E2942"}" title="Text color" style="width:28px;height:22px;padding:1px" />
-        <input type="number" class="form-control form-control-sm lbl-size py-0 px-1" data-idx="${idx}" min="8" max="200" value="${lbl.font_size || 13}" title="Font size" style="width:58px;font-size:.72rem" />
+        <input type="number" class="form-control form-control-sm lbl-size py-0 px-1" data-idx="${idx}" min="8" max="500" value="${lbl.font_size || 13}" title="Font size" style="width:62px;font-size:.72rem" />
         <button class="btn btn-sm py-0 px-2 lbl-bold ${lbl.bold !== false ? "btn-primary" : "btn-outline-secondary"}" data-idx="${idx}" title="Bold" style="font-size:.72rem;font-weight:700">B</button>
         <button class="btn btn-sm py-0 px-2 lbl-italic ${lbl.italic ? "btn-primary" : "btn-outline-secondary"}" data-idx="${idx}" title="Italic" style="font-size:.72rem;font-style:italic">I</button>
       </div>`;
@@ -133,7 +144,7 @@ function refreshLabelsUI(listId, labelsArr, rerenderFn) {
   );
   box.querySelectorAll(".lbl-size").forEach((inp) =>
     inp.addEventListener("input", (e) => {
-      labelsArr[Number(e.target.dataset.idx)].font_size = Math.max(8, Math.min(200, Number(e.target.value) || 13));
+      labelsArr[Number(e.target.dataset.idx)].font_size = Math.max(8, Math.min(500, Number(e.target.value) || 13));
       rerenderFn();
     })
   );
@@ -175,6 +186,7 @@ function refreshRZ() {
   const opts = {
     symmetry: document.getElementById("sel-rz-sym").value,
     showEta: document.getElementById("sw-rz-eta").checked,
+    showCellGrid: !!document.getElementById("sw-rz-cell-grid")?.checked,
     showSolenoid: document.getElementById("sw-rz-solenoid").checked,
     showDims: document.getElementById("sw-rz-dims").checked,
   };
@@ -187,8 +199,9 @@ function refreshXY() {
   if (!state.geometry) return;
   const zSlice = Number(document.getElementById("slider-xy-z").value);
   const showPhi = document.getElementById("sw-xy-phi").checked;
+  const showCellGrid = !!document.getElementById("sw-xy-cell-grid")?.checked;
   document.getElementById("val-xy-z").textContent = `${zSlice} mm`;
-  const vols = renderXY(document.getElementById("svg-xy"), state.geometry, state.theme, { zSlice, showPhi }, state.labelsXY, resolveColor);
+  const vols = renderXY(document.getElementById("svg-xy"), state.geometry, state.theme, { zSlice, showPhi, showCellGrid }, state.labelsXY, resolveColor);
   setStatus(`2D X-Y · Z Slice = ${zSlice} mm · ${vols.length} layers intersected`);
 }
 
@@ -514,14 +527,21 @@ async function init() {
       axial_cut: document.getElementById("sw-3d-axial").checked,
       opacity: Number(document.getElementById("slider-3d-opacity").value) / 100,
       show_solenoid: document.getElementById("sw-3d-solenoid").checked,
+      show_eta_rays: !!document.getElementById("sw-rz-eta")?.checked,
+      show_cell_grid: view === "3d"
+        ? !!document.getElementById("sw-3d-cell-grid")?.checked
+        : (view === "rz" ? !!document.getElementById("sw-rz-cell-grid")?.checked : !!document.getElementById("sw-xy-cell-grid")?.checked),
       labels: view === "rz" ? state.labelsRZ : (view === "xy" ? state.labelsXY : []),
       camera_3d: view3d ? view3d.getCameraState() : undefined,
     };
+    const [wIn, hIn] = getPageInches(pageSize);
     const payload = {
       view,
       fmt,
       dpi,
       page_size: pageSize,
+      custom_width_in: pageSize === "custom" ? wIn : null,
+      custom_height_in: pageSize === "custom" ? hIn : null,
       transparent_bg: transparentBg,
       theme: state.theme,
       drawing,
@@ -532,7 +552,6 @@ async function init() {
     const cropRect = cropFrame ? cropFrame.getBoundingClientRect() : null;
 
     if (view === "3d" && fmt === "png" && view3d) {
-      const [wIn, hIn] = PAGE_INCHES[pageSize] || PAGE_INCHES.a4_landscape;
       let cropNorm = null;
       if (cropRect && cropRect.width > 0 && cropRect.height > 0) {
         const cRect = view3d.renderer.domElement.getBoundingClientRect();
@@ -560,10 +579,10 @@ async function init() {
   });
 
   // Controls listeners
-  ["slider-3d-wedge", "slider-3d-opacity", "sw-3d-axial", "sw-3d-grid", "sw-3d-solenoid"].forEach((id) =>
+  ["slider-3d-wedge", "slider-3d-opacity", "sw-3d-axial", "sw-3d-grid", "sw-3d-cell-grid", "sw-3d-solenoid"].forEach((id) =>
     document.getElementById(id).addEventListener("input", refresh3D)
   );
-  ["sel-rz-sym", "sw-rz-eta", "sw-rz-solenoid", "sw-rz-dims"].forEach((id) =>
+  ["sel-rz-sym", "sw-rz-eta", "sw-rz-cell-grid", "sw-rz-solenoid", "sw-rz-dims"].forEach((id) =>
     document.getElementById(id).addEventListener("change", refreshRZ)
   );
   document.getElementById("btn-rz-add-label").addEventListener("click", () => {
@@ -587,6 +606,7 @@ async function init() {
   });
   document.getElementById("slider-xy-z").addEventListener("input", refreshXY);
   document.getElementById("sw-xy-phi").addEventListener("change", refreshXY);
+  document.getElementById("sw-xy-cell-grid").addEventListener("change", refreshXY);
   document.getElementById("btn-xy-add-label").addEventListener("click", () => {
     state.labelsXY.push({
       id: `lbl_xy_${Date.now()}`,
@@ -636,7 +656,7 @@ async function init() {
     const stage = document.querySelector(".gv-stage");
     const pageSel = document.getElementById("exp-page");
     const pageKey = pageSel?.value || "a4_landscape";
-    const [wIn, hIn] = PAGE_INCHES[pageKey] || PAGE_INCHES.a4_landscape;
+    const [wIn, hIn] = getPageInches(pageKey);
     const ratio = wIn / hIn;
     const maxW = (stage?.clientWidth || 900) * 0.78;
     const maxH = (stage?.clientHeight || 600) * 0.78;
@@ -649,12 +669,19 @@ async function init() {
     frame.style.width = `${Math.round(bw)}px`;
     frame.style.height = `${Math.round(bh)}px`;
     if (lbl && pageSel) {
-      const optText = pageSel.options[pageSel.selectedIndex]?.text || pageKey;
+      const optText = pageKey === "custom"
+        ? `Custom (${wIn} × ${hIn} in)`
+        : (pageSel.options[pageSel.selectedIndex]?.text || pageKey);
       lbl.textContent = `Export Area · ${optText}`;
     }
   };
   document.getElementById("exp-show-crop")?.addEventListener("change", updateCropBox);
-  document.getElementById("exp-page")?.addEventListener("change", updateCropBox);
+  document.getElementById("exp-page")?.addEventListener("change", (e) => {
+    document.getElementById("exp-custom-size-wrap")?.classList.toggle("d-none", e.target.value !== "custom");
+    updateCropBox();
+  });
+  document.getElementById("exp-custom-w")?.addEventListener("input", updateCropBox);
+  document.getElementById("exp-custom-h")?.addEventListener("input", updateCropBox);
   window.addEventListener("resize", updateCropBox);
 
   document.getElementById("exp-fmt").addEventListener("change", (e) => {

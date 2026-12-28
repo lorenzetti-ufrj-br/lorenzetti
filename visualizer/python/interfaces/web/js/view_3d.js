@@ -405,6 +405,64 @@ export class View3D {
       this.group.add(gridLines);
     }
 
+    // Per-layer 3D Cell Grid (Δη, Δφ segmentation on active volumes)
+    if (opts.showCellGrid) {
+      const cellPts = [];
+      for (const v of vols) {
+        if (v.is_solenoid && !opts.showSolenoid) continue;
+        if (!this.resolveColor(v, theme)) continue;
+        if ((!v.dphi || v.dphi <= 0) && (!v.deta || v.deta <= 0)) continue;
+        const zmin = opts.axialCut ? Math.max(0, v.zmin) : v.zmin;
+        const zmax = v.zmax;
+        if (zmax <= zmin || v.rmax <= v.rmin) continue;
+
+        if (v.dphi && v.dphi > 0) {
+          const nTotal = Math.max(4, Math.min(128, Math.round((2 * Math.PI) / v.dphi)));
+          const dPhiStep = (2 * Math.PI) / nTotal;
+          const rOut = v.rmax + 1.5;
+          for (let a = 0; a <= wedgeRad + 1e-4; a += dPhiStep) {
+            const c = Math.cos(a), s = Math.sin(a);
+            cellPts.push(new THREE.Vector3(rOut * c, rOut * s, zmin));
+            cellPts.push(new THREE.Vector3(rOut * c, rOut * s, zmax));
+            cellPts.push(new THREE.Vector3(v.rmin * c, v.rmin * s, zmax));
+            cellPts.push(new THREE.Vector3(rOut * c, rOut * s, zmax));
+          }
+        }
+        if (v.deta && v.deta > 0) {
+          const rOut = v.rmax + 1.5;
+          const etaLo = Math.max(-5.0, Math.asinh(zmin / rOut));
+          const etaHi = Math.min(5.0, Math.asinh(zmax / rOut));
+          const nEst = Math.max(1, Math.floor((etaHi - etaLo) / v.deta));
+          const step = v.deta * Math.max(1, Math.ceil(nEst / 48));
+          const k0 = Math.ceil(etaLo / step);
+          const k1 = Math.floor(etaHi / step);
+          const nSeg = 32;
+          for (let k = k0; k <= k1; k++) {
+            const zRing = rOut * Math.sinh(k * step);
+            if (zRing < zmin || zRing > zmax) continue;
+            for (let s = 0; s < nSeg; s++) {
+              const a0 = (wedgeRad * s) / nSeg;
+              const a1 = (wedgeRad * (s + 1)) / nSeg;
+              cellPts.push(new THREE.Vector3(rOut * Math.cos(a0), rOut * Math.sin(a0), zRing));
+              cellPts.push(new THREE.Vector3(rOut * Math.cos(a1), rOut * Math.sin(a1), zRing));
+            }
+          }
+        }
+      }
+      if (cellPts.length > 0) {
+        const cgGeo = new THREE.BufferGeometry().setFromPoints(cellPts);
+        const cgMat = new THREE.LineBasicMaterial({
+          color: isDark ? 0x93c5fd : 0x0e2942,
+          transparent: true,
+          opacity: 0.4,
+        });
+        const cgLines = new THREE.LineSegments(cgGeo, cgMat);
+        cgLines.renderOrder = 9997;
+        cgLines.frustumCulled = false;
+        this.group.add(cgLines);
+      }
+    }
+
     // HIT / ESD 3D Energy Towers (Inferno colormap, height proportional to log10(E))
     if (eventData && eventData.cells && eventData.cells.length > 0) {
       const cells = eventData.cells;

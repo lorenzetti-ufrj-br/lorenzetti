@@ -42,9 +42,27 @@ const LATEX_SYMBOLS = {
   "\\to": "→", "\\rightarrow": "→", "\\max": "max", "\\min": "min",
 };
 
+const MATHCAL_MAP = {
+  A: "𝒜", B: "ℬ", C: "𝒞", D: "𝒟", E: "ℰ", F: "ℱ", G: "𝒢", H: "ℋ", I: "ℐ",
+  J: "𝒥", K: "𝒦", L: "ℒ", M: "ℳ", N: "𝒩", O: "𝒪", P: "𝒫", Q: "𝒬", R: "ℛ",
+  S: "𝒮", T: "𝒯", U: "𝒰", V: "𝒱", W: "𝒲", X: "𝒳", Y: "𝒴", Z: "𝒵",
+};
+
+const MATHBB_MAP = {
+  A: "𝔸", B: "𝔹", C: "ℂ", D: "𝔻", E: "𝔼", F: "𝔽", G: "𝔾", H: "ℍ", I: "𝕀",
+  J: "𝕁", K: "𝕂", L: "𝕃", M: "𝕄", N: "ℕ", O: "𝕆", P: "ℙ", Q: "ℚ", R: "ℝ",
+  S: "𝕊", T: "𝕋", U: "𝕌", V: "𝕍", W: "𝕎", X: "𝕏", Y: "𝕐", Z: "ℤ",
+};
+
 function populateSvgLatexText(textEl, raw, fontSize) {
   textEl.textContent = "";
   let s = String(raw || "").replace(/\$/g, "");
+  s = s.replace(/\\mathcal\{([^}]*)\}/g, (_, inner) =>
+    [...inner].map((ch) => MATHCAL_MAP[ch] || ch).join("")
+  );
+  s = s.replace(/\\mathbb\{([^}]*)\}/g, (_, inner) =>
+    [...inner].map((ch) => MATHBB_MAP[ch] || ch).join("")
+  );
   s = s.replace(/\\(?:mathrm|text|mathbf|mathit|operatorname)\{([^}]*)\}/g, "$1");
   for (const [cmd, sym] of Object.entries(LATEX_SYMBOLS)) {
     s = s.split(cmd).join(sym);
@@ -265,36 +283,115 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
     if (v.zmax <= z0) continue;
 
     const signs = opts.symmetry === "full" ? [1, -1] : [1];
+    const wRect = (v.zmax - z0) * scale;
+    const hRect = (v.rmax - v.rmin) * scale;
+    const strokeW = Math.max(0.15, Math.min(0.8, Math.min(wRect, hRect) * 0.25));
     for (const s of signs) {
       const yTop = s > 0 ? ty(v.rmax) : ty(-v.rmin);
-      const hRect = (v.rmax - v.rmin) * scale;
       const fill = resolveSvgFill(defs, v.name, color, theme);
       const rect = svgEl("rect", {
         x: tx(z0),
         y: yTop,
-        width: (v.zmax - z0) * scale,
+        width: wRect,
         height: hRect,
         fill,
         "fill-opacity": 0.78,
         stroke: "#0E2942",
-        "stroke-width": 0.8,
+        "stroke-width": strokeW.toFixed(2),
       });
       rect.appendChild(svgEl("title", {}, `${v.name} (${v.group}) | R: ${v.rmin}–${v.rmax} mm | Z: ${v.zmin}–${v.zmax} mm`));
       worldG.appendChild(rect);
     }
+
+    // Per-layer Cell Grid (exact projective Δη segmentation clipped to volume & segment |η| bounds)
+    if (opts.showCellGrid) {
+      const segs = (v.segments && v.segments.length > 0)
+        ? v.segments
+        : (v.deta && v.deta > 0 ? [{ eta_min: null, eta_max: null, deta: v.deta, dphi: v.dphi || 0.1 }] : []);
+      if (segs.length > 0) {
+        const etaCorners = [
+          Math.asinh(z0 / Math.max(1, v.rmin)),
+          Math.asinh(z0 / Math.max(1, v.rmax)),
+          Math.asinh(v.zmax / Math.max(1, v.rmin)),
+          Math.asinh(v.zmax / Math.max(1, v.rmax)),
+        ];
+        const volEtaLo = Math.max(-5.0, Math.min(...etaCorners));
+        const volEtaHi = Math.min(5.0, Math.max(...etaCorners));
+        const parts = [];
+
+        const drawBand = (lo, hi, deta) => {
+          if (hi <= lo || !deta || deta <= 0) return;
+          const mult = deta < 0.025 ? Math.max(1, Math.round(0.025 / deta)) : 1;
+          const step = deta * mult;
+          const k0 = Math.ceil(lo / step);
+          const k1 = Math.floor(hi / step);
+          for (let k = k0; k <= k1; k++) {
+            const sh = Math.sinh(k * step);
+            let rA = v.rmin;
+            let rB = v.rmax;
+            if (Math.abs(sh) < 1e-6) {
+              if (0 < z0 || 0 > v.zmax) continue;
+            } else {
+              const rz0 = z0 / sh;
+              const rz1 = v.zmax / sh;
+              rA = Math.max(v.rmin, Math.min(rz0, rz1));
+              rB = Math.min(v.rmax, Math.max(rz0, rz1));
+              if (rB <= rA + 1e-3) continue;
+            }
+            const zA = rA * sh;
+            const zB = rB * sh;
+            for (const s of signs) {
+              parts.push(`M ${tx(zA).toFixed(1)} ${ty(s * rA).toFixed(1)} L ${tx(zB).toFixed(1)} ${ty(s * rB).toFixed(1)}`);
+            }
+          }
+        };
+
+        for (const seg of segs) {
+          const sMin = seg.eta_min != null ? seg.eta_min : 0.0;
+          const sMax = seg.eta_max != null ? seg.eta_max : 5.0;
+          // Positive eta side
+          if (volEtaHi > 0) drawBand(Math.max(volEtaLo, sMin), Math.min(volEtaHi, sMax), seg.deta);
+          // Negative eta side
+          if (volEtaLo < 0) drawBand(Math.max(volEtaLo, -sMax), Math.min(volEtaHi, -sMin), seg.deta);
+        }
+
+        if (parts.length > 0) {
+          worldG.appendChild(svgEl("path", {
+            d: parts.join(" "),
+            stroke: "#0E2942",
+            "stroke-width": 0.45,
+            opacity: 0.45,
+            fill: "none",
+            "pointer-events": "none",
+          }));
+        }
+      }
+    }
   }
 
-  // Eta rays
+  // Eta rays with tip labels
   if (opts.showEta) {
     for (const eta of [0.5, 1.0, 1.5, 2.0, 2.5, 3.2]) {
       const theta = 2 * Math.atan(Math.exp(-eta));
       const rEnd = Math.min(rmaxAll * 1.05, zmaxAll * Math.tan(theta));
       const zEnd = rEnd / Math.tan(theta);
       for (const sz of opts.symmetry === "quadrant" ? [1] : [1, -1]) {
+        const x2 = tx(sz * zEnd);
+        const y2 = ty(rEnd);
         worldG.appendChild(svgEl("line", {
-          x1: tx(0), y1: ty(0), x2: tx(sz * zEnd), y2: ty(rEnd),
+          x1: tx(0), y1: ty(0), x2, y2,
           stroke: "#64748b", "stroke-width": 0.8, "stroke-dasharray": "3,3", opacity: 0.55,
         }));
+        const lblText = `η=${sz > 0 ? "" : "-"}${eta.toFixed(1)}`;
+        worldG.appendChild(svgEl("text", {
+          x: x2 + (sz > 0 ? 4 : -4),
+          y: y2 - 3,
+          fill: "#475569",
+          "font-size": 10,
+          "font-weight": "600",
+          "text-anchor": sz > 0 ? "start" : "end",
+          "pointer-events": "none",
+        }, lblText));
       }
     }
   }
@@ -345,6 +442,43 @@ export function renderXY(svg, geometry, theme, opts, labels, resolveColor) {
     const path = svgEl("path", { d, fill, "fill-rule": "evenodd", "fill-opacity": 0.78, stroke: "#0E2942", "stroke-width": 0.8 });
     path.appendChild(svgEl("title", {}, `${v.name} (${v.group}) | R: ${v.rmin}–${v.rmax} mm`));
     worldG.appendChild(path);
+
+    // Per-layer Cell Grid (Δφ segmentation per readout |η| segment at zSlice)
+    if (opts.showCellGrid) {
+      const segs = (v.segments && v.segments.length > 0)
+        ? v.segments
+        : (v.dphi && v.dphi > 0 ? [{ eta_min: null, eta_max: null, deta: v.deta || 0.1, dphi: v.dphi }] : []);
+      const absZ = Math.abs(opts.zSlice);
+      const parts = [];
+      for (const seg of segs) {
+        if (!seg.dphi || seg.dphi <= 0) continue;
+        let rLo = v.rmin;
+        let rHi = v.rmax;
+        if (absZ > 1e-3) {
+          if (seg.eta_max != null && seg.eta_max > 0) rLo = Math.max(rLo, absZ / Math.sinh(seg.eta_max));
+          if (seg.eta_min != null && seg.eta_min > 0) rHi = Math.min(rHi, absZ / Math.sinh(seg.eta_min));
+        }
+        if (rHi <= rLo + 1e-2) continue;
+        const nPhi = Math.max(4, Math.min(256, Math.round((2 * Math.PI) / seg.dphi)));
+        const rInPx = rLo * scale;
+        const rOutPx = rHi * scale;
+        for (let k = 0; k < nPhi; k++) {
+          const a = (2 * Math.PI * k) / nPhi;
+          const c = Math.cos(a), s = Math.sin(a);
+          parts.push(`M ${(cx + rInPx * c).toFixed(1)} ${(cy - rInPx * s).toFixed(1)} L ${(cx + rOutPx * c).toFixed(1)} ${(cy - rOutPx * s).toFixed(1)}`);
+        }
+      }
+      if (parts.length > 0) {
+        worldG.appendChild(svgEl("path", {
+          d: parts.join(" "),
+          stroke: "#0E2942",
+          "stroke-width": 0.45,
+          opacity: 0.45,
+          fill: "none",
+          "pointer-events": "none",
+        }));
+      }
+    }
   }
 
   if (opts.showPhi) {
