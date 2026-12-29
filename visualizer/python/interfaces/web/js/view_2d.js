@@ -73,10 +73,11 @@ const MATHBB_MAP = {
 
 function populateSvgLatexText(textEl, raw, fontSize) {
   textEl.textContent = "";
-  let s = String(raw || "").replace(/\$/g, "");
-  s = s.replace(/\\mathcal\{([^}]*)\}/g, (_, inner) =>
-    [...inner].map((ch) => MATHCAL_MAP[ch] || ch).join("")
-  );
+  const rawStr = String(raw || "");
+  if (rawStr.includes("$") || rawStr.includes("\\mathcal") || rawStr.includes("\\mathbb")) {
+    textEl.setAttribute("font-family", '"KaTeX_Main", "Times New Roman", Georgia, serif');
+  }
+  let s = rawStr.replace(/\$/g, "");
   s = s.replace(/\\mathbb\{([^}]*)\}/g, (_, inner) =>
     [...inner].map((ch) => MATHBB_MAP[ch] || ch).join("")
   );
@@ -84,7 +85,8 @@ function populateSvgLatexText(textEl, raw, fontSize) {
   for (const [cmd, sym] of Object.entries(LATEX_SYMBOLS)) {
     s = s.split(cmd).join(sym);
   }
-  const re = /(_\{[^}]+\}|_[A-Za-z0-9]|\^\{[^}]+\}|\^[A-Za-z0-9])/g;
+  // Tokenize \mathcal{...}, subscripts _{...}/_x, and superscripts ^{...}/^x
+  const re = /(\\mathcal\{[^}]+\}|_\{[^}]+\}|_[A-Za-z0-9]|\^\{[^}]+\}|\^[A-Za-z0-9])/g;
   let lastIdx = 0;
   let m;
   while ((m = re.exec(s)) !== null) {
@@ -92,13 +94,18 @@ function populateSvgLatexText(textEl, raw, fontSize) {
       textEl.appendChild(svgEl("tspan", {}, s.slice(lastIdx, m.index)));
     }
     const tok = m[0];
-    const isSub = tok.startsWith("_");
-    const inner = tok.startsWith("_{") || tok.startsWith("^{") ? tok.slice(2, -1) : tok.slice(1);
-    textEl.appendChild(svgEl("tspan", {
-      "font-size": Math.max(7, Math.round(fontSize * 0.72)),
-      dy: isSub ? fontSize * 0.25 : -fontSize * 0.35,
-    }, inner));
-    textEl.appendChild(svgEl("tspan", { dy: isSub ? -fontSize * 0.25 : fontSize * 0.35 }, "\u200B"));
+    if (tok.startsWith("\\mathcal{")) {
+      const inner = tok.slice(9, -1);
+      textEl.appendChild(svgEl("tspan", { "font-family": '"KaTeX_Caligraphic", serif' }, inner));
+    } else {
+      const isSub = tok.startsWith("_");
+      const inner = tok.startsWith("_{") || tok.startsWith("^{") ? tok.slice(2, -1) : tok.slice(1);
+      textEl.appendChild(svgEl("tspan", {
+        "font-size": Math.max(7, Math.round(fontSize * 0.72)),
+        dy: isSub ? fontSize * 0.25 : -fontSize * 0.35,
+      }, inner));
+      textEl.appendChild(svgEl("tspan", { dy: isSub ? -fontSize * 0.25 : fontSize * 0.35 }, "\u200B"));
+    }
     lastIdx = re.lastIndex;
   }
   if (lastIdx < s.length) {

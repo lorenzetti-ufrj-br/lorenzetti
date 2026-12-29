@@ -521,15 +521,24 @@ async function init() {
   document.getElementById("dock-align").addEventListener("click", () => view3d?.alignHorizontal());
   document.getElementById("dock-rot-up").addEventListener("click", (e) => view3d?.rotateAroundZ(e.shiftKey ? 5 : 15));
   document.getElementById("dock-rot-down").addEventListener("click", (e) => view3d?.rotateAroundZ(e.shiftKey ? -5 : -15));
-  document.getElementById("dock-zoom-in").addEventListener("click", () => {
-    if (state.view === "3d") view3d?.zoom(0.85);
-    else if (state.view === "rz") panZoomRZ?.zoomBy(1.18);
-    else if (state.view === "xy") panZoomXY?.zoomBy(1.18);
-  });
-  document.getElementById("dock-zoom-out").addEventListener("click", () => {
-    if (state.view === "3d") view3d?.zoom(1 / 0.85);
-    else if (state.view === "rz") panZoomRZ?.zoomBy(1 / 1.18);
-    else if (state.view === "xy") panZoomXY?.zoomBy(1 / 1.18);
+  const applyZoom = (zoomIn, fine = false) => {
+    const f3d = fine ? 0.95 : 0.85;
+    const f2d = fine ? 1.04 : 1.18;
+    if (state.view === "3d") view3d?.zoom(zoomIn ? f3d : 1 / f3d);
+    else if (state.view === "rz") panZoomRZ?.zoomBy(zoomIn ? f2d : 1 / f2d);
+    else if (state.view === "xy") panZoomXY?.zoomBy(zoomIn ? f2d : 1 / f2d);
+  };
+  document.getElementById("dock-zoom-in").addEventListener("click", (e) => applyZoom(true, e.shiftKey));
+  document.getElementById("dock-zoom-out").addEventListener("click", (e) => applyZoom(false, e.shiftKey));
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    const isPlus = e.code === "Equal" || e.code === "NumpadAdd" || e.key === "+";
+    const isMinus = e.code === "Minus" || e.code === "NumpadSubtract" || e.key === "-" || e.key === "_";
+    if (!isPlus && !isMinus) return;
+    e.preventDefault();
+    applyZoom(isPlus, e.shiftKey);
   });
   document.getElementById("dock-reset").addEventListener("click", () => {
     if (state.view === "3d") view3d?.resetCamera();

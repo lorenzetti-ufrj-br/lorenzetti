@@ -7,6 +7,7 @@ import math
 
 import matplotlib
 matplotlib.use("Agg")
+matplotlib.rcParams["mathtext.fontset"] = "cm"
 import matplotlib.image as mpimg
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
