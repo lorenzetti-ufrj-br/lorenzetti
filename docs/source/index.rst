@@ -16,6 +16,7 @@ Welcome to the official documentation of the **Lorenzetti** High Energy Physics 
 
    pipeline/stages
    pipeline/hooks_and_steering
+   pipeline/flags
    pipeline/visualizer
 
 .. toctree::

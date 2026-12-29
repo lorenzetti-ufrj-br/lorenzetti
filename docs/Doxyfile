@@ -8,7 +8,7 @@ OUTPUT_LANGUAGE        = English
 # Input configuration
 INPUT                  = ../kernel ../events ../generator ../geometry ../magfield ../reconstruction ../tools
 RECURSIVE              = YES
-EXCLUDE_PATTERNS       = */python/* */build/* */docs/* */examples/* */test/* */tests/* */legacy/*
+EXCLUDE_PATTERNS       = */python/* */build/* */docs/* */examples/* */test/* */tests/* */legacy/* */LinkDef.h */json.hpp
 FILE_PATTERNS          = *.cxx *.h *.hpp
 
 # XML generation for Breathe

@@ -44,25 +44,39 @@ jtest:
 
 ptest: ztest
 
-.PHONY: all build_sources test rtest ztest jtest ptest docs doc_clean doc_venv_clean
+.PHONY: all build_sources test rtest ztest jtest ptest docs docs_serve docs_view doc_clean doc_venv_clean
 
 VENV_DOC = docs/venv_doc
+DOCS_PORT ?= 8000
 
 docs:
 	@if [ ! -d "$(VENV_DOC)" ]; then \
 		echo "Creating virtual environment for documentation..."; \
-		virtualenv -p python $(VENV_DOC); \
+		if ! command -v doxygen >/dev/null 2>&1 && command -v conda >/dev/null 2>&1; then \
+			conda create -y -p $(VENV_DOC) -c conda-forge python=3.10 "doxygen<1.12" pandoc graphviz; \
+		else \
+			python3 -m venv $(VENV_DOC); \
+		fi; \
 		$(VENV_DOC)/bin/python -m pip install -r docs/requirements_doc.txt --no-cache-dir; \
 	fi
+	export LC_ALL=C.UTF-8 LANG=C.UTF-8 PATH="$(CURDIR)/$(VENV_DOC)/bin:$$PATH" LD_LIBRARY_PATH="$(CURDIR)/$(VENV_DOC)/lib" && \
 	mkdir -p docs/doxygen/xml docs/source/api docs/source/cxx docs/source/tutorials && \
 	cp notebooks/*.ipynb docs/source/tutorials/ && \
 	printf "Python API\n==========\n\n.. toctree::\n   :maxdepth: 2\n\n   modules\n" > docs/source/api/index.rst && \
-	printf "C++ API\n=======\n\n.. toctree::\n   :maxdepth: 2\n\n   kernel\n   events\n   generator\n   geometry\n   reconstruction\n" > docs/source/cxx/index.rst && \
+	printf "C++ API\n=======\n\n.. toctree::\n   :maxdepth: 2\n\n   kernel\n   events\n   generator\n   geometry\n   magfield\n   reconstruction\n   tools\n" > docs/source/cxx/index.rst && \
 	cd docs && doxygen Doxyfile && cd .. && \
 	$(VENV_DOC)/bin/python docs/setup_doc_env.py && \
 	$(VENV_DOC)/bin/python -m sphinx.ext.apidoc -o docs/source/api docs/mock_site_packages -f && \
 	$(VENV_DOC)/bin/python docs/generate_cxx_rst.py && \
 	$(VENV_DOC)/bin/python -m sphinx.cmd.build -E -b html docs/source docs/build/html
+
+docs_serve: docs
+	@echo "Serving documentation at http://127.0.0.1:$(DOCS_PORT) (Ctrl+C to stop)"
+	$(VENV_DOC)/bin/python -m http.server $(DOCS_PORT) -d docs/build/html
+
+docs_view:
+	@echo "Serving documentation at http://127.0.0.1:$(DOCS_PORT) (Ctrl+C to stop)"
+	$(VENV_DOC)/bin/python -m http.server $(DOCS_PORT) -d docs/build/html
 
 doc_clean:
 	rm -rf docs/build docs/doxygen docs/source/api docs/source/cxx docs/source/tutorials docs/mock_site_packages

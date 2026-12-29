@@ -118,4 +118,4 @@ visualizer_trf.py --geometry geometry/GALTIC/data/galtic_geometry.json --port 80
 - [GALTIC Documentation](GALTIC/README.md): Parametric calorimeter design, direct C++ JSON parsing, and layer specifications.
 - [ATLAS Documentation](ATLAS/README.md): ATLAS Run 4 geometry, GeoModel SQLite import, and frozen showers.
 - [Visualizer Documentation](visualizer/README.md): Interactive WebGL 3D viewer, CAD extraction, and vector PDF drawings.
-- [Flags Reference Guide](../doc/flags.md): Complete steering flags manual for `AtlasGeometryFlags` and `DetectorFlags`.
+- [Flags Reference Guide](../docs/flags.md): Complete steering flags manual for `AtlasGeometryFlags` and `DetectorFlags`.

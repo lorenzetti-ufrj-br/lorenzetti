@@ -18,6 +18,7 @@ release = '1.0.0'
 # General configuration
 extensions = [
     'myst_parser',
+    'sphinxcontrib.mermaid',
     'sphinx.ext.autodoc',
     'sphinx.ext.autosummary',
     'sphinx.ext.napoleon',
@@ -34,6 +35,7 @@ myst_enable_extensions = [
     'amsmath',
     'deflist',
 ]
+myst_fence_as_directive = ['mermaid']
 myst_heading_anchors = 3
 source_suffix = {
     '.rst': 'restructuredtext',
@@ -47,11 +49,28 @@ breathe_projects = {
 breathe_default_project = "Lorenzetti"
 
 # Autodoc configuration
-autodoc_mock_imports = ['ROOT', 'cppyy', 'maestro_lightning']
+autodoc_mock_imports = [
+    'ROOT',
+    'cppyy',
+    'maestro_lightning',
+    'typer',
+    'rich',
+    'typing_extensions',
+    'fastapi',
+    'uvicorn',
+    'pydantic',
+    'pyarrow',
+    'matplotlib',
+    'yaml',
+    'starlette',
+    'scipy',
+    'pandas',
+]
 autodoc_typehints = 'description'
 
 templates_path = ['_templates']
-exclude_patterns = []
+exclude_patterns = ['introduction.rst', 'tutorials']
+suppress_warnings = ['myst.xref_missing']
 
 # HTML output
 html_theme = 'sphinx_rtd_theme'

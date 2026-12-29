@@ -74,4 +74,4 @@ magfield/
 
 - **[MagFieldElements Documentation](MagFieldElements/README.md)**: Detailed data structures and C++ cache API.
 - **[MagField Documentation](MagField/README.md)**: Geant4 integration, field managers, and Python steering.
-- **[Flags Reference Manual](../doc/flags.md)**: Configuration flags reference for `MagFieldFlags`.
+- **[Flags Reference Manual](../docs/flags.md)**: Configuration flags reference for `MagFieldFlags`.
