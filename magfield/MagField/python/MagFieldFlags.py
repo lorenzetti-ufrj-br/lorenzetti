@@ -45,7 +45,7 @@ class MagFieldFlags(JobFlags):
     runtime activation and optional overrides.
     """
 
-    # Master switch to enable/disable the magnetic field (defaults: True for ATLAS, False for GALTIC)
+    # Master switch to enable/disable the magnetic field (default: True for both ATLAS and GALTIC)
     Enable: Optional[bool] = None
 
     # Active magnetic field model (NONE, SOLENOID, or ATLAS_MAP); None resolves from Enable + geometry JSON
@@ -93,5 +93,5 @@ class MagFieldFlags(JobFlags):
                 cls.Mode = MagFieldMode.NONE
         else:
             if cls.Enable is None:
-                cls.Enable = is_atlas
+                cls.Enable = True
             cls.Mode = MagFieldMode.SOLENOID if cls.Enable else MagFieldMode.NONE

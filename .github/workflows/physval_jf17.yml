@@ -1,0 +1,149 @@
+name: Physics Validation — JF17 (500 events)
+
+on:
+  pull_request:
+    branches: [ master, python_refactory, main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  RUN_DIR: /__w/_physval_jf17_ci/${{ github.run_id }}
+
+jobs:
+  build:
+    runs-on: self-hosted
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Clone & Compile
+        shell: bash
+        run: |
+          rm -rf "$RUN_DIR" && mkdir -p "$RUN_DIR"
+          git clone --depth 1 -b ${{ github.head_ref || github.ref_name }} https://github.com/lorenzetti-ufrj-br/lorenzetti.git "$RUN_DIR"
+          cd "$RUN_DIR" && make build_sources
+
+  generation:
+    runs-on: self-hosted
+    needs: build
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Generate 500 JF17 EVT events (seed=512)
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage generation --stage verify_evt_zee --sample jf17 --nov 500 --seed 512 --output-dir build/physval_jf17
+
+  simulation:
+    runs-on: self-hosted
+    needs: generation
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Simulate 500 JF17 HIT events (GALTIC v2)
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage simulation --stage verify_hit --sample jf17 --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_jf17
+
+  digitization:
+    runs-on: self-hosted
+    needs: simulation
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Digitize 500 JF17 ESD events
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage digitization --stage verify_esd --sample jf17 --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_jf17
+
+  reconstruction:
+    runs-on: self-hosted
+    needs: digitization
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Reconstruct 500 JF17 AOD events
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage reconstruction --stage verify_aod --sample jf17 --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_jf17
+
+  physval:
+    runs-on: self-hosted
+    needs: reconstruction
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Run PhysVal JF17 vs Reference (500 events)
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage physval --sample jf17 --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_jf17
+          [ -f build/physval_jf17/physval_summary.md ] && cat build/physval_jf17/physval_summary.md >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    runs-on: self-hosted
+    if: always()
+    needs: [physval]
+    steps:
+      - name: Upload PhysVal JF17 PDF & Markdown Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: physval-jf17-500-report
+          path: |
+            /__w/_physval_jf17_ci/${{ github.run_id }}/build/physval_jf17/physval_report.pdf
+            /__w/_physval_jf17_ci/${{ github.run_id }}/build/physval_jf17/physval_summary.md
+          if-no-files-found: ignore
+
+      - name: Post / Update PR PhysVal JF17 Report
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const marker = '<!-- lorenzetti-physval-jf17-report -->';
+            const outDir = `${process.env.RUN_DIR}/build/physval_jf17`;
+            const readOpt = (f) => fs.existsSync(path.join(outDir, f)) ? fs.readFileSync(path.join(outDir, f), 'utf8').trim() : '';
+            const physMd = readOpt('physval_summary.md');
+            const runUrl = `${context.payload.repository.html_url}/actions/runs/${context.runId}`;
+            const body = [
+              marker,
+              '## 📊 Lorenzetti Physics Validation — JF17 (500 events)',
+              '',
+              physMd || '_PhysVal summary not generated._',
+              '',
+              `📄 **PDF Report:** download \`physval-jf17-500-report\` from [this workflow run](${runUrl}).`,
+            ].filter(Boolean).join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Clean shared physval directory
+        if: always()
+        shell: bash
+        run: rm -rf "$RUN_DIR"

@@ -152,6 +152,7 @@ def _build_pdf_report(
     version: int,
     seed: int,
     nov: int,
+    sample: str = "Zee",
 ) -> None:
     """Always generate a publication-quality ATLAS-style PhysVal PDF with ratio plots."""
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
@@ -161,7 +162,7 @@ def _build_pdf_report(
         ax.axis("off")
         ax.text(
             0.5, 0.94,
-            f"Lorenzetti Physics Validation Report — {detector} v{version}",
+            f"Lorenzetti Physics Validation Report — {detector} v{version} ({sample})",
             ha="center", va="top", fontsize=16, fontweight="bold", color="#0E2942",
         )
         ax.text(
@@ -264,6 +265,7 @@ def run_physval(
     version: int,
     seed: int,
     nov: int,
+    sample: str = "Zee",
     monitoring_path: Path | None = None,
     update_ref: bool = False,
     review_ref: bool = False,
@@ -275,6 +277,7 @@ def run_physval(
         "metadata": {
             "detector": detector,
             "version": version,
+            "sample": sample,
             "seed": seed,
             "nov": nov,
             "histogram_source": hist_source,
@@ -327,12 +330,12 @@ def run_physval(
             }
         )
 
-    _build_pdf_report(pdf_path, results, detector=detector, version=version, seed=seed, nov=nov)
+    _build_pdf_report(pdf_path, results, detector=detector, version=version, seed=seed, nov=nov, sample=sample)
 
     # Always emit a Markdown summary alongside physval_report.pdf (for GitHub Actions & PR comments)
     md_path = pdf_path.with_name("physval_summary.md")
     md_lines = [
-        f"### Physics Validation (`{detector} v{version}`, seed={seed}, nov={nov})",
+        f"### Physics Validation (`{detector} v{version}`, sample=`{sample}`, seed={seed}, nov={nov})",
         "",
         "| Variable | Ref Mean | Cur Mean | Delta (%) | Delta (σ) | KS | Status |",
         "|---|---:|---:|---:|---:|---:|:---:|",

@@ -6,7 +6,8 @@
   <a href="https://zenodo.org/badge/latestdoi/370090835"><img src="https://zenodo.org/badge/370090835.svg" alt="DOI" /></a>
   <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/ci.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml/badge.svg" alt="Reco Sequence" /></a>
-  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval.yml/badge.svg" alt="Physics Validation" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval_zee.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval_zee.yml/badge.svg" alt="PhysVal Zee" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval_jf17.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval_jf17.yml/badge.svg" alt="PhysVal JF17" /></a>
   <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml/badge.svg" alt="Pages" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
 </p>
@@ -233,19 +234,18 @@ Before opening a Pull Request or committing changes, run the test suites with th
 
 ```bash
 # 1. Fast package unit tests across all domains:
-unit_tests.py
+make test
 
-# 2. Full end-to-end reconstruction & EDM validation pipeline (EVT -> HIT -> ESD -> AOD -> NTUPLE/Parquet + PhysVal):
-reco_tests.py --stage all
+# 2. Full end-to-end reconstruction & EDM validation pipeline (Zee):
+make rtest
 
-# 3. End-to-end Physics Validation (1000 events, seed=512, matching CI physval.yml):
-reco_tests.py \
-  --stage generation --stage simulation --stage digitization --stage reconstruction --stage physval \
-  --detector GALTIC --version 2 --nov 1000 --seed 512 \
-  --output-dir build/physval_out
-# (Add --update-ref if your change intentionally updates physics/geometry distributions)
+# 3. Physics Validation — 500 Zee events (matches physval_zee.yml):
+make ztest
 
-# 4. GeoView visualizer unit tests:
+# 4. Physics Validation — 500 JF17 events (matches physval_jf17.yml):
+make jtest
+
+# 5. GeoView visualizer unit tests:
 python3 visualizer/tests/test_clean_architecture.py -v
 ```
 

@@ -12,10 +12,11 @@ build_sources:
 DETECTOR ?= GALTIC
 VERSION ?= 2
 NOV ?= 10
-PTEST_NOV ?= 1000
+PTEST_NOV ?= 500
 SEED ?= 512
 TEST_OUT_DIR ?= build/reco_tests_out
-PTEST_OUT_DIR ?= build/physval_out
+ZTEST_OUT_DIR ?= build/physval_zee
+JTEST_OUT_DIR ?= build/physval_jf17
 
 test:
 	source build/lzt_setup.sh && unit_tests.py
@@ -23,16 +24,27 @@ test:
 rtest:
 	source build/lzt_setup.sh && reco_tests.py --stage all --detector $(DETECTOR) --version $(VERSION) --nov $(NOV) --seed $(SEED) --output-dir $(TEST_OUT_DIR)
 
-ptest:
+ztest:
 	source build/lzt_setup.sh && reco_tests.py \
 		-s generation -s verify_evt_zee \
 		-s simulation -s verify_hit \
 		-s digitization -s verify_esd \
 		-s reconstruction -s verify_aod \
 		-s physval -s count_objects \
-		--detector $(DETECTOR) --version $(VERSION) --nov $(PTEST_NOV) --seed $(SEED) --output-dir $(PTEST_OUT_DIR)
+		--sample zee --detector $(DETECTOR) --version $(VERSION) --nov $(PTEST_NOV) --seed $(SEED) --output-dir $(ZTEST_OUT_DIR)
 
-.PHONY: all build_sources test rtest ptest docs doc_clean doc_venv_clean
+jtest:
+	source build/lzt_setup.sh && reco_tests.py \
+		-s generation -s verify_evt_zee \
+		-s simulation -s verify_hit \
+		-s digitization -s verify_esd \
+		-s reconstruction -s verify_aod \
+		-s physval \
+		--sample jf17 --detector $(DETECTOR) --version $(VERSION) --nov $(PTEST_NOV) --seed $(SEED) --output-dir $(JTEST_OUT_DIR)
+
+ptest: ztest
+
+.PHONY: all build_sources test rtest ztest jtest ptest docs doc_clean doc_venv_clean
 
 VENV_DOC = doc/venv_doc
 

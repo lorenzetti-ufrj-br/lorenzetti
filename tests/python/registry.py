@@ -15,13 +15,23 @@ class RunContext:
     nov: int
     threads: int
     out_dir: Path
+    sample: str = "zee"
     seed: int = 512
     update_ref: bool = False
     review_ref: bool = False
 
+    @property
+    def sample_prefix(self) -> str:
+        """Return canonical filename prefix ('Zee' or 'JF17') for the active sample."""
+        return "JF17" if self.sample.lower() == "jf17" else "Zee"
+
     def path(self, filename: str) -> Path:
         """Return the full artifact path inside the run output directory."""
         return self.out_dir / filename
+
+    def sample_file(self, tier: str) -> Path:
+        """Return `<out_dir>/<Sample>.<tier>.root` (e.g. Zee.AOD.root or JF17.AOD.root)."""
+        return self.path(f"{self.sample_prefix}.{tier}.root")
 
 
 @dataclass(frozen=True)

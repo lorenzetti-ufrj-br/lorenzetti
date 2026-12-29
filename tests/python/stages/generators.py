@@ -9,35 +9,37 @@ from lzt_tests.registry import RunContext, run_cmd, stage
 from lzt_tests.validators import verify_evt
 
 
-@stage("generation", desc="Generate Zee signal EVT events")
+@stage("generation", desc="Generate signal/background EVT events (Zee or JF17)")
 def stage_generation(ctx: RunContext) -> None:
-    """Generate ``ctx.nov`` Z -> e+e- signal events using Pythia8.
+    """Generate ``ctx.nov`` events for ``ctx.sample`` ('zee' or 'jf17') using Pythia8.
 
     Dependencies: none.
-    Output: ``<out_dir>/Zee.EVT.root``.
+    Output: ``<out_dir>/<Sample>.EVT.root``.
     """
+    gen_cmd = "gen_jets.py" if ctx.sample.lower() == "jf17" else "gen_zee.py"
     run_cmd(
         [
-            "gen_zee.py",
+            gen_cmd,
             "--nov", str(ctx.nov),
             "--seed", str(ctx.seed),
             "-nt", str(ctx.threads),
             "--merge",
-            "-o", str(ctx.path("Zee.EVT.root")),
+            "-o", str(ctx.sample_file("EVT")),
         ],
         ctx,
         "generation",
     )
 
 
-@stage("verify_evt_zee", deps=("generation",), desc="Validate Zee.EVT.root kinematics")
+@stage("verify_evt_zee", deps=("generation",), desc="Validate generated EVT kinematics")
 def stage_verify_evt_zee(ctx: RunContext) -> None:
-    """Verify ``Zee.EVT.root`` entry count, finite kinematics, and electron presence.
+    """Verify generated EVT entry count, finite kinematics, and process-specific content.
 
     Dependencies: ``generation``.
     Objective: catch generator regressions or empty/NaN truth records before Geant4.
     """
-    verify_evt(ctx.path("Zee.EVT.root"), expected_nov=ctx.nov, process="zee")
+    proc = "jets" if ctx.sample.lower() == "jf17" else "zee"
+    verify_evt(ctx.sample_file("EVT"), expected_nov=ctx.nov, process=proc)
 
 
 @stage("gen_minbias", desc="Generate MinBias pileup EVT events")

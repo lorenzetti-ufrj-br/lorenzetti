@@ -28,6 +28,7 @@ def main(
     ),
     detector: str = typer.Option("GALTIC", "-d", "--detector", help="Detector geometry name."),
     version: int = typer.Option(2, "-v", "--version", help="Detector geometry version."),
+    sample: str = typer.Option("zee", "--sample", help="Physics sample ('zee' or 'jf17')."),
     nov: int = typer.Option(10, "-n", "--nov", help="Number of signal events."),
     threads: int = typer.Option(0, "-nt", "--threads", help="Geant4 threads (0 = auto-detect all CPU cores)."),
     seed: int = typer.Option(512, "--seed", help="Fixed random seed for reproducible physics validation."),
@@ -60,6 +61,7 @@ def main(
         nov=nov,
         threads=resolved_threads,
         out_dir=output_dir,
+        sample=sample.lower(),
         seed=seed,
         update_ref=update_ref,
         review_ref=review,
@@ -67,10 +69,10 @@ def main(
 
     total = len(selected)
     console.print(
-        f"[bold]Running {total} stage(s) ({detector} v{version}, nov={nov}, threads={resolved_threads}, out={output_dir})[/]"
+        f"[bold]Running {total} stage(s) ({detector} v{version}, sample={ctx.sample_prefix}, nov={nov}, threads={resolved_threads}, out={output_dir})[/]"
     )
 
-    summary = Table(title=f"Lorenzetti Reco Tests ({detector} v{version}, nov={nov})")
+    summary = Table(title=f"Lorenzetti Reco Tests ({detector} v{version}, {ctx.sample_prefix}, nov={nov})")
     summary.add_column("Stage", style="cyan")
     summary.add_column("Status")
     summary.add_column("Time (s)", justify="right")

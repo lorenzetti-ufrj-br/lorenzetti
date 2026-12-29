@@ -29,7 +29,7 @@ def main(
     output_level: Annotated[str, typer.Option("-l", "--output-level", help="The output level messenger.")] = "INFO",
     detector: Annotated[DetectorType, typer.Option("--detector", case_sensitive=False, help="Detector geometry model.")] = DetectorType.GALTIC,
     version: Annotated[int, typer.Option("--version", help="Detector geometry version (1 or 2).")] = 1,
-    enable_magnetic_field: Annotated[bool, typer.Option("--enable-magnetic-field", help="Enable the magnetic field.")] = False,
+    enable_magnetic_field: Annotated[bool, typer.Option("--enable-magnetic-field/--disable-magnetic-field", help="Enable or disable the magnetic field (enabled by default).")] = True,
     free_running_hits: Annotated[bool, typer.Option("--free-running-hits", help="Write hits in ATLAS HITS ntuple layout.")] = False,
     save_all_hits: Annotated[bool, typer.Option("--save-all-hits", help="Save all hits into the output file.")] = False,
     timeout: Annotated[int, typer.Option("--timeout", help="Timeout in minutes.")] = 10,
@@ -44,8 +44,7 @@ def main(
     outputLevel = LoggingLevel.toC(output_level)
 
     # 1. Aplica flags de atalho passadas via CLI
-    if enable_magnetic_field:
-        MagFieldFlags.Enable = True
+    MagFieldFlags.Enable = bool(enable_magnetic_field)
     if free_running_hits:
         FreeRunningFlags.Enable = True
     if save_all_hits:

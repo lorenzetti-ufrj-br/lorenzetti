@@ -17,8 +17,8 @@ def stage_digitization(ctx: RunContext) -> None:
     run_cmd(
         [
             "digit_trf.py",
-            "-i", str(ctx.path("Zee.HIT.root")),
-            "-o", str(ctx.path("Zee.ESD.root")),
+            "-i", str(ctx.sample_file("HIT")),
+            "-o", str(ctx.sample_file("ESD")),
             "-nt", str(ctx.threads),
             "--merge",
         ],
@@ -27,11 +27,11 @@ def stage_digitization(ctx: RunContext) -> None:
     )
 
 
-@stage("verify_esd", deps=("digitization",), desc="Validate Zee.ESD.root Metadata & CaloCell<->Descriptor links")
+@stage("verify_esd", deps=("digitization",), desc="Validate ESD Metadata & CaloCell<->Descriptor links")
 def stage_verify_esd(ctx: RunContext) -> None:
-    """Validate ``Zee.ESD.root`` Metadata propagation and 1-to-1 CaloCell <-> CaloDetDescriptor links.
+    """Validate ``<Sample>.ESD.root`` Metadata propagation and 1-to-1 CaloCell <-> CaloDetDescriptor links.
 
     Dependencies: ``digitization``.
     Objective: guarantee zero broken descriptor links and finite cell energies.
     """
-    verify_esd_links(ctx.path("Zee.ESD.root"), expected_nov=ctx.nov, detector=ctx.detector)
+    verify_esd_links(ctx.sample_file("ESD"), expected_nov=ctx.nov, detector=ctx.detector)

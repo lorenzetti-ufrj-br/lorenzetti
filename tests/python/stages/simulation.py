@@ -4,19 +4,19 @@ from lzt_tests.registry import RunContext, run_cmd, stage
 from lzt_tests.validators import verify_hit_file, verify_merge_file
 
 
-@stage("simulation", deps=("verify_evt_zee",), desc="Simulate Zee HIT with Geant4")
+@stage("simulation", deps=("verify_evt_zee",), desc="Simulate HIT with Geant4")
 def stage_simulation(ctx: RunContext) -> None:
-    """Run multi-threaded Geant4 simulation on ``Zee.EVT.root`` and merge worker outputs.
+    """Run multi-threaded Geant4 simulation on ``<Sample>.EVT.root`` and merge worker outputs.
 
     Dependencies: ``verify_evt_zee``.
-    Input: ``<out_dir>/Zee.EVT.root``.
-    Output: ``<out_dir>/Zee.HIT.root`` (with ``Metadata/`` embedded).
+    Input: ``<out_dir>/<Sample>.EVT.root``.
+    Output: ``<out_dir>/<Sample>.HIT.root`` (with ``Metadata/`` embedded).
     """
     run_cmd(
         [
             "simu_trf.py",
-            "-i", str(ctx.path("Zee.EVT.root")),
-            "-o", str(ctx.path("Zee.HIT.root")),
+            "-i", str(ctx.sample_file("EVT")),
+            "-o", str(ctx.sample_file("HIT")),
             "--detector", ctx.detector,
             "--version", str(ctx.version),
             "-nt", str(ctx.threads),
@@ -27,14 +27,14 @@ def stage_simulation(ctx: RunContext) -> None:
     )
 
 
-@stage("verify_hit", deps=("simulation",), desc="Validate Zee.HIT.root Metadata & CaloHits")
+@stage("verify_hit", deps=("simulation",), desc="Validate HIT Metadata & CaloHits")
 def stage_verify_hit(ctx: RunContext) -> None:
-    """Validate ``Zee.HIT.root`` Metadata (unique ``;1`` cycle, Detector, Flags) and CaloHits.
+    """Validate ``<Sample>.HIT.root`` Metadata (unique ``;1`` cycle, Detector, Flags) and CaloHits.
 
     Dependencies: ``simulation``.
     Objective: confirm hadd deduplication and finite calorimeter energy deposits.
     """
-    verify_hit_file(ctx.path("Zee.HIT.root"), expected_nov=ctx.nov, detector=ctx.detector)
+    verify_hit_file(ctx.sample_file("HIT"), expected_nov=ctx.nov, detector=ctx.detector)
 
 
 @stage("merge", deps=("simulation", "verify_evt_minbias"), desc="Simulate MinBias and merge pileup HITs")
