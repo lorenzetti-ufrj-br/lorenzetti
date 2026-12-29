@@ -12,6 +12,7 @@ RootStreamReader::RootStreamReader(std::string name)
     m_ntupleName("CollectionTree"),
     m_outputLevel(1),
     m_outputCellsKey(""),
+    m_outputCellsTruthKey(""),
     m_outputHitsKey(""),
     m_outputEventKey(""),
     m_outputTruthKey(""),
@@ -22,6 +23,7 @@ RootStreamReader::RootStreamReader(std::string name)
   declareProperty("NtupleName",          m_ntupleName);
   declareProperty("OutputLevel",         m_outputLevel);
   declareProperty("OutputCellsKey",      m_outputCellsKey);
+  declareProperty("OutputCellsTruthKey", m_outputCellsTruthKey);
   declareProperty("OutputHitsKey",       m_outputHitsKey);
   declareProperty("OutputEventKey",      m_outputEventKey);
   declareProperty("OutputTruthKey",      m_outputTruthKey);
@@ -66,8 +68,12 @@ std::vector<std::unique_ptr<IBranchHandler>> RootStreamReader::createHandlers(TT
     std::string typeName = bname.substr(0, sepPos);
     std::string key = bname.substr(sepPos + 1);
 
-    if (typeName == "CaloCellContainer" && !m_outputCellsKey.empty()) {
-      key = m_outputCellsKey;
+    if (typeName == "CaloCellContainer") {
+      if (key == "TruthCells" && !m_outputCellsTruthKey.empty()) {
+        key = m_outputCellsTruthKey;
+      } else if (key == "Cells" && !m_outputCellsKey.empty()) {
+        key = m_outputCellsKey;
+      }
     } else if (typeName == "CaloHitContainer" && !m_outputHitsKey.empty()) {
       key = m_outputHitsKey;
     } else if (typeName == "EventInfoContainer" && !m_outputEventKey.empty()) {

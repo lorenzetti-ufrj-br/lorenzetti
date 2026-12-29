@@ -46,6 +46,7 @@ private:
   std::string m_ntupleName;
   int m_outputLevel;
   std::string m_outputCellsKey;
+  std::string m_outputCellsTruthKey;
   std::string m_outputHitsKey;
   std::string m_outputEventKey;
   std::string m_outputTruthKey;

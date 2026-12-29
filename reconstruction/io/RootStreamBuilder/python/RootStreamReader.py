@@ -19,6 +19,7 @@ def RootStreamReaderCfg(
     InputFile: str = "",
     TreeName: str = "CollectionTree",
     OutputCellsKey: str = "",
+    OutputCellsTruthKey: str = "",
     OutputHitsKey: str = "",
     OutputEventKey: str = "",
     OutputTruthKey: str = "",
@@ -36,6 +37,7 @@ def RootStreamReaderCfg(
     :param InputFile: Path to input ROOT file (optional if managed by EventLoop).
     :param TreeName: Name of the TTree inside the ROOT file.
     :param OutputCellsKey: Override StoreGate key for cells (e.g. 'Cells_original').
+    :param OutputCellsTruthKey: Override StoreGate key for truth cells (e.g. 'TruthCells').
     :param OutputHitsKey: Override StoreGate key for hits.
     :param OutputEventKey: Override StoreGate key for events.
     :param OutputTruthKey: Override StoreGate key for truth particles.
@@ -48,6 +50,7 @@ def RootStreamReaderCfg(
         InputFile=InputFile,
         TreeName=TreeName,
         OutputCellsKey=OutputCellsKey,
+        OutputCellsTruthKey=OutputCellsTruthKey,
         OutputHitsKey=OutputHitsKey,
         OutputEventKey=OutputEventKey,
         OutputTruthKey=OutputTruthKey,
@@ -101,6 +104,7 @@ def RootStreamESDReaderCfg(
         InputFile=InputFile,
         TreeName=TreeName,
         OutputCellsKey=OutputCellsKey,
+        OutputCellsTruthKey=OutputCellsTruthKey,
         OutputEventKey=OutputEventKey,
         OutputTruthKey=OutputTruthKey,
         OutputSeedsKey=OutputSeedsKey,
