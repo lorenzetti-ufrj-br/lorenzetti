@@ -12,7 +12,12 @@ add_library(GeoV1 OBJECT ${SOURCES} GeoV1Dict.cxx)
 install(FILES ${HEADERS} DESTINATION geometry/GALTIC)
 
 gaugi_install_python_modules( ${CMAKE_CURRENT_SOURCE_DIR}/python GALTIC)
-gaugi_download( galtic_v1_geometry.json  geometry/GALTIC/galtic_v1_geometry.json )
-gaugi_download( galtic_v2_geometry.json  geometry/GALTIC/galtic_v2_geometry.json )
-gaugi_download( pulseLar.dat             calorimeter/pulses/pulseLar.dat )
-gaugi_download( pulseTile.dat            calorimeter/pulses/pulseTile.dat )
+
+# Copy local lightweight geometry & pulse assets into build/data/GALTIC (gaugi_download reserved for heavy binaries)
+file(COPY
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/galtic_v1_geometry.json
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/galtic_v2_geometry.json
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/pulse_lar.dat
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/pulse_tile.dat
+  DESTINATION ${CMAKE_BINARY_DIR}/data/GALTIC
+)

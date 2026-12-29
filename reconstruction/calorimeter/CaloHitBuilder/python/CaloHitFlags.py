@@ -81,7 +81,7 @@ class FreeRunningFlags(JobFlags):
     # Path to EMEC electric field map file (ec.fieldzv03)
     EmecFieldMap: str = ""
 
-    # Path to EMEC high-voltage map file (HVEMECMap_v02.dat)
+    # Path to EMEC high-voltage map file (hv_emec_map_v02.dat)
     EmecHVMap: str = ""
 
     @classmethod
@@ -100,11 +100,11 @@ class FreeRunningFlags(JobFlags):
         is_atlas = DetectorType.fromstring(Detector) == DetectorType.ATLAS
         data_dir = cls.get_data_dir()
         if not cls.EmecTables:
-            cls.EmecTables = os.path.join(data_dir, "EmecTables-ATLAS-P2-RUN4-01-01-00.csv") if data_dir else ""
+            cls.EmecTables = os.path.join(data_dir, "emec_tables_atlas_p2_run4_01_01_00.csv") if data_dir else ""
         if not cls.EmecFieldMap:
             cls.EmecFieldMap = os.path.join(data_dir, "ec.fieldzv03") if data_dir else ""
         if not cls.EmecHVMap:
-            cls.EmecHVMap = os.path.join(data_dir, "HVEMECMap_v02.dat") if data_dir else ""
+            cls.EmecHVMap = os.path.join(data_dir, "hv_emec_map_v02.dat") if data_dir else ""
 
         if cls.Enable and is_atlas:
             from G4Kernel import G4Flags

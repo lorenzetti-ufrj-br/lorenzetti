@@ -11,7 +11,7 @@ from ATLAS.detectors.AtlasRun4 import ATLAS_ENDCAP_SIM_SHIFT
 _data_dir = os.environ.get('LORENZETTI_GEOMETRY_V2_DATA_DIR') or os.environ.get('LORENZETTI_GEOMETRY_DATA_DIR') or os.path.join(os.path.dirname(__file__), '..', 'data')
 kw = dict( UseSolenoidField=True, TileAtlasGeometry=True, TileAtlasCells=True, AtlasMaterialInFront=True, TileAtlasItc=True,
            AtlasEmb=True, AtlasEmbCells=True, AtlasHec=True, AtlasEmec=True, AtlasFcal=True, AtlasFcalCells=True,
-           AtlasFcalElectrodes=os.path.join( _data_dir, 'LArFCalElectrodes-06.csv' ),
+           AtlasFcalElectrodes=os.path.join( _data_dir, 'lar_fcal_electrodes_06.csv' ),
            AtlasFcalFrozenShowers=True, AtlasG4=True, TileAtlasGap=True, AtlasEndcapCryostat=True, AtlasBarrelCryostat=True )
 nominal = DetectorConstruction( "ATLAS", **kw )
 run4    = DetectorConstruction( "ATLAS", **kw, AtlasRun4=True, AtlasRun4Geometry=sys.argv[1], AtlasFieldMap=sys.argv[2] )

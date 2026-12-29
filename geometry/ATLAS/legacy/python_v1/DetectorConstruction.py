@@ -204,7 +204,7 @@ class AtlasDetectorConstruction( Cpp ):
     # Simulation only.
     # With AtlasFcalCells (needs AtlasFcal) the modules are built as in ATLAS, a tube of absorber with one liquid argon gap per
     # electrode and the cable troughs, the electrodes read from the CSV file AtlasFcalElectrodes (the table LArFCalElectrodes
-    # of the ATLAS geometry database, geometry/data/LArFCalElectrodes-06.csv; F41 conserto 22).
+    # of the ATLAS geometry database, geometry/data/lar_fcal_electrodes_06.csv; F41 conserto 22).
     if AtlasFcalCells and not AtlasFcal:
       raise ValueError("AtlasFcalCells needs AtlasFcal.")
     if AtlasFcal:
@@ -218,8 +218,8 @@ class AtlasDetectorConstruction( Cpp ):
                                os.environ.get('LORENZETTI_GEOMETRY_V2_DATA_DIR'),
                                os.environ.get('LORENZETTI_GEOMETRY_DATA_DIR'),
                                _local_v2_data):
-          if _candidate_dir and os.path.exists(os.path.join(_candidate_dir, 'LArFCalElectrodes-06.csv')):
-            AtlasFcalElectrodes = os.path.join(_candidate_dir, 'LArFCalElectrodes-06.csv')
+          if _candidate_dir and os.path.exists(os.path.join(_candidate_dir, 'lar_fcal_electrodes_06.csv')):
+            AtlasFcalElectrodes = os.path.join(_candidate_dir, 'lar_fcal_electrodes_06.csv')
             break
         if not AtlasFcalElectrodes:
           raise ValueError("AtlasFcalCells needs the file of the FCal electrodes (AtlasFcalElectrodes).")

@@ -150,7 +150,7 @@ def getLArBarrelCfg(atlas_emb=False, atlas_emb_cells=False):
                           CollectionKey   = "Collection_PSB", # collection key
                           Detector        = Detector.TTEM, # detector type
                           Sampling        = CaloSampling.PSB, # sampling type
-                          Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                          Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                           Noise           = 90*MeV, # electronic noise
                           Samples         = 5, # how many samples
                           OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -161,7 +161,7 @@ def getLArBarrelCfg(atlas_emb=False, atlas_emb_cells=False):
                           CollectionKey   = "Collection_EMB1", # collection key
                           Detector        = Detector.TTEM, # detector type
                           Sampling        = CaloSampling.EMB1, # sampling type
-                          Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                          Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                           Noise           = 26*MeV, # electronic noise
                           Samples         = 5, # how many samples
                           OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -172,7 +172,7 @@ def getLArBarrelCfg(atlas_emb=False, atlas_emb_cells=False):
                           CollectionKey   = "Collection_EMB2", # collection key
                           Detector        = Detector.TTEM, # detector type
                           Sampling        = CaloSampling.EMB2, # sampling type
-                          Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                          Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                           Noise           = 60*MeV, # electronic noise
                           Samples         = 5, # how many samples
                           OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -183,7 +183,7 @@ def getLArBarrelCfg(atlas_emb=False, atlas_emb_cells=False):
                           CollectionKey   = "Collection_EMB3", # collection key
                           Detector        = Detector.TTEM, # detector type
                           Sampling        = CaloSampling.EMB3, # sampling type
-                          Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                          Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                           Noise           = 40*MeV, # electronic noise
                           Samples         = 5, # how many samples
                           OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -371,7 +371,7 @@ def _getAtlasEmbCellsCfg():
                                   CollectionKey   = f"Collection_EMB{s}_{region}" + side_name,
                                   Detector        = Detector.TTEM,
                                   Sampling        = sampling_enum[s],
-                                  Shaper          = basepath + "/pulseLar.dat",
+                                  Shaper          = basepath + "/pulse_lar.dat",
                                   Noise           = noise[s],
                                   Samples         = 5,
                                   OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353],
@@ -489,7 +489,7 @@ def _presamplerCalorimeter(pv, sign, side_name, sampling, eta0, ncells, emb_mode
                         CollectionKey   = f"Collection_{key}_0" + side_name,
                         Detector        = Detector.TTEM,
                         Sampling        = sampling,
-                        Shaper          = basepath + "/pulseLar.dat",
+                        Shaper          = basepath + "/pulse_lar.dat",
                         Noise           = noise,
                         Samples         = 5,
                         OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353],

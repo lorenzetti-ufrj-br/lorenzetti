@@ -34,7 +34,7 @@ Both versions coexist side-by-side in C++ and Python to allow seamless gradual m
 
 3. **Forward Calorimeter (FCal) with Realistic Electrodes**:
    - Constructs high-granularity cylindrical modules (FCal1, FCal2, FCal3).
-   - Reads cathode/anode electrode positions directly from `data/LArFCalElectrodes-06.csv`.
+   - Reads cathode/anode electrode positions directly from `data/lar_fcal_electrodes_06.csv`.
 
 4. **Frozen Showers Fast Simulation (`FCalFrozenShowerModel`)**:
    - Replaces computationally intensive Geant4 shower development in dense tungsten/copper forward absorbers with pre-simulated shower parameterizations.
@@ -100,9 +100,9 @@ geometry/ATLAS/
 │       └── DetectorConstruction.py        # v2 Python orchestrator calling ATLAS::DetectorConstruction_v2
 ├── data/                                  # Calibration, geometry JSON and electrode data
 │   ├── atlas_geometry.json                # Canonical declarative geometry specification (v2)
-│   ├── EmecTables-ATLAS-P2-RUN4-01-01-00.csv
-│   ├── HVEMECMap_v02.dat
-│   ├── LArFCalElectrodes-06.csv
+│   ├── emec_tables_atlas_p2_run4_01_01_00.csv
+│   ├── hv_emec_map_v02.dat
+│   ├── lar_fcal_electrodes_06.csv
 │   └── LArG4ShowerLibData/MC23_v1/
 └── scripts/                               # Geometry dump, generation & inspection scripts
     ├── generate_atlas_geometry.py         # Script generating data/atlas_geometry.json
@@ -154,7 +154,7 @@ emb1 = (
     .z_length(6330.0)
     .accordion(lead_th=1.53, lar_gap=4.5, n_layers=14)
     .granularity(d_eta=0.003125, d_phi=0.02454)
-    .electronics(noise_mev=40.0, pulse_file="pulseLar.dat")
+    .electronics(noise_mev=40.0, pulse_file="pulse_lar.dat")
     .build()
 )
 

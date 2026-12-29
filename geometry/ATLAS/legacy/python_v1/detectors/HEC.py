@@ -71,7 +71,7 @@ def getHECCfg(left_side=False, atlas_hec=False):
                               CollectionKey = "Collection_HEC1_0" + side_name, # collection key
                               Detector        = Detector.TTHEC, # detector type
                               Sampling        = CaloSampling.HEC1, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 250*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -82,7 +82,7 @@ def getHECCfg(left_side=False, atlas_hec=False):
                               CollectionKey = "Collection_HEC1_1"+ side_name, # collection key
                               Detector        = Detector.TTHEC, # detector type
                               Sampling        = CaloSampling.HEC1, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 250*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -125,7 +125,7 @@ def getHECCfg(left_side=False, atlas_hec=False):
                               CollectionKey = "Collection_HEC2_0" + side_name, # collection key
                               Detector        = Detector.TTHEC, # detector type
                               Sampling        = CaloSampling.HEC2, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 400*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -136,7 +136,7 @@ def getHECCfg(left_side=False, atlas_hec=False):
                               CollectionKey = "Collection_HEC2_1"+ side_name, # collection key
                               Detector        = Detector.TTHEC, # detector type
                               Sampling        = CaloSampling.HEC2, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 400*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -180,7 +180,7 @@ def getHECCfg(left_side=False, atlas_hec=False):
                               CollectionKey = "Collection_HEC3_0" + side_name, # collection key
                               Detector        = Detector.TTHEC, # detector type
                               Sampling        = CaloSampling.HEC3, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 250*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -191,7 +191,7 @@ def getHECCfg(left_side=False, atlas_hec=False):
                               CollectionKey = "Collection_HEC3_1"+ side_name, # collection key
                               Detector        = Detector.TTHEC, # detector type
                               Sampling        = CaloSampling.HEC3, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 250*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -446,7 +446,7 @@ def _getAtlasHecCfg(left_side=False):
                               CollectionKey   = f"Collection_HEC{s}_{region}" + side_name,
                               Detector        = Detector.TTHEC,
                               Sampling        = sampling_enum[s],
-                              Shaper          = basepath + "/pulseLar.dat",
+                              Shaper          = basepath + "/pulse_lar.dat",
                               Noise           = noise[s],
                               Samples         = 5,
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353],

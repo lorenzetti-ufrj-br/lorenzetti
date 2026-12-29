@@ -64,7 +64,7 @@ class TestGalticGeometry(unittest.TestCase):
             .granularity(DeltaEta=0.003125, DeltaPhi=0.02454)
             .electronics(
                 Noise=40.0,
-                ShaperFile="pulseLar.dat",
+                ShaperFile="pulse_lar.dat",
                 NSamples=5,
                 BunchIdStart=-21,
                 BunchIdEnd=3,
@@ -103,7 +103,7 @@ class TestGalticGeometry(unittest.TestCase):
                 .segmentation(NofLayers=2, AbsorberThickness=128.0, GapThickness=32.0)
                 .electronics(
                     Noise=25.0,
-                    ShaperFile="pulseTile.dat",
+                    ShaperFile="pulse_tile.dat",
                     NSamples=7,
                     BunchIdStart=-6,
                     BunchIdEnd=4,
@@ -122,7 +122,7 @@ class TestGalticGeometry(unittest.TestCase):
             .granularity(DeltaEta=0.1, DeltaPhi=0.1)
             .electronics(
                 Noise=25.0,
-                ShaperFile="pulseTile.dat",
+                ShaperFile="pulse_tile.dat",
                 NSamples=7,
                 BunchIdStart=-6,
                 BunchIdEnd=4,
@@ -145,7 +145,7 @@ class TestGalticGeometry(unittest.TestCase):
             .granularity(DeltaEta=0.1, DeltaPhi=0.1)
             .electronics(
                 Noise=100.0,
-                ShaperFile="pulseLar.dat",
+                ShaperFile="pulse_lar.dat",
                 NSamples=5,
                 BunchIdStart=-21,
                 BunchIdEnd=3,

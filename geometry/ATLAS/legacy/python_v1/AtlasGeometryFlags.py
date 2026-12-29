@@ -142,7 +142,7 @@ class AtlasGeometryFlags(JobFlags):
             if not cls.AtlasFcalElectrodes:
                 cls.AtlasFcalElectrodes = os.environ.get(
                     "LORENZETTI_FCAL_ELECTRODES",
-                    os.path.join(data_dir, "LArFCalElectrodes-06.csv") if data_dir else "",
+                    os.path.join(data_dir, "lar_fcal_electrodes_06.csv") if data_dir else "",
                 )
 
     @classmethod

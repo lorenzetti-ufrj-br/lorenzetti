@@ -21,55 +21,108 @@ from matplotlib.gridspec import GridSpec
 from rich.console import Console
 from rich.table import Table
 
-# (variable_key, display_label, (xmin, xmax, nbins), tol_sigma, max_ks)
-PHYSVAL_SPECS: List[Tuple[str, str, Tuple[float, float, int], float, float]] = [
-    ("et", r"$E_T\ [\mathrm{GeV}]$", (0.0, 100.0, 20), 4.0, 0.35),
-    ("reta", r"$R_\eta$", (0.5, 1.05, 22), 4.0, 0.35),
-    ("rphi", r"$R_\phi$", (0.5, 1.05, 22), 4.0, 0.35),
-    ("rhad", r"$R_{\mathrm{had}}$", (-0.1, 0.4, 20), 4.0, 0.35),
-    ("eratio", r"$E_{\mathrm{ratio}}$", (0.0, 1.05, 21), 4.0, 0.35),
-    ("weta2", r"$w_{\eta 2}$", (0.0, 0.03, 20), 4.0, 0.35),
-    ("f1", r"$f_1$", (0.0, 0.8, 20), 4.0, 0.35),
-    ("f3", r"$f_3$", (0.0, 0.25, 20), 4.0, 0.35),
+# (variable_key, display_label, monitoring_subpath, (xmin, xmax, nbins), tol_sigma, max_ks)
+PHYSVAL_SPECS: List[Tuple[str, str, str, Tuple[float, float, int], float, float]] = [
+    ("et", r"$E_T\ [\mathrm{GeV}]$", "Kinematics/cl_et", (0.0, 100.0, 20), 4.0, 0.35),
+    ("eta", r"$\eta$", "Kinematics/cl_eta", (-3.5, 3.5, 28), 4.0, 0.35),
+    ("phi", r"$\phi\ [\mathrm{rad}]$", "Kinematics/cl_phi", (-3.2, 3.2, 32), 4.0, 0.35),
+    ("reta", r"$R_\eta$", "ShowerShapes/reta", (0.5, 1.05, 22), 4.0, 0.35),
+    ("rphi", r"$R_\phi$", "ShowerShapes/rphi", (0.5, 1.05, 22), 4.0, 0.35),
+    ("rhad", r"$R_{\mathrm{had}}$", "ShowerShapes/rhad", (-0.1, 0.4, 20), 4.0, 0.35),
+    ("eratio", r"$E_{\mathrm{ratio}}$", "ShowerShapes/eratio", (0.0, 1.05, 21), 4.0, 0.35),
+    ("weta2", r"$w_{\eta 2}$", "ShowerShapes/weta2", (0.0, 0.03, 20), 4.0, 0.35),
+    ("f1", r"$f_1$", "ShowerShapes/f1", (0.0, 0.8, 20), 4.0, 0.35),
+    ("f3", r"$f_3$", "ShowerShapes/f3", (0.0, 0.25, 20), 4.0, 0.35),
 ]
 
 
-def _extract_aod_variables(aod_path: Path) -> Dict[str, np.ndarray]:
-    """Extract CaloCluster physics distributions from Zee.AOD.root."""
+def _th1_to_summary(h: Any) -> Dict[str, Any]:
+    """Serialize a ROOT TH1 histogram into a compact JSON-friendly bin summary."""
+    nbins = int(h.GetNbinsX())
+    edges = [round(float(h.GetXaxis().GetBinLowEdge(i)), 6) for i in range(1, nbins + 1)]
+    edges.append(round(float(h.GetXaxis().GetBinUpEdge(nbins)), 6))
+    counts = [int(round(float(h.GetBinContent(i)))) for i in range(1, nbins + 1)]
+    return {
+        "count": int(round(float(h.GetEntries()))),
+        "mean": round(float(h.GetMean()), 6),
+        "std": round(float(h.GetStdDev()), 6),
+        "underflow": int(round(float(h.GetBinContent(0)))),
+        "overflow": int(round(float(h.GetBinContent(nbins + 1)))),
+        "bin_edges": edges,
+        "bin_counts": counts,
+    }
+
+
+def _find_monitoring_th1(tfile: Any, subpath: str) -> Any:
+    """Look up an EgammaMonitoring TH1F in a ROOT TFile under common directory prefixes."""
+    for prefix in ("Expert-Monitoring/", "EgammaMonitoring/", ""):
+        obj = tfile.Get(f"{prefix}{subpath}")
+        if obj and obj.InheritsFrom("TH1"):
+            return obj
+    return None
+
+
+def _extract_root_histograms(
+    aod_path: Path,
+    monitoring_path: Path | None = None,
+) -> Tuple[Dict[str, Dict[str, Any]], str]:
+    """
+    Build PhysVal bin summaries using ROOT TH1 histograms.
+
+    Prefers pre-booked C++ EgammaMonitoring TH1F histograms (from monitoring_path or
+    embedded inside aod_path). Falls back to filling ROOT.TH1D directly from
+    CollectionTree if monitoring histograms are absent.
+    """
     import ROOT
     import GaugiKernel  # noqa: F401 - ensures liblorenzetti ROOT dictionaries are loaded
 
-    data: Dict[str, List[float]] = {spec[0]: [] for spec in PHYSVAL_SPECS}
-    f = ROOT.TFile.Open(str(aod_path), "READ")
-    assert f and not f.IsZombie(), f"Cannot open AOD file: {aod_path}"
-    try:
-        tree = f.Get("CollectionTree")
-        assert tree is not None, f"Missing CollectionTree in {aod_path}"
-        for i in range(tree.GetEntries()):
-            tree.GetEntry(i)
-            for cl in getattr(tree, "CaloClusterContainer_Clusters", []):
-                for key, _, _, _, _ in PHYSVAL_SPECS:
-                    val = float(getattr(cl, key, float("nan")))
-                    if key == "et":
-                        val /= 1000.0  # MeV -> GeV
-                    if math.isfinite(val):
-                        data[key].append(val)
-    finally:
-        f.Close()
-    return {k: np.asarray(v, dtype=float) for k, v in data.items()}
+    ROOT.TH1.AddDirectory(False)
+    summaries: Dict[str, Dict[str, Any]] = {}
+    source = "EgammaMonitoring"
 
+    # 1. Try EgammaMonitoring TH1F histograms first (standalone file or embedded in AOD)
+    for candidate in ([monitoring_path] if monitoring_path and monitoring_path.is_file() else []) + [aod_path]:
+        f_mon = ROOT.TFile.Open(str(candidate), "READ")
+        if not f_mon or f_mon.IsZombie():
+            continue
+        try:
+            for key, _, subpath, _, _, _ in PHYSVAL_SPECS:
+                if key in summaries:
+                    continue
+                h = _find_monitoring_th1(f_mon, subpath)
+                if h is not None and h.GetEntries() > 0:
+                    summaries[key] = _th1_to_summary(h)
+        finally:
+            f_mon.Close()
 
-def _summarize_variable(arr: np.ndarray, xmin: float, xmax: float, nbins: int) -> Dict[str, Any]:
-    """Compute compact summary statistics and binned histogram counts."""
-    counts, edges = np.histogram(arr, bins=nbins, range=(xmin, xmax))
-    return {
-        "count": int(arr.size),
-        "mean": round(float(np.mean(arr)), 6) if arr.size else 0.0,
-        "std": round(float(np.std(arr)), 6) if arr.size else 0.0,
-        "p50": round(float(np.median(arr)), 6) if arr.size else 0.0,
-        "bin_edges": [round(float(x), 6) for x in edges],
-        "bin_counts": [int(c) for c in counts],
-    }
+    # 2. Fallback: fill ROOT.TH1D directly from AOD CollectionTree for any missing variable
+    missing = [spec for spec in PHYSVAL_SPECS if spec[0] not in summaries]
+    if missing:
+        source = "ROOT.TH1D (AOD)" if not summaries else "EgammaMonitoring+ROOT.TH1D"
+        hists = {
+            key: ROOT.TH1D(f"physval_{key}", key, nbins, xmin, xmax)
+            for key, _, _, (xmin, xmax, nbins), _, _ in missing
+        }
+        f_aod = ROOT.TFile.Open(str(aod_path), "READ")
+        assert f_aod and not f_aod.IsZombie(), f"Cannot open AOD file: {aod_path}"
+        try:
+            tree = f_aod.Get("CollectionTree")
+            assert tree is not None, f"Missing CollectionTree in {aod_path}"
+            for i in range(tree.GetEntries()):
+                tree.GetEntry(i)
+                for cl in getattr(tree, "CaloClusterContainer_Clusters", []):
+                    for key, _, _, _, _, _ in missing:
+                        val = float(getattr(cl, key, float("nan")))
+                        if key == "et":
+                            val /= 1000.0  # MeV -> GeV
+                        if math.isfinite(val):
+                            hists[key].Fill(val)
+        finally:
+            f_aod.Close()
+        for key, h in hists.items():
+            summaries[key] = _th1_to_summary(h)
+
+    return summaries, source
 
 
 def _ks_distance_binned(c_ref: np.ndarray, c_cur: np.ndarray) -> float:
@@ -78,8 +131,17 @@ def _ks_distance_binned(c_ref: np.ndarray, c_cur: np.ndarray) -> float:
     s_cur = float(np.sum(c_cur))
     if s_ref <= 0.0 or s_cur <= 0.0:
         return 0.0
-    cdf_ref = np.cumsum(c_ref) / s_ref
-    cdf_cur = np.cumsum(c_cur) / s_cur
+    if c_ref.size == c_cur.size:
+        cdf_ref = np.cumsum(c_ref) / s_ref
+        cdf_cur = np.cumsum(c_cur) / s_cur
+        return float(np.max(np.abs(cdf_ref - cdf_cur)))
+    # Resample CDFs onto a common grid when reference and current have different bin counts
+    n_grid = max(c_ref.size, c_cur.size)
+    x_ref = np.linspace(0.0, 1.0, c_ref.size)
+    x_cur = np.linspace(0.0, 1.0, c_cur.size)
+    x_common = np.linspace(0.0, 1.0, n_grid)
+    cdf_ref = np.interp(x_common, x_ref, np.cumsum(c_ref) / s_ref)
+    cdf_cur = np.interp(x_common, x_cur, np.cumsum(c_cur) / s_cur)
     return float(np.max(np.abs(cdf_ref - cdf_cur)))
 
 
@@ -150,15 +212,15 @@ def _build_pdf_report(
                 ax_bot = fig.add_subplot(inner[1], sharex=ax_top)
 
                 edges = np.asarray(r["edges"], dtype=float)
+                ref_edges = np.asarray(r.get("ref_edges", r["edges"]), dtype=float)
                 centers = 0.5 * (edges[:-1] + edges[1:])
-                widths = edges[1:] - edges[:-1]
                 c_ref = np.asarray(r["ref_counts"], dtype=float)
                 c_cur = np.asarray(r["cur_counts"], dtype=float)
                 err_cur = np.sqrt(np.maximum(c_cur, 0.0))
 
                 # Reference (black line) and New (blue line) — unfilled step histograms
                 ax_top.stairs(
-                    c_ref, edges, color="black", linewidth=1.6, fill=False, label="Reference",
+                    c_ref, ref_edges, color="black", linewidth=1.6, fill=False, label="Reference",
                 )
                 ax_top.stairs(
                     c_cur, edges, color="#0d6efd", linewidth=1.6, fill=False, label="New",
@@ -179,10 +241,11 @@ def _build_pdf_report(
                 )
 
                 # Ratio subplot (New / Reference)
-                with np.errstate(divide="ignore", invalid="ignore"):
-                    ratio = np.where(c_ref > 0, c_cur / c_ref, np.nan)
+                if c_ref.size == c_cur.size:
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        ratio = np.where(c_ref > 0, c_cur / c_ref, np.nan)
+                    ax_bot.plot(centers, ratio, "o", color="#0d6efd", markersize=3.2)
                 ax_bot.axhline(1.0, color="black", linestyle="--", linewidth=0.9)
-                ax_bot.plot(centers, ratio, "o", color="#0d6efd", markersize=3.2)
                 ax_bot.set_ylim(0.5, 1.5)
                 ax_bot.set_ylabel("New/Ref", fontsize=8)
                 ax_bot.set_xlabel(r["label"], fontsize=9)
@@ -201,22 +264,20 @@ def run_physval(
     version: int,
     seed: int,
     nov: int,
+    monitoring_path: Path | None = None,
     update_ref: bool = False,
     review_ref: bool = False,
 ) -> None:
-    """Compare AOD physics distributions against reference JSON and always emit PDF report."""
+    """Compare ROOT TH1 physics distributions (EgammaMonitoring / AOD) against reference JSON and emit PDF report."""
     console = Console()
-    extracted = _extract_aod_variables(aod_path)
-    current_vars = {
-        key: _summarize_variable(extracted[key], xmin, xmax, nbins)
-        for key, _, (xmin, xmax, nbins), _, _ in PHYSVAL_SPECS
-    }
+    current_vars, hist_source = _extract_root_histograms(aod_path, monitoring_path=monitoring_path)
     current_doc = {
         "metadata": {
             "detector": detector,
             "version": version,
             "seed": seed,
             "nov": nov,
+            "histogram_source": hist_source,
             "updated_at": datetime.now().isoformat(timespec="seconds"),
         },
         "variables": current_vars,
@@ -232,7 +293,7 @@ def run_physval(
 
     results: List[Dict[str, Any]] = []
     any_fail = False
-    for key, label, (xmin, xmax, nbins), tol_sigma, max_ks in PHYSVAL_SPECS:
+    for key, label, _, _, tol_sigma, max_ks in PHYSVAL_SPECS:
         cur = current_vars[key]
         ref = ref_vars.get(key, cur)
         n_eff = max(1, cur["count"])
@@ -260,6 +321,7 @@ def run_physval(
                 "ks": ks,
                 "status": status,
                 "edges": cur["bin_edges"],
+                "ref_edges": ref.get("bin_edges", cur["bin_edges"]),
                 "ref_counts": ref["bin_counts"],
                 "cur_counts": cur["bin_counts"],
             }

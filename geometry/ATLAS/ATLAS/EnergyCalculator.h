@@ -39,7 +39,7 @@ namespace LArG4 {
       /// EnergyCorrection = 8, EMECHVEnable = false, EMECGapPower = 1.4, EMECEsr = 0.2 mm, EMECHVMap = "v02",
       /// EMECChMap = "v03", BirksLaw = true and Birksk = 0.05832 (the defaults of the Athena properties).
       /// fieldMapFile and hvMapFile are the files that PathResolver finds in Athena (LArG4EC/ec.fieldzv03 and
-      /// LArG4EC/HVEMECMap_v02.dat of ATLASCALDATA).
+      /// LArG4EC/hv_emec_map_v02.dat of ATLASCALDATA).
       EnergyCalculator(const EMECData &emecData, LArG4::LArWheelCalculator_t solidtype, int zside,
                        const std::string &fieldMapFile, const std::string &hvMapFile);
       ~EnergyCalculator();

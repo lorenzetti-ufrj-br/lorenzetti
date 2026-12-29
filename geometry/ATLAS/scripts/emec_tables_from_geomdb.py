@@ -11,7 +11,7 @@ The geometry of the reference sample, ATLAS-P2-RUN4-01-01-00, is in DBRelease 30
 
     python3 emec_tables_from_geomdb.py \\
         --db /cvmfs/atlas.cern.ch/repo/sw/database/DBRelease/300.0.8/geomDB/geomDB_sqlite \\
-        --geometry ATLAS-P2-RUN4-01-01-00 -o EmecTables-ATLAS-P2-RUN4-01-01-00.csv
+        --geometry ATLAS-P2-RUN4-01-01-00 -o emec_tables_atlas_p2_run4_01_01_00.csv
 
 Each line is: table, tag, row index (order of the database), column, value as stored.
 """

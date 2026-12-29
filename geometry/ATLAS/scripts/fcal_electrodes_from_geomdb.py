@@ -5,7 +5,7 @@ read by simu_trf.py --atlas-fcal-cells (geometry/python/v1/FCAL.py; F41 conserto
 
 The ATLAS simulation reads this table from the geometry database when it builds the FCal (Athena, LArCalorimeter/LArGeoModel/
 LArGeoFcal/src/FCALConstruction.cxx) and takes the cell of a deposit from it (FCAL_ChannelMap). The table of the Run 3 geometry is
-in geometry/data/LArFCalElectrodes-06.csv; this script writes it, or the table of another geometry tag, from the SQLite copy of the
+in geometry/data/lar_fcal_electrodes_06.csv; this script writes it, or the table of another geometry tag, from the SQLite copy of the
 database release in CVMFS (for instance on lxplus):
 
     python3 fcal_electrodes_from_geomdb.py \\

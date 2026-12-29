@@ -347,7 +347,7 @@ def getTileBarrelCfg(atlas_geometry=False, atlas_cells=False):
                                 CollectionKey   = "Collection_TileCal1", # collection key
                                 Detector        = Detector.TILE, # detector type
                                 Sampling        = CaloSampling.TileCal1, # sampling type
-                                Shaper          = basepath + "/pulseTile.dat", # pulse shaper
+                                Shaper          = basepath + "/pulse_tile.dat", # pulse shaper
                                 Noise           = 20*MeV, # electronic noise
                                 Samples         = 7, # how many samples
                                 OFWeightsEnergy = [-0.3781,   -0.3572,    0.1808,    0.8125,   0.2767,    -0.2056,    -0.3292], # optimal filter parameters
@@ -359,7 +359,7 @@ def getTileBarrelCfg(atlas_geometry=False, atlas_cells=False):
                                 CollectionKey = "Collection_TileCal2", # collection key
                                 Detector      = Detector.TILE, # detector type
                                 Sampling      = CaloSampling.TileCal2, # sampling type
-                                Shaper        = basepath + "/pulseTile.dat", # pulse shaper
+                                Shaper        = basepath + "/pulse_tile.dat", # pulse shaper
                                 Noise         = 20*MeV, # electronic noise
                                 Samples       = 7, # how many samples
                                 OFWeightsEnergy = [-0.3781,   -0.3572,    0.1808,    0.8125,   0.2767,    -0.2056,    -0.3292], # optimal filter parameters
@@ -371,7 +371,7 @@ def getTileBarrelCfg(atlas_geometry=False, atlas_cells=False):
                                 CollectionKey = "Collection_TileCal3", # collection key
                                 Detector      = Detector.TILE, # detector type
                                 Sampling      = CaloSampling.TileCal3, # sampling type
-                                Shaper        = basepath + "/pulseTile.dat", # pulse shaper
+                                Shaper        = basepath + "/pulse_tile.dat", # pulse shaper
                                 Noise         = 20*MeV, # electronic noise
                                 Samples       = 7, # how many samples
                                 OFWeightsEnergy = [-0.3781,   -0.3572,    0.1808,    0.8125,   0.2767,    -0.2056,    -0.3292], # optimal filter parameters
@@ -484,7 +484,7 @@ def getTileExtendedCfg(left_side=False, atlas_geometry=False, atlas_cells=False,
                                    CollectionKey   = "Collection_TileExt1_"+side_name, # collection key
                                    Detector        = Detector.TILE, # detector type
                                    Sampling        = CaloSampling.TileExt1, # sampling type
-                                   Shaper          = basepath + "/pulseTile.dat", # pulse shaper
+                                   Shaper          = basepath + "/pulse_tile.dat", # pulse shaper
                                    Noise           = 20*MeV, # electronic noise
                                    Samples         = 7, # how many samples
                                    OFWeightsEnergy = [-0.3781,   -0.3572,    0.1808,    0.8125,   0.2767,    -0.2056,    -0.3292], # optimal filter parameters
@@ -496,7 +496,7 @@ def getTileExtendedCfg(left_side=False, atlas_geometry=False, atlas_cells=False,
                                    CollectionKey   = "Collection_TileExt2_"+side_name, # collection key
                                    Detector        = Detector.TILE, # detector type
                                    Sampling        = CaloSampling.TileExt2, # sampling type
-                                   Shaper          = basepath + "/pulseTile.dat", # pulse shaper
+                                   Shaper          = basepath + "/pulse_tile.dat", # pulse shaper
                                    Noise           = 20*MeV, # electronic noise
                                    Samples         = 7, # how many samples
                                    OFWeightsEnergy = [-0.3781,   -0.3572,    0.1808,    0.8125,   0.2767,    -0.2056,    -0.3292], # optimal filter parameters
@@ -508,7 +508,7 @@ def getTileExtendedCfg(left_side=False, atlas_geometry=False, atlas_cells=False,
                                    CollectionKey   = "Collection_TileExt3_"+side_name, # collection key
                                    Detector        = Detector.TILE, # detector type
                                    Sampling        = CaloSampling.TileExt3, # sampling type
-                                   Shaper          = basepath + "/pulseTile.dat", # pulse shaper
+                                   Shaper          = basepath + "/pulse_tile.dat", # pulse shaper
                                    Noise           = 20*MeV, # electronic noise
                                    Samples         = 7, # how many samples
                                    OFWeightsEnergy = [-0.3781,   -0.3572,    0.1808,    0.8125,   0.2767,    -0.2056,    -0.3292], # optimal filter parameters
@@ -594,7 +594,7 @@ def getAtlasTileGapCfg(left_side=False):
         sv.EtaBins = [round(eta - deta/2, 5), round(eta + deta/2, 5)]; sv.EtaMin = sv.EtaBins[0]; sv.EtaMax = sv.EtaBins[-1]
         sv.Readout.EtaBins = list(sv.EtaBins)
         return Calorimeter( sv, -6, 4, -3, CollectionKey = key + "_" + side_name, Detector = Detector.TILE, Sampling = sampling,
-                            Shaper = basepath + "/pulseTile.dat", Noise = 20*MeV, Samples = 7,
+                            Shaper = basepath + "/pulse_tile.dat", Noise = 20*MeV, Samples = 7,
                             OFWeightsEnergy = [-0.3781, -0.3572, 0.1808, 0.8125, 0.2767, -0.2056, -0.3292],
                             OFWeightsTime   = [0.197277, -2.336666, -18.474749, -0.247639, 14.832119, 4.627806, 1.401852] )
     # D4: 17 periods; ATLAS U-shape of the long barrel, BC layer (tile rows 4-5); absent in EBA15 / EBC18 (energy to D5)

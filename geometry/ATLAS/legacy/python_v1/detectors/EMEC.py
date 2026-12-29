@@ -66,7 +66,7 @@ def getLArEMECCfg(left_side=False, atlas_emec=False):
                         CollectionKey   = "Collection_PSE_"+ side_name, # collection key
                         Detector        = Detector.TTEM, # detector type
                         Sampling        = CaloSampling.PSE, # sampling type
-                        Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                        Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                         Noise           = 26*MeV, # electronic noise
                         Samples         = 5, # how many samples
                         OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -108,7 +108,7 @@ def getLArEMECCfg(left_side=False, atlas_emec=False):
                               CollectionKey   = "Collection_EMEC1_0" + side_name, # collection key
                               Detector        = Detector.TTEM, # detector type
                               Sampling        = CaloSampling.EMEC1, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 26*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -119,7 +119,7 @@ def getLArEMECCfg(left_side=False, atlas_emec=False):
                               CollectionKey   = "Collection_EMEC1_1"+ side_name, # collection key
                               Detector        = Detector.TTEM, # detector type
                               Sampling        = CaloSampling.EMEC1, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 26*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -130,7 +130,7 @@ def getLArEMECCfg(left_side=False, atlas_emec=False):
                               CollectionKey   = "Collection_EMEC1_2"+ side_name, # collection key
                               Detector        = Detector.TTEM, # detector type
                               Sampling        = CaloSampling.EMEC1, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 26*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -141,7 +141,7 @@ def getLArEMECCfg(left_side=False, atlas_emec=False):
                               CollectionKey   = "Collection_EMEC1_3"+ side_name, # collection key
                               Detector        = Detector.TTEM, # detector type
                               Sampling        = CaloSampling.EMEC1, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 26*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -177,7 +177,7 @@ def getLArEMECCfg(left_side=False, atlas_emec=False):
                               CollectionKey   = "Collection_EMEC2_0" + side_name, # collection key
                               Detector        = Detector.TTEM, # detector type
                               Sampling        = CaloSampling.EMEC2, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 60*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -188,7 +188,7 @@ def getLArEMECCfg(left_side=False, atlas_emec=False):
                               CollectionKey   = "Collection_EMEC2_1"+ side_name, # collection key
                               Detector        = Detector.TTEM, # detector type
                               Sampling        = CaloSampling.EMEC2, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 60*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -227,7 +227,7 @@ def getLArEMECCfg(left_side=False, atlas_emec=False):
                               CollectionKey   = "Collection_EMEC3_0" + side_name, # collection key
                               Detector        = Detector.TTEM, # detector type
                               Sampling        = CaloSampling.EMEC3, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 40*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -238,7 +238,7 @@ def getLArEMECCfg(left_side=False, atlas_emec=False):
                               CollectionKey   = "Collection_EMEC3_1"+ side_name, # collection key
                               Detector        = Detector.TTEM, # detector type
                               Sampling        = CaloSampling.EMEC3, # sampling type
-                              Shaper          = basepath + "/pulseLar.dat", # pulse shaper
+                              Shaper          = basepath + "/pulse_lar.dat", # pulse shaper
                               Noise           = 40*MeV, # electronic noise
                               Samples         = 5, # how many samples
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353], # optimal filter parameters for energy estimation
@@ -577,7 +577,7 @@ def _getAtlasEmecCfg(left_side=False):
                               CollectionKey   = f"Collection_EMEC{sampling}_{segment}" + side_name,
                               Detector        = Detector.TTEM,
                               Sampling        = sampling_enum[sampling],
-                              Shaper          = basepath + "/pulseLar.dat",
+                              Shaper          = basepath + "/pulse_lar.dat",
                               Noise           = noise[sampling],
                               Samples         = 5,
                               OFWeightsEnergy = [-0.0000853580,    0.265132,    0.594162,     0.389505,     0.124353],

@@ -1,5 +1,5 @@
 // F41 conserto 29: the test of the Athena harness (EmecHarnessAlg) with the port in the fork (geometry/LArG4EC, geometry/GeoSpecialShapes).
-// Usage: evaluate_port <EmecTables.csv> <ec.fieldzv03> <HVEMECMap_v02.dat> <steps.txt> <output.txt> [athena.txt: diagnostic]
+// Usage: evaluate_port <EmecTables.csv> <ec.fieldzv03> <hv_emec_map_v02.dat> <steps.txt> <output.txt> [athena.txt: diagnostic]
 #include <array>
 #include <vector>
 #include <string>

@@ -144,6 +144,18 @@ reco_tests.py --stage physval --detector GALTIC --version 2 --review
 
 # Non-interactively overwrite the reference JSON after an intentional physics change
 reco_tests.py --stage physval --detector GALTIC --version 2 --update-ref
+
+# End-to-end PhysVal pipeline (matches .github/workflows/physval.yml, 1000 events, seed=512)
+# Uses EgammaMonitoring ROOT TH1F histograms (enabled by default in reco_trf.py) and updates the reference JSON:
+reco_tests.py \
+  --stage generation \
+  --stage simulation \
+  --stage digitization \
+  --stage reconstruction \
+  --stage physval \
+  --detector GALTIC --version 2 --nov 1000 --seed 512 \
+  --output-dir build/physval_out \
+  --update-ref
 ```
 
 In GitHub Actions (`.github/workflows/ci.yml`), `unit_summary.md`, `physval_summary.md`, and `object_counts.md` are automatically published to the **Job Summary** and posted as a single auto-updating comment on Pull Requests alongside the downloadable `physval-report` PDF artifact.

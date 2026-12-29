@@ -49,7 +49,7 @@ class TestAtlasV2Geometry(unittest.TestCase):
             .granularity(d_eta=0.003125, d_phi=0.02454)
             .electronics(
                 noise_mev=40.0,
-                pulse_file="pulseLar.dat",
+                pulse_file="pulse_lar.dat",
                 NSamples=5,
                 BunchIdStart=-21,
                 BunchIdEnd=3,
@@ -76,7 +76,7 @@ class TestAtlasV2Geometry(unittest.TestCase):
             .cells(d_eta=0.1, d_phi=0.1)
             .electronics(
                 noise_mev=30.0,
-                pulse_file="pulseTile.dat",
+                pulse_file="pulse_tile.dat",
                 NSamples=7,
                 BunchIdStart=-6,
                 BunchIdEnd=4,

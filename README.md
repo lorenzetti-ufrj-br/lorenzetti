@@ -227,6 +227,32 @@ geoview.py -i build/data/GALTIC/galtic_v2_geometry.json --export-pdf rz_cut.pdf 
 
 ---
 
+## 🧪 Running Tests (Before Committing)
+
+Before opening a Pull Request or committing changes, run the test suites with the environment sourced (`source build/lzt_setup.sh`):
+
+```bash
+# 1. Fast package unit tests across all domains:
+unit_tests.py
+
+# 2. Full end-to-end reconstruction & EDM validation pipeline (EVT -> HIT -> ESD -> AOD -> NTUPLE/Parquet + PhysVal):
+reco_tests.py --stage all
+
+# 3. End-to-end Physics Validation (1000 events, seed=512, matching CI physval.yml):
+reco_tests.py \
+  --stage generation --stage simulation --stage digitization --stage reconstruction --stage physval \
+  --detector GALTIC --version 2 --nov 1000 --seed 512 \
+  --output-dir build/physval_out
+# (Add --update-ref if your change intentionally updates physics/geometry distributions)
+
+# 4. GeoView visualizer unit tests:
+python3 visualizer/tests/test_clean_architecture.py -v
+```
+
+See [tests/README.md](tests/README.md) for the complete stage DAG, individual stage commands, and reference management guide.
+
+---
+
 ## 📦 Architecture & Packages
 
 ```

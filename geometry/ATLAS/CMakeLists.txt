@@ -19,9 +19,14 @@ install(DIRECTORY ATLAS/ DESTINATION geometry/ATLAS)
 
 gaugi_install_python_modules( ${CMAKE_CURRENT_SOURCE_DIR}/python ATLAS)
 gaugi_install_scripts_modules( ${CMAKE_CURRENT_SOURCE_DIR}/scripts ATLAS)
-gaugi_download( atlas_geometry.json                    geometry/ATLAS/atlas_geometry.json )
-gaugi_download( EmecTables-ATLAS-P2-RUN4-01-01-00.csv  geometry/ATLAS/EmecTables-ATLAS-P2-RUN4-01-01-00.csv )
-gaugi_download( HVEMECMap_v02.dat                      geometry/ATLAS/HVEMECMap_v02.dat )
-gaugi_download( LArFCalElectrodes-06.csv               geometry/ATLAS/LArFCalElectrodes-06.csv )
-gaugi_download( pulseLar.dat                           calorimeter/pulses/pulseLar.dat )
-gaugi_download( pulseTile.dat                          calorimeter/pulses/pulseTile.dat )
+
+# Copy local lightweight geometry, tables & pulse assets into build/data/ATLAS (gaugi_download reserved for heavy binaries)
+file(COPY
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/atlas_geometry.json
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/emec_tables_atlas_p2_run4_01_01_00.csv
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/hv_emec_map_v02.dat
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/lar_fcal_electrodes_06.csv
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/pulse_lar.dat
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/pulse_tile.dat
+  DESTINATION ${CMAKE_BINARY_DIR}/data/ATLAS
+)

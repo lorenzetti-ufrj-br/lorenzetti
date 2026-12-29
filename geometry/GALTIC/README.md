@@ -2,7 +2,7 @@
 
 The `geometry/GALTIC/` package implements the **General Argon Liquid and Tile Integrated Calorimeter (GALTIC)** for the **Lorenzetti** simulation framework. GALTIC is a high-performance parametric $4\pi$ calorimeter model designed for ultra-fast simulation, algorithmic benchmarking, trigger development, and machine learning workflows.
 
-GALTIC is **100% file-driven and declarative**, decoupling geometry and electronics/Optimal Filter definitions from runtime simulation through its canonical JSON specifications (`build/data/GALTIC/galtic_v1_geometry.json` and `galtic_v2_geometry.json`, downloaded at configure time via `gaugi_download`).
+GALTIC is **100% file-driven and declarative**, decoupling geometry and electronics/Optimal Filter definitions from runtime simulation through its canonical JSON specifications (`geometry/GALTIC/data/galtic_v1_geometry.json` and `galtic_v2_geometry.json`, versioned locally in the repository and copied into `build/data/GALTIC/` at configure time; `gaugi_download` is reserved for heavy external binaries).
 
 ---
 

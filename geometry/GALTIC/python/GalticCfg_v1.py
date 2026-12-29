@@ -36,7 +36,7 @@ __all__ = [
 
 # Explicit LAr / Tile readout profiles written into galtic_v1_geometry.json
 _LAR_ELECTRONICS: Dict[str, Any] = {
-    "ShaperFile": "pulseLar.dat",
+    "ShaperFile": "pulse_lar.dat",
     "NSamples": 5,
     "BunchIdStart": -21,
     "BunchIdEnd": 3,
@@ -52,7 +52,7 @@ _LAR_ELECTRONICS: Dict[str, Any] = {
 }
 
 _TILE_ELECTRONICS: Dict[str, Any] = {
-    "ShaperFile": "pulseTile.dat",
+    "ShaperFile": "pulse_tile.dat",
     "NSamples": 7,
     "BunchIdStart": -6,
     "BunchIdEnd": 4,

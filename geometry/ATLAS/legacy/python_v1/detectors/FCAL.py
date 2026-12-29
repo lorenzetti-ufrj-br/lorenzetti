@@ -19,7 +19,7 @@ side C by 180 degrees about y inside the end-cap C, itself turned by 180 degrees
 the ATLAS HITS ntuple are at the (X, Y) of the table.
 
 The table is read at run time from a CSV file (columns TILENAME, MODNUMBER, X, Y in cm, in the order of the database rows):
-geometry/data/LArFCalElectrodes-06.csv, the table LArFCalElectrodes-06 of the Run 3 geometry ATLAS-R3S-2021-03-00-03, from the
+geometry/data/lar_fcal_electrodes_06.csv, the table LArFCalElectrodes-06 of the Run 3 geometry ATLAS-R3S-2021-03-00-03, from the
 SQLite copy of the ATLAS geometry database in CVMFS (/cvmfs/atlas.cern.ch/repo/sw/database/DBRelease/400.2.442/geomDB/geomDB_sqlite),
 written by geometry/scripts/fcal_electrodes_from_geomdb.py, which also writes it for another geometry tag.
 """
@@ -151,7 +151,7 @@ class AtlasFcalModule:
                                     os.environ.get('LORENZETTI_GEOMETRY_DATA_DIR'),
                                     os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data')))
                          if p and os.path.isdir(p)), os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data')))
-        return os.path.join(basepath, "pulseLar.dat")
+        return os.path.join(basepath, "pulse_lar.dat")
     # the simulation keeps no noise in the time of flight selection of the hits (CaloHitMaker SamplingNoiseStd)
     Noise = 0
     # for CaloCellMaker.py: the z of the module

@@ -26,7 +26,7 @@ __all__ = ["getAtlasAllSamplings", "getAtlasAllDeadMaterials"]
 
 # Explicit LAr / Tile readout profiles written into atlas_geometry.json
 _LAR_ELECTRONICS: Dict[str, Any] = {
-    "pulse_file": "pulseLar.dat",
+    "pulse_file": "pulse_lar.dat",
     "NSamples": 5,
     "BunchIdStart": -21,
     "BunchIdEnd": 3,
@@ -42,7 +42,7 @@ _LAR_ELECTRONICS: Dict[str, Any] = {
 }
 
 _TILE_ELECTRONICS: Dict[str, Any] = {
-    "pulse_file": "pulseTile.dat",
+    "pulse_file": "pulse_tile.dat",
     "NSamples": 7,
     "BunchIdStart": -6,
     "BunchIdEnd": 4,
