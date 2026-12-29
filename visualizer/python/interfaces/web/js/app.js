@@ -35,6 +35,7 @@ function getPageInches(pageKey) {
 const state = {
   view: "3d",
   activeDrawer: null,
+  leftDrawerOpen: false,
   geometry: null,
   event: null,
   labelsRZ: [],
@@ -189,8 +190,9 @@ function refreshRZ() {
     showCellGrid: !!document.getElementById("sw-rz-cell-grid")?.checked,
     showSolenoid: document.getElementById("sw-rz-solenoid").checked,
     showDims: document.getElementById("sw-rz-dims").checked,
+    opacity: Number(document.getElementById("slider-3d-opacity")?.value || 100) / 100,
   };
-  renderRZ(document.getElementById("svg-rz"), state.geometry, state.theme, opts, state.labelsRZ, resolveColor);
+  renderRZ(document.getElementById("svg-rz"), state.geometry, state.theme, opts, state.labelsRZ, resolveColor, resolveOpacity, state.event);
   const s = state.geometry.summary;
   setStatus(`2D R-Z · R_max=${s.rmax_mm} mm · L_Z=${s.lz_mm} mm · Drag labels or click + use arrow keys`);
 }
@@ -200,8 +202,9 @@ function refreshXY() {
   const zSlice = Number(document.getElementById("slider-xy-z").value);
   const showPhi = document.getElementById("sw-xy-phi").checked;
   const showCellGrid = !!document.getElementById("sw-xy-cell-grid")?.checked;
+  const opacity = Number(document.getElementById("slider-3d-opacity")?.value || 100) / 100;
   document.getElementById("val-xy-z").textContent = `${zSlice} mm`;
-  const vols = renderXY(document.getElementById("svg-xy"), state.geometry, state.theme, { zSlice, showPhi, showCellGrid }, state.labelsXY, resolveColor);
+  const vols = renderXY(document.getElementById("svg-xy"), state.geometry, state.theme, { zSlice, showPhi, showCellGrid, opacity }, state.labelsXY, resolveColor, resolveOpacity, state.event);
   setStatus(`2D X-Y · Z Slice = ${zSlice} mm · ${vols.length} layers intersected`);
 }
 
@@ -240,7 +243,21 @@ function setView(view) {
   refreshActiveView();
 }
 
+function toggleLeftDrawer() {
+  const drawer = document.getElementById("gv-drawer-left");
+  state.leftDrawerOpen = !state.leftDrawerOpen;
+  drawer?.classList.toggle("d-none", !state.leftDrawerOpen);
+  if (state.leftDrawerOpen) refreshEvents();
+  document.querySelectorAll('.gv-rail .rail-btn[data-drawer="events"]').forEach((b) =>
+    b.classList.toggle("active", state.leftDrawerOpen)
+  );
+}
+
 function toggleDrawer(name) {
+  if (name === "events") {
+    toggleLeftDrawer();
+    return;
+  }
   const drawer = document.getElementById("gv-drawer");
   if (state.activeDrawer === name) {
     state.activeDrawer = null;
@@ -249,12 +266,11 @@ function toggleDrawer(name) {
     state.activeDrawer = name;
     drawer.classList.remove("d-none");
     document.getElementById("drawer-title").textContent = DRAWER_TITLES[name] || name;
-    document.querySelectorAll(".drawer-panel").forEach((p) => p.classList.add("d-none"));
+    drawer.querySelectorAll(".drawer-panel").forEach((p) => p.classList.add("d-none"));
     document.getElementById(`panel-${name}`)?.classList.remove("d-none");
     if (name === "controls") refreshColors();
-    if (name === "events") refreshEvents();
   }
-  document.querySelectorAll(".gv-rail .rail-btn[data-drawer]").forEach((b) =>
+  document.querySelectorAll('.gv-rail .rail-btn[data-drawer]:not([data-drawer="events"])').forEach((b) =>
     b.classList.toggle("active", b.dataset.drawer === state.activeDrawer)
   );
 }
@@ -412,20 +428,35 @@ function refreshColors() {
   );
 }
 
-async function refreshEvents() {
+async function refreshEvents(eventIdx = null) {
   const info = await (await fetch("/api/events/info")).json();
   const box = document.getElementById("events-content");
+  const navBar = document.getElementById("event-nav-bar");
   if (!info.loaded) {
-    box.innerHTML = `<div class="text-muted text-center py-3"><i class="bi bi-activity fs-3 d-block mb-1"></i>No HIT/ESD file loaded.</div>`;
+    navBar?.classList.add("d-none");
+    const errHtml = info.error
+      ? `<div class="alert alert-danger py-1 px-2 mb-2 small">${info.error}</div>`
+      : "";
+    box.innerHTML = `${errHtml}<div class="text-muted text-center py-3"><i class="bi bi-activity fs-3 d-block mb-1"></i>No HIT/ESD file loaded.</div>`;
     return;
   }
-  state.event = await (await fetch("/api/events/0")).json();
-  document.getElementById("slider-3d-opacity").value = "30";
+  const idxInp = document.getElementById("inp-evt-idx");
+  const minEInp = document.getElementById("inp-evt-min-e");
+  const maxIdx = Math.max(0, (info.total_events || 1) - 1);
+  const idx = eventIdx !== null ? Math.max(0, Math.min(maxIdx, eventIdx)) : Math.max(0, Math.min(maxIdx, Number(idxInp?.value || 0)));
+  const minE = Math.max(0, Number(minEInp?.value || 50));
+
+  if (idxInp) { idxInp.value = String(idx); idxInp.max = String(maxIdx); }
+  const totalLbl = document.getElementById("lbl-evt-total");
+  if (totalLbl) totalLbl.textContent = `/ ${maxIdx}`;
+  navBar?.classList.remove("d-none");
+
+  state.event = await (await fetch(`/api/events/${idx}?min_energy_mev=${minE}`)).json();
   const badge = document.getElementById("badge-event");
   badge.classList.remove("d-none");
   badge.innerHTML = `<i class="bi bi-activity"></i> ${info.source_type} (${info.total_events} evts)`;
   const top = [...(state.event.cells || [])].sort((a, b) => b.energy - a.energy).slice(0, 10);
-  box.innerHTML = `<div class="mb-2 fw-semibold">E_tot: ${state.event.total_energy_gev} GeV (${state.event.cells.length} cells)</div>` +
+  box.innerHTML = `<div class="mb-2 fw-semibold">Evt #${idx} · E_tot: ${state.event.total_energy_gev} GeV (${state.event.cells.length} cells)</div>` +
     `<table class="table table-sm mb-0"><thead><tr><th>Layer</th><th>η</th><th>E [MeV]</th></tr></thead><tbody>${top.map((c) => `<tr><td>${c.layer}</td><td>${c.eta.toFixed(2)}</td><td>${c.energy.toFixed(1)}</td></tr>`).join("")}</tbody></table>`;
 }
 
@@ -471,7 +502,12 @@ async function init() {
   document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
   document.querySelectorAll("[data-drawer]").forEach((b) => b.addEventListener("click", () => toggleDrawer(b.dataset.drawer)));
   document.getElementById("btn-close-drawer").addEventListener("click", () => toggleDrawer(state.activeDrawer));
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.activeDrawer) toggleDrawer(state.activeDrawer); });
+  document.getElementById("btn-close-drawer-left")?.addEventListener("click", () => { if (state.leftDrawerOpen) toggleLeftDrawer(); });
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (state.activeDrawer) toggleDrawer(state.activeDrawer);
+    if (state.leftDrawerOpen) toggleLeftDrawer();
+  });
 
   // Theme toggle
   document.getElementById("theme-button").addEventListener("click", () => {
@@ -531,6 +567,7 @@ async function init() {
       show_cell_grid: view === "3d"
         ? !!document.getElementById("sw-3d-cell-grid")?.checked
         : (view === "rz" ? !!document.getElementById("sw-rz-cell-grid")?.checked : !!document.getElementById("sw-xy-cell-grid")?.checked),
+      min_energy_mev: Math.max(0, Number(document.getElementById("inp-evt-min-e")?.value || 50)),
       labels: view === "rz" ? state.labelsRZ : (view === "xy" ? state.labelsXY : []),
       camera_3d: view3d ? view3d.getCameraState() : undefined,
     };
@@ -543,6 +580,10 @@ async function init() {
       custom_width_in: pageSize === "custom" ? wIn : null,
       custom_height_in: pageSize === "custom" ? hIn : null,
       transparent_bg: transparentBg,
+      show_title: !!document.getElementById("exp-show-title")?.checked,
+      show_axes: !!document.getElementById("exp-show-axes")?.checked,
+      show_grid: !!document.getElementById("exp-show-grid")?.checked,
+      event_idx: state.event ? Number(document.getElementById("inp-evt-idx")?.value || 0) : null,
       theme: state.theme,
       drawing,
       ...overrides,
@@ -637,12 +678,116 @@ async function init() {
       refreshActiveView();
     })
   );
-  document.getElementById("btn-load-event").addEventListener("click", async () => {
-    const fp = document.getElementById("inp-event-path").value.trim();
+  const loadEventPath = async (fp) => {
     if (!fp) return;
-    await fetch("/api/events/load", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filepath: fp }) });
+    document.getElementById("inp-event-path").value = fp;
+    await fetch("/api/events/load", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filepath: fp }),
+    });
+    await refreshEvents(0);
+    refreshActiveView();
+  };
+
+  document.getElementById("btn-load-event").addEventListener("click", () =>
+    loadEventPath(document.getElementById("inp-event-path").value.trim())
+  );
+  document.getElementById("btn-evt-prev")?.addEventListener("click", async () => {
+    const cur = Number(document.getElementById("inp-evt-idx")?.value || 0);
+    await refreshEvents(cur - 1);
+    refreshActiveView();
+  });
+  document.getElementById("btn-evt-next")?.addEventListener("click", async () => {
+    const cur = Number(document.getElementById("inp-evt-idx")?.value || 0);
+    await refreshEvents(cur + 1);
+    refreshActiveView();
+  });
+  document.getElementById("inp-evt-idx")?.addEventListener("change", async (e) => {
+    await refreshEvents(Number(e.target.value || 0));
+    refreshActiveView();
+  });
+  document.getElementById("inp-evt-min-e")?.addEventListener("change", async () => {
     await refreshEvents();
     refreshActiveView();
+  });
+
+  // File Browser Modal (Server Host + Local Machine)
+  const fbModal = document.getElementById("file-browser-modal");
+  let fbParentPath = null;
+  const loadHostDir = async (dirPath = "") => {
+    const url = dirPath ? `/api/events/browse?path=${encodeURIComponent(dirPath)}` : "/api/events/browse";
+    const data = await (await fetch(url)).json();
+    document.getElementById("fb-path-input").value = data.cwd || "";
+    fbParentPath = data.parent || null;
+    const list = document.getElementById("fb-list");
+    list.innerHTML = "";
+    if (!data.dirs.length && !data.files.length) {
+      list.innerHTML = `<div class="text-muted text-center py-3 small">No subfolders or .root files in this directory.</div>`;
+      return;
+    }
+    for (const d of data.dirs) {
+      const row = document.createElement("div");
+      row.className = "fb-item";
+      row.innerHTML = `<span><i class="bi bi-folder-fill text-warning me-2"></i>${d.name}</span><i class="bi bi-chevron-right text-muted"></i>`;
+      row.addEventListener("click", () => loadHostDir(d.path));
+      list.appendChild(row);
+    }
+    for (const f of data.files) {
+      const row = document.createElement("div");
+      row.className = "fb-item";
+      row.innerHTML = `<span><i class="bi bi-file-earmark-binary text-primary me-2"></i>${f.name}</span><span class="text-muted small">${f.size_mb} MB</span>`;
+      row.addEventListener("click", async () => {
+        fbModal.classList.add("d-none");
+        await loadEventPath(f.path);
+      });
+      list.appendChild(row);
+    }
+  };
+
+  document.getElementById("btn-browse-event")?.addEventListener("click", () => {
+    fbModal?.classList.remove("d-none");
+    loadHostDir(document.getElementById("fb-path-input")?.value.trim() || "");
+  });
+  document.getElementById("btn-close-fb")?.addEventListener("click", () => fbModal?.classList.add("d-none"));
+  document.getElementById("fb-btn-up")?.addEventListener("click", () => { if (fbParentPath) loadHostDir(fbParentPath); });
+  document.getElementById("fb-btn-go")?.addEventListener("click", () => loadHostDir(document.getElementById("fb-path-input").value.trim()));
+  document.getElementById("fb-tab-host")?.addEventListener("click", () => {
+    document.getElementById("fb-tab-host").className = "btn btn-primary active";
+    document.getElementById("fb-tab-local").className = "btn btn-outline-secondary";
+    document.getElementById("fb-pane-host").classList.remove("d-none");
+    document.getElementById("fb-pane-local").classList.add("d-none");
+  });
+  document.getElementById("fb-tab-local")?.addEventListener("click", () => {
+    document.getElementById("fb-tab-local").className = "btn btn-primary active";
+    document.getElementById("fb-tab-host").className = "btn btn-outline-secondary";
+    document.getElementById("fb-pane-local").classList.remove("d-none");
+    document.getElementById("fb-pane-host").classList.add("d-none");
+  });
+  document.getElementById("btn-upload-root")?.addEventListener("click", async () => {
+    const inp = document.getElementById("inp-local-root");
+    const status = document.getElementById("fb-upload-status");
+    if (!inp?.files?.length) {
+      if (status) status.innerHTML = `<span class="text-danger">Please choose a .root file first.</span>`;
+      return;
+    }
+    if (status) status.innerHTML = `<span class="text-muted">Uploading...</span>`;
+    const file = inp.files[0];
+    const resp = await fetch(`/api/events/upload?filename=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    const info = await resp.json();
+    if (info.loaded) {
+      document.getElementById("inp-event-path").value = info.file || inp.files[0].name;
+      fbModal.classList.add("d-none");
+      if (status) status.innerHTML = "";
+      await refreshEvents(0);
+      refreshActiveView();
+    } else if (status) {
+      status.innerHTML = `<span class="text-danger">${info.error || "Failed to load uploaded ROOT file."}</span>`;
+    }
   });
   const updateCropBox = () => {
     const on = !!document.getElementById("exp-show-crop")?.checked;
@@ -698,6 +843,9 @@ async function init() {
         page_size: document.getElementById("exp-page").value,
         title: document.getElementById("exp-title").value || null,
         transparent_bg: document.getElementById("exp-transparent").checked,
+        show_title: document.getElementById("exp-show-title").checked,
+        show_axes: document.getElementById("exp-show-axes").checked,
+        show_grid: document.getElementById("exp-show-grid").checked,
         show_legend: document.getElementById("exp-legend").checked,
         show_dimensions: document.getElementById("exp-dims").checked,
       }),

@@ -12,18 +12,21 @@ class EventService:
         self._event_file = event_file
         self._geometry_raw = geometry_raw or {}
         self._loader: Any = None
+        self._last_error: str = ""
         if event_file:
             self.load_file(event_file)
 
     def load_file(self, event_file: str) -> Dict[str, Any]:
         """Loads a HIT or ESD ROOT file and returns its metadata summary."""
         self._event_file = event_file
+        self._last_error = ""
         try:
             from visualizer.application.event_loader import EventLoader
 
             self._loader = EventLoader(event_file, self._geometry_raw)
-        except Exception:
+        except Exception as exc:
             self._loader = None
+            self._last_error = str(exc)
         return self.info()
 
     @property
@@ -34,12 +37,19 @@ class EventService:
     def info(self) -> Dict[str, Any]:
         """Returns status, file path, event count, and source type (HIT/ESD)."""
         if not self._loader:
-            return {"loaded": False, "file": self._event_file or "", "total_events": 0, "source_type": ""}
+            return {
+                "loaded": False,
+                "file": self._event_file or "",
+                "total_events": 0,
+                "source_type": "",
+                "error": self._last_error,
+            }
         return {
             "loaded": True,
             "file": self._event_file or "",
-            "total_events": int(getattr(self._loader, "num_events", 0)),
-            "source_type": str(getattr(self._loader, "source_type", "ESD")),
+            "total_events": int(getattr(self._loader, "num_events", getattr(self._loader, "n_events", 0))),
+            "source_type": str(getattr(self._loader, "source_type", getattr(self._loader, "tier", "ESD"))),
+            "error": "",
         }
 
     def get_event(self, event_idx: int, min_energy_mev: float = 50.0) -> EventPayload:
@@ -54,8 +64,8 @@ class EventService:
                 phi=float(c.get("phi", 0.0)),
                 deta=float(c.get("deta", 0.025)),
                 dphi=float(c.get("dphi", 0.025)),
-                energy=float(c.get("energy", 0.0)),
-                et=float(c.get("et", c.get("energy", 0.0))),
+                energy=float(c.get("energy", c.get("e", 0.0))),
+                et=float(c.get("et", c.get("energy", c.get("e", 0.0)))),
                 rmin=float(c.get("rmin", 0.0)),
                 rmax=float(c.get("rmax", 0.0)),
                 zmin=float(c.get("zmin", 0.0)),

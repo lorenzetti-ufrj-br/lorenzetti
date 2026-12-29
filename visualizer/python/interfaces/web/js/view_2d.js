@@ -7,6 +7,23 @@ function svgEl(tag, attrs = {}, text = "") {
   return el;
 }
 
+function infernoHex(t) {
+  const c = Math.max(0, Math.min(1, t));
+  let r, g, b;
+  if (c < 0.33) {
+    const u = c / 0.33;
+    r = 0.15 + 0.55 * u; g = 0.05 + 0.1 * u; b = 0.35 + 0.25 * u;
+  } else if (c < 0.66) {
+    const u = (c - 0.33) / 0.33;
+    r = 0.7 + 0.28 * u; g = 0.15 + 0.45 * u; b = 0.6 - 0.5 * u;
+  } else {
+    const u = (c - 0.66) / 0.34;
+    r = 0.98; g = 0.6 + 0.38 * u; b = 0.1 + 0.75 * u;
+  }
+  const h = (x) => Math.round(Math.max(0, Math.min(255, x * 255))).toString(16).padStart(2, "0");
+  return `#${h(r)}${h(g)}${h(b)}`;
+}
+
 function resolveSvgFill(defs, volName, color, theme) {
   const pat = (theme.volume_patterns || {})[volName] || "solid";
   if (pat === "solid") return color;
@@ -243,7 +260,7 @@ function attachLabelsToWorld(svg, worldG, W, ox, oy, scale, labels, onRerender) 
 /**
  * Interactive 2D R-Z Longitudinal SVG Renderer with draggable/editable labels.
  */
-export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
+export function renderRZ(svg, geometry, theme, opts, labels, resolveColor, resolveOpacity = null, eventData = null) {
   svg.innerHTML = "";
   const defs = svgEl("defs");
   svg.appendChild(defs);
@@ -286,6 +303,7 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
     const wRect = (v.zmax - z0) * scale;
     const hRect = (v.rmax - v.rmin) * scale;
     const strokeW = Math.max(0.15, Math.min(0.8, Math.min(wRect, hRect) * 0.25));
+    const volOp = resolveOpacity ? resolveOpacity(v, theme, opts.opacity ?? 1.0) : (opts.opacity ?? 1.0);
     for (const s of signs) {
       const yTop = s > 0 ? ty(v.rmax) : ty(-v.rmin);
       const fill = resolveSvgFill(defs, v.name, color, theme);
@@ -295,8 +313,9 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
         width: wRect,
         height: hRect,
         fill,
-        "fill-opacity": 0.78,
+        "fill-opacity": volOp.toFixed(3),
         stroke: "#0E2942",
+        "stroke-opacity": Math.max(0.15, volOp).toFixed(3),
         "stroke-width": strokeW.toFixed(2),
       });
       rect.appendChild(svgEl("title", {}, `${v.name} (${v.group}) | R: ${v.rmin}–${v.rmax} mm | Z: ${v.zmin}–${v.zmax} mm`));
@@ -369,6 +388,41 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
     }
   }
 
+  // HIT / ESD energized cells in 2D R-Z (Inferno colormap, log10(E))
+  if (eventData && eventData.cells && eventData.cells.length > 0) {
+    const cells = [...eventData.cells].sort((a, b) => a.energy - b.energy);
+    const maxLog = Math.max(1, ...cells.map((c) => Math.log10(Math.max(10, c.energy))));
+    for (const c of cells) {
+      if (!c.rmax || c.rmax <= c.rmin) continue;
+      const dEta = Math.max(0.015, c.deta || 0.025);
+      const eta0 = c.eta - 0.5 * dEta;
+      const eta1 = c.eta + 0.5 * dEta;
+      const sh0 = Math.sinh(eta0);
+      const sh1 = Math.sinh(eta1);
+      const clampZ = (z) => (c.zmax > c.zmin ? Math.max(c.zmin, Math.min(c.zmax, z)) : z);
+      const z00 = clampZ(c.rmin * sh0), z01 = clampZ(c.rmin * sh1);
+      const z11 = clampZ(c.rmax * sh1), z10 = clampZ(c.rmax * sh0);
+      if (opts.symmetry === "quadrant" && Math.max(z00, z01, z11, z10) <= 0) continue;
+      const s = (opts.symmetry === "full" && Math.sin(c.phi) < 0) ? -1 : 1;
+      const pts = [
+        `${tx(z00).toFixed(1)},${ty(s * c.rmin).toFixed(1)}`,
+        `${tx(z01).toFixed(1)},${ty(s * c.rmin).toFixed(1)}`,
+        `${tx(z11).toFixed(1)},${ty(s * c.rmax).toFixed(1)}`,
+        `${tx(z10).toFixed(1)},${ty(s * c.rmax).toFixed(1)}`,
+      ].join(" ");
+      const t = Math.min(1, Math.log10(Math.max(10, c.energy)) / maxLog);
+      const poly = svgEl("polygon", {
+        points: pts,
+        fill: infernoHex(t),
+        "fill-opacity": 0.92,
+        stroke: "#ffffff",
+        "stroke-width": 0.25,
+      });
+      poly.appendChild(svgEl("title", {}, `${c.layer} | η=${c.eta.toFixed(3)}, φ=${c.phi.toFixed(3)} | E=${c.energy.toFixed(1)} MeV`));
+      worldG.appendChild(poly);
+    }
+  }
+
   // Eta rays with tip labels
   if (opts.showEta) {
     for (const eta of [0.5, 1.0, 1.5, 2.0, 2.5, 3.2]) {
@@ -403,14 +457,14 @@ export function renderRZ(svg, geometry, theme, opts, labels, resolveColor) {
   }
 
   attachLabelsToWorld(svg, worldG, W, ox, oy, scale, labels, () =>
-    renderRZ(svg, geometry, theme, opts, labels, resolveColor)
+    renderRZ(svg, geometry, theme, opts, labels, resolveColor, resolveOpacity, eventData)
   );
 }
 
 /**
  * Interactive 2D X-Y Transverse SVG Renderer at longitudinal slice Z with draggable/editable labels.
  */
-export function renderXY(svg, geometry, theme, opts, labels, resolveColor) {
+export function renderXY(svg, geometry, theme, opts, labels, resolveColor, resolveOpacity = null, eventData = null) {
   svg.innerHTML = "";
   const defs = svgEl("defs");
   svg.appendChild(defs);
@@ -439,7 +493,16 @@ export function renderXY(svg, geometry, theme, opts, labels, resolveColor) {
       rInner > 0.5 ? `M ${cx + rInner} ${cy} A ${rInner} ${rInner} 0 1 1 ${cx - rInner} ${cy} A ${rInner} ${rInner} 0 1 1 ${cx + rInner} ${cy}` : "",
     ].join(" ");
     const fill = resolveSvgFill(defs, v.name, color, theme);
-    const path = svgEl("path", { d, fill, "fill-rule": "evenodd", "fill-opacity": 0.78, stroke: "#0E2942", "stroke-width": 0.8 });
+    const volOp = resolveOpacity ? resolveOpacity(v, theme, opts.opacity ?? 1.0) : (opts.opacity ?? 1.0);
+    const path = svgEl("path", {
+      d,
+      fill,
+      "fill-rule": "evenodd",
+      "fill-opacity": volOp.toFixed(3),
+      stroke: "#0E2942",
+      "stroke-opacity": Math.max(0.15, volOp).toFixed(3),
+      "stroke-width": 0.8,
+    });
     path.appendChild(svgEl("title", {}, `${v.name} (${v.group}) | R: ${v.rmin}–${v.rmax} mm`));
     worldG.appendChild(path);
 
@@ -481,6 +544,36 @@ export function renderXY(svg, geometry, theme, opts, labels, resolveColor) {
     }
   }
 
+  // HIT / ESD energized cells in 2D X-Y (annular sectors at zSlice, Inferno colormap)
+  if (eventData && eventData.cells && eventData.cells.length > 0) {
+    const cells = eventData.cells
+      .filter((c) => c.rmax > c.rmin && (c.zmax <= c.zmin || (c.zmin <= opts.zSlice && opts.zSlice <= c.zmax)))
+      .sort((a, b) => a.energy - b.energy);
+    const maxLog = Math.max(1, ...cells.map((c) => Math.log10(Math.max(10, c.energy))));
+    for (const c of cells) {
+      const dPhi = Math.max(0.02, c.dphi || 0.05);
+      const a0 = c.phi - 0.5 * dPhi;
+      const a1 = c.phi + 0.5 * dPhi;
+      const rIn = c.rmin * scale;
+      const rOut = c.rmax * scale;
+      const x0o = cx + rOut * Math.cos(a0), y0o = cy - rOut * Math.sin(a0);
+      const x1o = cx + rOut * Math.cos(a1), y1o = cy - rOut * Math.sin(a1);
+      const x1i = cx + rIn * Math.cos(a1), y1i = cy - rIn * Math.sin(a1);
+      const x0i = cx + rIn * Math.cos(a0), y0i = cy - rIn * Math.sin(a0);
+      const d = `M ${x0o.toFixed(1)} ${y0o.toFixed(1)} A ${rOut.toFixed(1)} ${rOut.toFixed(1)} 0 0 0 ${x1o.toFixed(1)} ${y1o.toFixed(1)} L ${x1i.toFixed(1)} ${y1i.toFixed(1)} A ${rIn.toFixed(1)} ${rIn.toFixed(1)} 0 0 1 ${x0i.toFixed(1)} ${y0i.toFixed(1)} Z`;
+      const t = Math.min(1, Math.log10(Math.max(10, c.energy)) / maxLog);
+      const sec = svgEl("path", {
+        d,
+        fill: infernoHex(t),
+        "fill-opacity": 0.92,
+        stroke: "#ffffff",
+        "stroke-width": 0.25,
+      });
+      sec.appendChild(svgEl("title", {}, `${c.layer} | η=${c.eta.toFixed(3)}, φ=${c.phi.toFixed(3)} | E=${c.energy.toFixed(1)} MeV`));
+      worldG.appendChild(sec);
+    }
+  }
+
   if (opts.showPhi) {
     for (let k = 0; k < 16; k++) {
       const a = (2 * Math.PI * k) / 16;
@@ -493,7 +586,7 @@ export function renderXY(svg, geometry, theme, opts, labels, resolveColor) {
     }
   }
   attachLabelsToWorld(svg, worldG, W, cx, cy, scale, labels || [], () =>
-    renderXY(svg, geometry, theme, opts, labels, resolveColor)
+    renderXY(svg, geometry, theme, opts, labels, resolveColor, resolveOpacity, eventData)
   );
   return vols;
 }

@@ -89,6 +89,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg-mai
   border: 1px solid var(--border-light); border-radius: 12px; box-shadow: var(--shadow-soft);
   display: flex; flex-direction: column; z-index: 40;
 }
+.gv-drawer-left {
+  left: 12px; right: auto; width: 300px;
+}
 .drawer-header {
   padding: .75rem 1rem; border-bottom: 1px solid var(--border-light);
   display: flex; align-items: center; justify-content: space-between;
@@ -129,3 +132,19 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg-mai
   padding: 0 1rem; font-size: .75rem; color: var(--text-muted);
   display: flex; align-items: center; justify-content: space-between; z-index: 1040;
 }
+
+/* File Browser Modal */
+.gv-modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0, 28, 51, .55); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; z-index: 2000;
+}
+.gv-modal-card {
+  width: min(560px, 92vw); background: var(--bg-card); color: var(--text-main);
+  border: 1px solid var(--border-light); border-radius: 12px; box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+.fb-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: .35rem .55rem; border-radius: 6px; cursor: pointer; font-size: .82rem;
+}
+.fb-item:hover { background: rgba(0, 163, 224, .12); }

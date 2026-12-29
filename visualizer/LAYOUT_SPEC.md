@@ -76,7 +76,7 @@ Definidos em [geoview.css](file:///home/joao.pinto/git_repos/lorenzetti/visualiz
 ### 4.2 Icon Rail (`.gv-rail`)
 Dividido em dois blocos separados por `<hr class="rail-sep">`:
 1. **Seletores de Vista (`data-view`):** `bi-box` (`3D`), `bi-arrows-expand` (`2D R-Z`), `bi-bullseye` (`2D X-Y`).
-2. **Gavetas Retráteis (`data-drawer`):** `bi-sliders` (`Controles & Aparência`), `bi-activity` (`Eventos HIT/ESD`), `bi-download` (`Exportar PNG / PDF`).
+2. **Gavetas Retráteis (`data-drawer`):** `bi-activity` (`HIT / ESD Events`, abre no drawer esquerdo) e `bi-file-earmark-arrow-down` (`Export`, abre no drawer direito). O drawer de `Controls & Appearance` abre na direita pelo botão `Controls` do Floating Bottom Dock, permitindo manter **Events (esquerda)** e **Controls (direita)** abertos simultaneamente.
 
 ### 4.3 Floating Bottom Dock (`.gv-dock`)
 Pílula translúcida (`border-radius: 999px`) centralizada na base do viewport com ações de 1 clique:

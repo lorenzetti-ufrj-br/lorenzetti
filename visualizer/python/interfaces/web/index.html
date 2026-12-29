@@ -44,9 +44,8 @@
     <button class="rail-btn" data-view="rz" title="2D Longitudinal (R-Z)"><i class="bi bi-arrows-expand"></i></button>
     <button class="rail-btn" data-view="xy" title="2D Transversal (X-Y)"><i class="bi bi-bullseye"></i></button>
     <hr class="rail-sep" />
-    <button class="rail-btn" data-drawer="controls" title="Controls & Appearance"><i class="bi bi-sliders"></i></button>
-    <button class="rail-btn" data-drawer="events" title="HIT / ESD Events"><i class="bi bi-activity"></i></button>
-    <button class="rail-btn" data-drawer="export" title="Export PNG / PDF"><i class="bi bi-file-earmark-arrow-down"></i></button>
+    <button class="rail-btn" data-drawer="events" title="HIT / ESD Events (Left Drawer)"><i class="bi bi-activity"></i></button>
+    <button class="rail-btn" data-drawer="export" title="Export PNG / PDF (Right Drawer)"><i class="bi bi-file-earmark-arrow-down"></i></button>
   </aside>
 
   <!-- Full-Bleed Viewport Workspace (~94% of screen) -->
@@ -83,7 +82,40 @@
       <button id="dock-pdf" class="dock-btn dock-btn-primary" title="Quick Download (PNG in 3D / PDF in 2D)"><i class="bi bi-download"></i><span id="dock-export-label">PNG</span></button>
     </div>
 
-    <!-- Collapsible Right Overlay Drawer (310px, hidden by default for max 3D space) -->
+    <!-- Collapsible Left Overlay Drawer (300px, dedicated to HIT / ESD Events) -->
+    <aside id="gv-drawer-left" class="gv-drawer gv-drawer-left d-none">
+      <div class="drawer-header">
+        <span class="fw-bold"><i class="bi bi-activity me-1"></i>HIT / ESD Events</span>
+        <button id="btn-close-drawer-left" class="btn-close btn-sm" title="Close (Esc)"></button>
+      </div>
+      <div class="drawer-body">
+        <div id="panel-events" class="drawer-panel">
+          <div class="input-group input-group-sm mb-2">
+            <input type="text" id="inp-event-path" class="form-control" placeholder="Path to .root (HIT/ESD)" />
+            <button id="btn-browse-event" class="btn btn-outline-secondary" title="Browse Server / Local .root"><i class="bi bi-folder2-open"></i></button>
+            <button id="btn-load-event" class="btn btn-primary" title="Load Path"><i class="bi bi-play-fill"></i></button>
+          </div>
+          <div id="event-nav-bar" class="d-none mb-2 p-2 border rounded">
+            <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+              <button id="btn-evt-prev" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Previous Event"><i class="bi bi-chevron-left"></i></button>
+              <div class="d-flex align-items-center gap-1 small">
+                <span>Evt</span>
+                <input type="number" id="inp-evt-idx" class="form-control form-control-sm py-0 px-1 text-center" min="0" value="0" style="width:60px;font-size:.75rem" />
+                <span id="lbl-evt-total" class="text-muted">/ 0</span>
+              </div>
+              <button id="btn-evt-next" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Next Event"><i class="bi bi-chevron-right"></i></button>
+            </div>
+            <div class="d-flex align-items-center justify-content-between gap-2 small">
+              <label for="inp-evt-min-e" class="text-muted mb-0">Min E [MeV]</label>
+              <input type="number" id="inp-evt-min-e" class="form-control form-control-sm py-0 px-1" min="0" step="10" value="50" style="width:80px;font-size:.75rem" />
+            </div>
+          </div>
+          <div id="events-content" class="small"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Collapsible Right Overlay Drawer (310px, Controls & Export) -->
     <aside id="gv-drawer" class="gv-drawer d-none">
       <div class="drawer-header">
         <span id="drawer-title" class="fw-bold">Controls</span>
@@ -180,15 +212,6 @@
           <div id="colors-list" class="d-flex flex-column gap-2"></div>
         </div>
 
-        <!-- Panel: Events -->
-        <div id="panel-events" class="drawer-panel d-none">
-          <div class="input-group input-group-sm mb-3">
-            <input type="text" id="inp-event-path" class="form-control" placeholder="Path to .root (HIT/ESD)" />
-            <button id="btn-load-event" class="btn btn-primary"><i class="bi bi-folder2-open"></i></button>
-          </div>
-          <div id="events-content" class="small"></div>
-        </div>
-
         <!-- Panel: Export -->
         <div id="panel-export" class="drawer-panel d-none">
           <div class="mb-2"><span id="exp-active-view" class="sensor-badge sensor-badge-neutral">Active view: 3D</span></div>
@@ -228,6 +251,9 @@
           <input type="text" id="exp-title" class="form-control form-control-sm mb-2" placeholder="Title (optional)" />
           <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-show-crop" /><label class="form-check-label small" for="exp-show-crop">Framing Box</label></div>
           <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-transparent" /><label class="form-check-label small" for="exp-transparent">Transparent Background</label></div>
+          <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-show-title" checked /><label class="form-check-label small" for="exp-show-title">Title</label></div>
+          <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-show-axes" checked /><label class="form-check-label small" for="exp-show-axes">Axes &amp; Ticks</label></div>
+          <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-show-grid" checked /><label class="form-check-label small" for="exp-show-grid">Background Grid</label></div>
           <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="exp-legend" checked /><label class="form-check-label small" for="exp-legend">Legend</label></div>
           <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="exp-dims" checked /><label class="form-check-label small" for="exp-dims">LaTeX Dimensions</label></div>
           <button id="btn-run-export" class="btn btn-primary btn-sm w-100 mb-2"><i class="bi bi-download me-1"></i>Generate &amp; Download</button>
@@ -242,6 +268,36 @@
     <span id="status-left">Ready</span>
     <span id="status-right">Three.js WebGL · Mouse: orbit/zoom · Arrows: pan</span>
   </footer>
+
+  <!-- File Browser Modal (Server Host + Local Machine) -->
+  <div id="file-browser-modal" class="gv-modal-backdrop d-none">
+    <div class="gv-modal-card">
+      <div class="drawer-header">
+        <span class="fw-bold"><i class="bi bi-folder2-open me-1"></i>Select HIT / ESD ROOT File</span>
+        <button id="btn-close-fb" class="btn-close btn-sm" title="Close"></button>
+      </div>
+      <div class="p-3">
+        <div class="btn-group btn-group-sm w-100 mb-3" role="group">
+          <button id="fb-tab-host" class="btn btn-primary active"><i class="bi bi-hdd-network me-1"></i>Server (Host)</button>
+          <button id="fb-tab-local" class="btn btn-outline-secondary"><i class="bi bi-laptop me-1"></i>Local Machine</button>
+        </div>
+        <div id="fb-pane-host">
+          <div class="input-group input-group-sm mb-2">
+            <button id="fb-btn-up" class="btn btn-outline-secondary" title="Parent directory"><i class="bi bi-arrow-up"></i></button>
+            <input type="text" id="fb-path-input" class="form-control" placeholder="Server directory path" />
+            <button id="fb-btn-go" class="btn btn-outline-primary">Go</button>
+          </div>
+          <div id="fb-list" class="border rounded p-1" style="max-height:320px;overflow-y:auto;"></div>
+        </div>
+        <div id="fb-pane-local" class="d-none">
+          <p class="small text-muted mb-2">Select a <code>.root</code> file from your local machine to upload and display:</p>
+          <input type="file" id="inp-local-root" class="form-control form-control-sm mb-3" accept=".root" />
+          <button id="btn-upload-root" class="btn btn-primary btn-sm w-100"><i class="bi bi-upload me-1"></i>Upload &amp; Load</button>
+          <div id="fb-upload-status" class="small mt-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="/static/js/app.js?v=4"></script>
 </body>

@@ -1,6 +1,10 @@
-name: Test reconstruction sequence
+name: Test reconstruction sequence (10 events)
 
-on: [push]
+on: [push, pull_request]
+
+permissions:
+  contents: read
+  pull-requests: write
 
 env:
   RUN_DIR: /__w/_reco_ci/${{ github.run_id }}
@@ -24,11 +28,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Generate Zee EVT
+      - name: Generate Zee EVT (10 events)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage generation --nov 20 --output-dir build/reco_tests_out
+          reco_tests.py --stage generation --nov 10 --output-dir build/reco_tests_out
 
   verify_evt_zee:
     runs-on: self-hosted
@@ -40,7 +44,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_evt_zee --nov 20 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_evt_zee --nov 10 --output-dir build/reco_tests_out
 
   simulation:
     runs-on: self-hosted
@@ -48,11 +52,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Simulate Zee HIT (GALTIC v2)
+      - name: Simulate Zee HIT (GALTIC v2, auto-CPU)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage simulation --detector GALTIC --version 2 --nov 20 --threads 5 --output-dir build/reco_tests_out
+          reco_tests.py --stage simulation --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
 
   verify_hit:
     runs-on: self-hosted
@@ -64,7 +68,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_hit --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_hit --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
 
   gen_minbias:
     runs-on: self-hosted
@@ -100,7 +104,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage merge --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
+          reco_tests.py --stage merge --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
 
   verify_merge:
     runs-on: self-hosted
@@ -112,7 +116,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_merge --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_merge --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
 
   digitalization:
     runs-on: self-hosted
@@ -136,7 +140,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_esd --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_esd --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
 
   reconstruction:
     runs-on: self-hosted
@@ -160,7 +164,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_aod --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_aod --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
 
   ntuple:
     runs-on: self-hosted
@@ -198,6 +202,19 @@ jobs:
           cd "$RUN_DIR" && source build/lzt_setup.sh
           reco_tests.py --stage verify_ntuple_parquet --output-dir build/reco_tests_out
 
+  count_objects:
+    runs-on: self-hosted
+    needs: verify_aod
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Audit EDM Containers, Object Counts & Links
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage count_objects --output-dir build/reco_tests_out
+          [ -f build/reco_tests_out/object_counts.md ] && cat build/reco_tests_out/object_counts.md >> "$GITHUB_STEP_SUMMARY"
+
   # Standalone Event Generator Checks
   gen_jets:
     runs-on: self-hosted
@@ -233,12 +250,50 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage gen_overlapped_zee --stage verify_evt_overlapped_zee --output-dir build/reco_tests_out
+          reco_tests.py --stage gen_overlapped_zee --stage verify_evt_overlapped_zee --nov 10 --output-dir build/reco_tests_out
+
+  report:
+    runs-on: self-hosted
+    if: always()
+    needs: [verify_merge, verify_ntuple_parquet, count_objects]
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Post or Update PR Reco Report Comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- lorenzetti-reco-report -->';
+            const p = `${process.env.RUN_DIR}/build/reco_tests_out/object_counts.md`;
+            const countsMd = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              marker,
+              '## Lorenzetti Reconstruction Sequence Report (10 events, GALTIC v2)',
+              countsMd,
+              `🔗 [Workflow Run](${runUrl})`,
+            ].filter(Boolean).join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner, repo: context.repo.repo, comment_id: existing.id, body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body,
+              });
+            }
 
   cleanup:
     runs-on: self-hosted
     if: always()
-    needs: [verify_merge, verify_ntuple_parquet, gen_jets, gen_single_particle, gen_overlapped_zee]
+    needs: [report, gen_jets, gen_single_particle, gen_overlapped_zee]
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:

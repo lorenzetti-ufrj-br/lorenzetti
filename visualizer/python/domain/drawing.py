@@ -87,6 +87,9 @@ class ExportRequest(BaseModel):
     custom_width_in: Optional[float] = None
     custom_height_in: Optional[float] = None
     transparent_bg: bool = False
+    show_title: bool = True
+    show_axes: bool = True
+    show_grid: bool = True
     show_legend: bool = True
     show_dimensions: bool = True
     show_event: bool = True

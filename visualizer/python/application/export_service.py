@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.image as mpimg
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.patches import Rectangle, Wedge
+from matplotlib.patches import Polygon, Rectangle, Wedge
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from visualizer.domain.drawing import ExportRequest
@@ -56,7 +56,7 @@ class ExportService:
             return buf.getvalue(), "application/pdf"
 
         view = "rz" if req.view == "report" else req.view
-        if view == "3d" and req.fmt == "png" and req.snapshot_3d_b64 and not req.title and not req.show_legend:
+        if view == "3d" and req.fmt == "png" and req.snapshot_3d_b64 and not req.show_title and not req.show_legend:
             raw_b64 = req.snapshot_3d_b64.split(",", 1)[-1]
             return base64.b64decode(raw_b64), "image/png"
 
@@ -111,8 +111,9 @@ class ExportService:
         event: Optional[EventPayload],
     ):
         fig, ax = plt.subplots(figsize=figsize)
-        title = req.title or f"{detector_name} — {view.upper()} View"
-        ax.set_title(title, fontsize=13, fontweight="bold", color="#0E2942", pad=12)
+        if req.show_title:
+            title = req.title or f"{detector_name} — {view.upper()} View"
+            ax.set_title(title, fontsize=13, fontweight="bold", color="#0E2942", pad=12)
 
         legend_handles: Dict[str, Rectangle] = {}
         rmax_all = max((v.rmax for v in volumes), default=4500.0)
@@ -192,6 +193,31 @@ class ExportService:
                                 linewidth=0.25,
                                 alpha=0.45,
                             )
+
+            if req.show_event and event and event.cells:
+                cmap = matplotlib.colormaps["inferno"]
+                xy_cells = sorted(
+                    [c for c in event.cells if c.rmax > c.rmin and (c.zmax <= c.zmin or c.zmin <= z_slice <= c.zmax)],
+                    key=lambda c: c.energy,
+                )
+                max_log = max([1.0] + [math.log10(max(10.0, c.energy)) for c in xy_cells])
+                for c in xy_cells:
+                    t = min(1.0, math.log10(max(10.0, c.energy)) / max_log)
+                    dphi_deg = math.degrees(max(0.02, c.dphi or 0.05))
+                    phi_deg = math.degrees(c.phi)
+                    ax.add_patch(
+                        Wedge(
+                            (0.0, 0.0),
+                            c.rmax,
+                            phi_deg - 0.5 * dphi_deg,
+                            phi_deg + 0.5 * dphi_deg,
+                            width=c.rmax - c.rmin,
+                            facecolor=cmap(t),
+                            edgecolor="#ffffff",
+                            linewidth=0.2,
+                            alpha=0.92,
+                        )
+                    )
 
             for lbl in req.drawing.labels:
                 ax.text(
@@ -300,6 +326,32 @@ class ExportService:
                                 _draw_band(max(vol_lo, -emax), min(vol_hi, -emin), s_deta)
                 legend_handles.setdefault(v.group, Rectangle((0, 0), 1, 1, facecolor=color))
 
+            if req.show_event and event and event.cells:
+                cmap = matplotlib.colormaps["inferno"]
+                rz_cells = sorted([c for c in event.cells if c.rmax > c.rmin], key=lambda c: c.energy)
+                max_log = max([1.0] + [math.log10(max(10.0, c.energy)) for c in rz_cells])
+                for c in rz_cells:
+                    d_eta = max(0.015, c.deta or 0.025)
+                    sh0, sh1 = math.sinh(c.eta - 0.5 * d_eta), math.sinh(c.eta + 0.5 * d_eta)
+                    def _cz(z: float) -> float:
+                        return max(c.zmin, min(c.zmax, z)) if c.zmax > c.zmin else z
+                    z00, z01 = _cz(c.rmin * sh0), _cz(c.rmin * sh1)
+                    z11, z10 = _cz(c.rmax * sh1), _cz(c.rmax * sh0)
+                    if req.drawing.symmetry == "quadrant" and max(z00, z01, z11, z10) <= 0.0:
+                        continue
+                    s_r = -1.0 if (req.drawing.symmetry == "full" and math.sin(c.phi) < 0.0) else 1.0
+                    t = min(1.0, math.log10(max(10.0, c.energy)) / max_log)
+                    ax.add_patch(
+                        Polygon(
+                            [(z00, s_r * c.rmin), (z01, s_r * c.rmin), (z11, s_r * c.rmax), (z10, s_r * c.rmax)],
+                            closed=True,
+                            facecolor=cmap(t),
+                            edgecolor="#ffffff",
+                            linewidth=0.2,
+                            alpha=0.92,
+                        )
+                    )
+
             if req.drawing.show_eta_rays:
                 eta_signs = [1.0] if req.drawing.symmetry == "quadrant" else [1.0, -1.0]
                 for eta in (0.5, 1.0, 1.5, 2.0, 2.5, 3.2):
@@ -355,6 +407,31 @@ class ExportService:
                     color="#0E2942",
                 )
 
+            if req.show_event and event and event.cells:
+                cmap = matplotlib.colormaps["inferno"]
+                xy_cells = sorted(
+                    [c for c in event.cells if c.rmax > c.rmin and (c.zmax <= c.zmin or c.zmin <= z_slice <= c.zmax)],
+                    key=lambda c: c.energy,
+                )
+                max_log = max([1.0] + [math.log10(max(10.0, c.energy)) for c in xy_cells])
+                for c in xy_cells:
+                    t = min(1.0, math.log10(max(10.0, c.energy)) / max_log)
+                    dphi_deg = math.degrees(max(0.02, c.dphi or 0.05))
+                    phi_deg = math.degrees(c.phi)
+                    ax.add_patch(
+                        Wedge(
+                            (0.0, 0.0),
+                            c.rmax,
+                            phi_deg - 0.5 * dphi_deg,
+                            phi_deg + 0.5 * dphi_deg,
+                            width=c.rmax - c.rmin,
+                            facecolor=cmap(t),
+                            edgecolor="#ffffff",
+                            linewidth=0.2,
+                            alpha=0.92,
+                        )
+                    )
+
             for lbl in req.drawing.labels:
                 ax.text(
                     lbl.x,
@@ -386,7 +463,10 @@ class ExportService:
                 frameon=True,
                 fontsize=8,
             )
-        ax.grid(True, linestyle="--", alpha=0.25)
+        if not req.show_axes:
+            ax.axis("off")
+        elif req.show_grid:
+            ax.grid(True, linestyle="--", alpha=0.25)
         return fig
 
     def _build_3d_vector_figure(
@@ -399,8 +479,9 @@ class ExportService:
         """Builds a 100% vector 3D projection (Poly3DCollection) matching the Three.js camera."""
         fig = plt.figure(figsize=figsize)
         ax = fig.add_subplot(111, projection="3d")
-        title = req.title or f"{detector_name} — 3D View"
-        ax.set_title(title, fontsize=13, fontweight="bold", color="#0E2942", pad=8)
+        if req.show_title:
+            title = req.title or f"{detector_name} — 3D View"
+            ax.set_title(title, fontsize=13, fontweight="bold", color="#0E2942", pad=8)
 
         wedge_rad = math.radians(max(15.0, min(360.0, req.drawing.wedge_deg)))
         rot_z = math.radians(req.drawing.camera_3d.rotation_z_deg)
