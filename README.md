@@ -1,7 +1,15 @@
-[![DOI](https://zenodo.org/badge/370090835.svg)](https://zenodo.org/badge/latestdoi/370090835)
-[![pages](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml/badge.svg)](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml)
-[![reco](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml/badge.svg)](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml)
-[![anomaly](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/anomaly_sequence.yml/badge.svg)](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/anomaly_sequence.yml)
+<p align="center">
+  <img src="logo/logo.png" alt="Lorenzetti Framework" width="320" />
+</p>
+
+<p align="center">
+  <a href="https://zenodo.org/badge/latestdoi/370090835"><img src="https://zenodo.org/badge/370090835.svg" alt="DOI" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/ci.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml/badge.svg" alt="Reco Sequence" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval.yml/badge.svg" alt="Physics Validation" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml/badge.svg" alt="Pages" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
+</p>
 
 # 🔬 Lorenzetti Framework
 
@@ -76,7 +84,20 @@ python3 examples/run_reco_sequence.py
 
 The framework provides clean, declarative command-line interfaces for every stage of the HEP pipeline:
 
-#### 1. Geant4 Simulation (`simu_trf.py`)
+#### 1. Primary Event Generation (`EVT`)
+Generate primary physics events with Pythia8 and kinematic filters:
+```bash
+# Z -> ee events:
+gen_zee.py -o Zee.EVT.root --nov 100
+
+# QCD Jets (JF17) in the barrel (|eta| < 1.4):
+gen_jets.py -o JF17.EVT.root --nov 100 --eta-min 0.0 --eta-max 1.4
+
+# Minimum-bias pileup events:
+gen_minbias.py -o MinBias.EVT.root --nov 1000
+```
+
+#### 2. Geant4 Simulation (`simu_trf.py` — `EVT → HIT`)
 Simulates energy depositions in calorimeter media:
 ```bash
 # Parametric calorimeter geometry (GALTIC):
@@ -86,21 +107,28 @@ simu_trf.py -i input.EVT.root -o output.HIT.root --detector galtic -nt 4
 simu_trf.py -i input.EVT.root -o output.HIT.root --detector atlas -nt 4
 ```
 
-#### 2. Digitization & Electronics (`digit_trf.py`)
-Applies pulse shaping, electronic noise, and optional pileup overlay:
+#### 3. Pileup Overlay (`merge_trf.py` — `HIT → HIT_Merged`)
+*(Optional)* Overlay minimum-bias pileup hits onto signal events:
 ```bash
-digit_trf.py -i output.HIT.root -o output.ESD.root --detector atlas
+merge_trf.py -i output.HIT.root -p MinBias.HIT.root -o output.HIT_Merged.root --pileupAvg 60
 ```
 
-#### 3. Calorimeter Reconstruction (`reco_trf.py`)
-Performs optimal filtering, topological clustering, and Ringer concentric feature extraction:
+#### 4. Digitization & Electronics (`digit_trf.py` — `HIT → ESD`)
+Applies pulse shaping, electronic noise, and Optimal Filtering:
+```bash
+digit_trf.py -i output.HIT.root -o output.ESD.root --detector galtic
+```
+
+#### 5. Calorimeter Reconstruction (`reco_trf.py` — `ESD → AOD`)
+Performs topological clustering, shower shapes, and Ringer concentric feature extraction:
 ```bash
 reco_trf.py -i output.ESD.root -o output.AOD.root
 ```
 
-#### 4. Direct Parquet ML Export (`parquet_trf.py`)
-Converts ROOT reconstruction tiers directly into Apache Parquet format for PyTorch / TensorFlow / Pandas:
+#### 6. Ntuple & Parquet ML Export (`ntuple_trf.py` / `parquet_trf.py`)
+Converts ROOT reconstruction tiers into flat ROOT ntuples or Apache Parquet for PyTorch / TensorFlow / Pandas:
 ```bash
+ntuple_trf.py -i output.AOD.root -o output.NTUPLE.root
 parquet_trf.py -i output.AOD.root -o output.parquet
 ```
 
@@ -156,15 +184,18 @@ simu_trf.py -i input.EVT.root -o output.HITS.root --detector atlas \
   --free-running-hits --free-running-atlas-format
 ```
 
-### 🎨 Interactive 3D Visualization & Technical Vector Drawings
-Inspect calorimeter geometries in 3D WebGL (FastAPI/Three.js) or export 100% mathematically vectorized PDF drawings:
+### 🎨 Interactive 3D/2D Visualization, Event Display & Vector Export (`geoview.py`)
+Inspect calorimeter geometries in 3D WebGL (Three.js) and 2D SVG (`R-Z` / `X-Y`), overlay `HIT`/`ESD` events, or export publication-ready PDF/SVG/PNG figures:
 
 ```bash
-# Launch modern 3D Web Visualizer:
-visualizer_trf.py --geometry geometry/GALTIC/data/galtic_geometry.json --port 8080
+# Launch GeoView Web UI (geometry only):
+geoview.py -i build/data/GALTIC/galtic_v2_geometry.json --port 8050
 
-# Export vector technical drawing:
-visualizer_trf.py --geometry geometry/GALTIC/data/galtic_geometry.json --export-pdf rz_cut.pdf --view rz
+# Launch GeoView with HIT / ESD Event Display:
+geoview.py -i build/data/GALTIC/galtic_v2_geometry.json -e output.HIT.root --port 8050
+
+# Headless vector PDF/SVG/PNG export:
+geoview.py -i build/data/GALTIC/galtic_v2_geometry.json --export-pdf rz_cut.pdf --view rz
 ```
 
 ---
@@ -176,12 +207,14 @@ lorenzetti/
 ├── kernel/                  # GaugiKernel (event loop, StoreGate, JobFlags), G4Kernel, GenKernel
 ├── geometry/                # Modular Geometry Subsystem
 │   ├── GALTIC/              # Parametric 4π calorimeter model (JSON-driven, direct C++ parsing)
-│   ├── ATLAS/               # High-fidelity ATLAS Run 4 geometry (GeoModel SQLite, FCal)
-│   └── visualizer/          # Interactive 3D WebGL viewer (FastAPI/Three.js) & Vector PDF drawings
+│   └── ATLAS/               # High-fidelity ATLAS Run 4 geometry (GeoModel SQLite, FCal)
+├── visualizer/              # GeoView: Interactive 3D/2D WebGL+SVG viewer, Event Display & Vector Export
 ├── magfield/                # Magnetic field subsystem (MagField, MagFieldElements)
 ├── events/                  # Relational EDM (CaloHit, CaloCell, CaloCluster, CaloRings, Egamma)
 ├── reconstruction/          # Digitization, clustering, Ringer extraction & CLI transforms
 ├── generator/               # Primary event generation (Pythia8, minbias, kinematic filters)
+├── tools/                   # Reusable calorimeter & Ringer Gaugi::Tool components
+├── tests/                   # Unit, reconstruction & physics validation test suites
 └── examples/                # End-to-end execution scripts and workflows
 ```
 
@@ -191,11 +224,12 @@ lorenzetti/
 
 - **[CHANGE_NOTES.md](CHANGE_NOTES.md)**: Comprehensive architectural guide and detailed changelog.
 - **[doc/flags.md](doc/flags.md)**: Complete reference manual for all `@dataclass` configuration flags.
-- **[geometry/README.md](geometry/README.md)**: Detailed geometry architecture (`GALTIC`, `ATLAS`, `visualizer`).
+- **[geometry/README.md](geometry/README.md)**: Detailed geometry architecture (`GALTIC`, `ATLAS`).
 - **[geometry/GALTIC/README.md](geometry/GALTIC/README.md)**: GALTIC parametric calorimeter design and JSON specifications.
 - **[geometry/ATLAS/README.md](geometry/ATLAS/README.md)**: ATLAS Run 4 geometry, GeoModel, and frozen showers.
-- **[geometry/visualizer/README.md](geometry/visualizer/README.md)**: WebGL 3D visualizer and vector technical drawing export.
+- **[visualizer/README.md](visualizer/README.md)**: GeoView 3D/2D visualizer, Event Display, and vector export.
 - **[magfield/README.md](magfield/README.md)**: Tabulated magnetic field service and steppers.
+- **[tests/README.md](tests/README.md)**: Unit, reconstruction, and physics validation test suite.
 
 ---
 
