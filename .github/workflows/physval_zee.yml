@@ -1,6 +1,8 @@
 name: Physics Validation — Zee (500 events)
 
 on:
+  push:
+    branches: [ master, python_refactory, main ]
   pull_request:
     branches: [ master, python_refactory, main ]
   workflow_dispatch:
