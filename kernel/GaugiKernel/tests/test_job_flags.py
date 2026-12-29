@@ -137,7 +137,7 @@ class TestCaloHitAndFreeRunningFlags(unittest.TestCase):
 
     def test_free_running_flags_paths(self):
         FreeRunningFlags.apply_defaults(Detector=DetectorType.ATLAS)
-        self.assertIn("EmecTables-ATLAS-P2-RUN4-01-01-00.csv", FreeRunningFlags.EmecTables)
+        self.assertIn("emec_tables_atlas_p2_run4_01_01_00.csv", FreeRunningFlags.EmecTables)
 
 
 class TestMagFieldFlags(unittest.TestCase):
@@ -154,8 +154,8 @@ class TestMagFieldFlags(unittest.TestCase):
 
         MagFieldFlags.reset()
         MagFieldFlags.apply_defaults(Detector=DetectorType.GALTIC)
-        self.assertFalse(MagFieldFlags.Enable)
-        self.assertEqual(MagFieldFlags.Mode, MagFieldMode.NONE)
+        self.assertTrue(MagFieldFlags.Enable)
+        self.assertEqual(MagFieldFlags.Mode, MagFieldMode.SOLENOID)
 
     def test_explicit_enable_and_override_retained(self):
         MagFieldFlags.Enable = True

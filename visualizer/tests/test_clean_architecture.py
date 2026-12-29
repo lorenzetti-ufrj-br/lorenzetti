@@ -134,7 +134,7 @@ class TestGeoViewCleanArchitecture(unittest.TestCase):
         b64_url = "data:image/png;base64," + base64.b64encode(tiny_png).decode("ascii")
 
         # Passthrough when no title and no legend
-        raw_req = ExportRequest(view="3d", fmt="png", dpi=600, show_legend=False, title=None, snapshot_3d_b64=b64_url)
+        raw_req = ExportRequest(view="3d", fmt="png", dpi=600, show_title=False, show_legend=False, title=None, snapshot_3d_b64=b64_url)
         out_raw, mime_raw = exp.export_bytes(raw_req, geo.volumes(), geo.detector_name)
         self.assertEqual(mime_raw, "image/png")
         self.assertEqual(out_raw, tiny_png)
