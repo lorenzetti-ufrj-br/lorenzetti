@@ -10,13 +10,13 @@ GALTIC is **100% file-driven and declarative**, decoupling geometry and electron
 
 The calorimeter geometry features fine $\eta \times \phi$ cell readout granularity, horizontal/vertical plate arrangements, dead material cryostats, and forward endcaps:
 
-| 3D Isometric Cutaway View | Frontal ($x-y$) Cross-Section |
+| 3D Cutaway View | Transverse ($X-Y$) Cross-Section |
 | :---: | :---: |
-| ![Detector Cutaway View](docs/cut_view.png) | ![Detector Front View](docs/front_view.png) |
+| ![GALTIC v2 3D View](docs/view.png) | ![GALTIC v2 Front View](docs/front_view.png) |
 
-| Longitudinal ($z-r$) Lateral Profile |
-| :---: |
-| ![Detector Lateral View](docs/lateral_view.png) |
+| Longitudinal ($R-Z$) Profile | Longitudinal ($R-Z$) with Dimensions |
+| :---: | :---: |
+| ![GALTIC v2 R-Z View](docs/rz_view.svg) | ![GALTIC v2 R-Z Dimensions](docs/rz_view_dimensions.svg) |
 
 ---
 
@@ -157,9 +157,9 @@ python3 geometry/GALTIC/python/GalticCfg_v2.py -o galtic_v2_geometry.json
 Launch the modern WebGL 3D visualizer or export 100% mathematically vectorized PDF drawings:
 
 ```bash
-# Launch FastAPI / Three.js 3D web visualizer:
-visualizer_trf.py --geometry build/data/GALTIC/galtic_v2_geometry.json --port 8080
+# Launch GeoView 3D/2D web visualizer:
+geoview.py -i build/data/GALTIC/galtic_v2_geometry.json --port 8050
 
 # Export vector drawing (R-Z cross-section):
-visualizer_trf.py --geometry build/data/GALTIC/galtic_v2_geometry.json --export-pdf rz_cut.pdf --view rz
+geoview.py -i build/data/GALTIC/galtic_v2_geometry.json --export-pdf rz_cut.pdf --view rz
 ```

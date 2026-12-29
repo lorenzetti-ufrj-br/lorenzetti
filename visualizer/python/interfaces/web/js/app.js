@@ -89,6 +89,11 @@ function setStatus(leftText) {
   document.getElementById("status-left").textContent = leftText;
 }
 
+function activeEvent() {
+  const show = document.getElementById("sw-evt-show");
+  return (!show || show.checked) ? state.event : null;
+}
+
 function refresh3D() {
   if (!state.geometry || !view3d) return;
   const wedgeDeg = Number(document.getElementById("slider-3d-wedge").value);
@@ -101,7 +106,7 @@ function refresh3D() {
   document.getElementById("val-3d-wedge").textContent = `${wedgeDeg}°`;
   document.getElementById("val-3d-opacity").textContent = `${Math.round(opacity * 100)}%`;
 
-  view3d.render(state.geometry, state.theme, { wedgeDeg, opacity, axialCut, showGrid, showCellGrid, showSolenoid }, state.event);
+  view3d.render(state.geometry, state.theme, { wedgeDeg, opacity, axialCut, showGrid, showCellGrid, showSolenoid }, activeEvent());
   const s = state.geometry.summary;
   setStatus(`${s.detector} v${s.version} · ${s.num_volumes} vols · Wedge ${wedgeDeg}° · Opacity ${Math.round(opacity * 100)}%`);
 }
@@ -192,7 +197,7 @@ function refreshRZ() {
     showDims: document.getElementById("sw-rz-dims").checked,
     opacity: Number(document.getElementById("slider-3d-opacity")?.value || 100) / 100,
   };
-  renderRZ(document.getElementById("svg-rz"), state.geometry, state.theme, opts, state.labelsRZ, resolveColor, resolveOpacity, state.event);
+  renderRZ(document.getElementById("svg-rz"), state.geometry, state.theme, opts, state.labelsRZ, resolveColor, resolveOpacity, activeEvent());
   const s = state.geometry.summary;
   setStatus(`2D R-Z · R_max=${s.rmax_mm} mm · L_Z=${s.lz_mm} mm · Drag labels or click + use arrow keys`);
 }
@@ -204,7 +209,7 @@ function refreshXY() {
   const showCellGrid = !!document.getElementById("sw-xy-cell-grid")?.checked;
   const opacity = Number(document.getElementById("slider-3d-opacity")?.value || 100) / 100;
   document.getElementById("val-xy-z").textContent = `${zSlice} mm`;
-  const vols = renderXY(document.getElementById("svg-xy"), state.geometry, state.theme, { zSlice, showPhi, showCellGrid, opacity }, state.labelsXY, resolveColor, resolveOpacity, state.event);
+  const vols = renderXY(document.getElementById("svg-xy"), state.geometry, state.theme, { zSlice, showPhi, showCellGrid, opacity }, state.labelsXY, resolveColor, resolveOpacity, activeEvent());
   setStatus(`2D X-Y · Z Slice = ${zSlice} mm · ${vols.length} layers intersected`);
 }
 
@@ -592,7 +597,8 @@ async function init() {
       show_title: !!document.getElementById("exp-show-title")?.checked,
       show_axes: !!document.getElementById("exp-show-axes")?.checked,
       show_grid: !!document.getElementById("exp-show-grid")?.checked,
-      event_idx: state.event ? Number(document.getElementById("inp-evt-idx")?.value || 0) : null,
+      show_event: !!activeEvent(),
+      event_idx: activeEvent() ? Number(document.getElementById("inp-evt-idx")?.value || 0) : null,
       theme: state.theme,
       drawing,
       ...overrides,
@@ -720,6 +726,7 @@ async function init() {
     await refreshEvents();
     refreshActiveView();
   });
+  document.getElementById("sw-evt-show")?.addEventListener("change", () => refreshActiveView());
 
   // File Browser Modal (Server Host + Local Machine)
   const fbModal = document.getElementById("file-browser-modal");

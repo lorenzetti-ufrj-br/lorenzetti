@@ -25,6 +25,20 @@ Built upon **Geant4**, **Pythia8**, and **ROOT**, Lorenzetti models the complete
 
 ---
 
+## 🧭 GALTIC v2 — Parametric $4\pi$ Calorimeter
+
+**GALTIC v2** (*General Argon Liquid and Tile Integrated Calorimeter*) is Lorenzetti's high-performance, overlap-free $4\pi$ calorimeter model with ATLAS-TDR-inspired multi-segment granularity (`EMB`, `TileCal`, `EMEC`, `HEC`), 100% declarative JSON specification, and interactive 3D/2D visualization via **GeoView**:
+
+| 3D Cutaway View | Transverse ($X-Y$) Cross-Section |
+| :---: | :---: |
+| ![GALTIC v2 3D View](geometry/GALTIC/docs/view.png) | ![GALTIC v2 Front View](geometry/GALTIC/docs/front_view.png) |
+
+| Longitudinal ($R-Z$) Profile | Longitudinal ($R-Z$) with Technical Dimensions |
+| :---: | :---: |
+| ![GALTIC v2 R-Z View](geometry/GALTIC/docs/rz_view.svg) | ![GALTIC v2 R-Z Dimensions](geometry/GALTIC/docs/rz_view_dimensions.svg) |
+
+---
+
 ## 🚀 Quick Start (Installation)
 
 The recommended way to run Lorenzetti is via pre-built Singularity / Apptainer or Docker containers containing all HEP dependencies (ROOT, Geant4, Pythia8, HepMC3, FastJet).
