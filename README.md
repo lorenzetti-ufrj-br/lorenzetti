@@ -1,284 +1,303 @@
-[![DOI](https://zenodo.org/badge/370090835.svg)](https://zenodo.org/badge/latestdoi/370090835)
-[![pages](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml/badge.svg)](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml)
-[![reco](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml/badge.svg)](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml)
-[![anomaly](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/anomaly_sequence.yml/badge.svg)](https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/anomaly_sequence.yml)
-[![maestro](https://github.com/lps-ufrj-br/maestro-lightning/actions/workflows/flow.yml/badge.svg)](https://github.com/lps-ufrj-br/maestro-lightning/actions/workflows/flow.yml)
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Lorenzetti Framework" width="320" />
+</p>
 
-# 🔬 Lorenzetti Simulator
+<p align="center">
+  <a href="https://lorenzetti-ufrj-br.github.io/lorenzetti/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-0d6efd?logo=readthedocs&logoColor=white" alt="Documentation" /></a>
+  <a href="https://zenodo.org/badge/latestdoi/370090835"><img src="https://zenodo.org/badge/370090835.svg" alt="DOI" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/ci.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml/badge.svg" alt="Reco Sequence" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval_zee.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval_zee.yml/badge.svg" alt="PhysVal Zee" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval_jf17.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/physval_jf17.yml/badge.svg" alt="PhysVal JF17" /></a>
+  <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/pages.yml/badge.svg" alt="Pages" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
+</p>
 
-Lorenzetti is a **dedicated HEP framework** conceptualized to streamline the Research & Development (R&D) of **calorimetry signal processing**, **reconstruction**, and **triggering algorithms**. While modern LHC experiments rely on massive, monolithic software stacks, Lorenzetti provides a **lightweight, modular, and stand-alone** environment that grants researchers direct access to high-fidelity simulation data. Built upon the robust **Geant4** toolkit, Lorenzetti simulates the complete physics of particle showers within complex detector geometries. However, unlike general-purpose simulators, it focuses deeply on the **readout chain**: transforming raw energy deposits into realistic electronic pulses, digitizing them, and reconstructing the original particle properties.
+# Lorenzetti Framework
 
-This framework addresses a critical gap in the community: **Access to quality data**. Experiment-specific data is often restricted or difficult to generate for outsiders. Lorenzetti democratizes this by establishing a standard reference for:
+**Lorenzetti** is a modular High Energy Physics (HEP) simulation, digitization, and reconstruction framework designed for fast research and development in calorimeter signal processing, trigger algorithms, and machine learning applications.
 
-- 🧠 **Algorithm Development**: Fast prototyping of filters (Optimal Filtering, Wiener), clustering algorithms, and jet reconstruction.
-- 🤖 **Machine Learning**: Generating massive, labelled datasets ideal for training Neural Networks (e.g., for _anomaly detection_, _pileup mitigation_, or _super-resolution_).
-- ⚡ **Trigger Studies**: Simulating hardware-level constraints to test fast decision-making logic.
+Built upon **Geant4**, **Pythia8**, and **ROOT**, Lorenzetti models the complete calorimeter readout chain:
+- **Primary particle generation** and kinematic filtering.
+- **Geant4 shower evolution** in high-granularity detector media (Parametric GALTIC or realistic ATLAS Run 4 geometry).
+- **Electronic pulse shaping** across bunch crossings and pileup overlay.
+- **Signal reconstruction** via Optimal Filtering (OF/COF).
+- **Topological clustering** and concentric shower ring extraction (Ringer).
+- **Direct Parquet serialization** for seamless PyTorch and Pandas ML training pipelines.
 
-### 🌪️ Advanced Pileup Simulation via Overlay
+---
 
-One of Lorenzetti's most defining features is its ability to realistically simulate **high-luminosity environments** through a sophisticated **Overlay Strategy**. High Energy Physics experiments often face the challenge of **Pileup**—multiple proton-proton collisions occurring simultaneously. Lorenzetti accurately models this by overlaying background "Minimum Bias" events onto the signal event of interest.
+## GALTIC v2 — Parametric Calorimeter
 
-Crucially, it handles both **In-Time Pileup** (simultaneous collisions) and **Out-of-Time Pileup** (signals from previous or subsequent bunch crossings that distort the current measurement). This is achieved by convolving the energy deposits with the detector's realistic **electronic pulse shapes** over a configurable time window. This setup provides a perfect playground for developing cutting-edge **Pileup Mitigation algorithms** (e.g., using timing information or deep learning) to recover clean signals from high-noise backgrounds, mimicking the harsh conditions of the **HL-LHC**.
+**GALTIC v2** (*General Argon Liquid and Tile Integrated Calorimeter*) is Lorenzetti's high-performance, overlap-free  calorimeter model with ATLAS-TDR-inspired multi-segment granularity (`EMB`, `TileCal`, `EMEC`, `HEC`), 100% declarative JSON specification, and interactive 3D/2D visualization via **GeoView**:
 
-## 🧪 CI Status
+| 3D Detector View | Cutaway View |
+| :---: | :---: |
+| ![GALTIC v2 3D View](geometry/GALTIC/docs/view.png) | ![GALTIC v2 Cutaway View](geometry/GALTIC/docs/view_cut.png) |
 
-| Test Job             | Target                | Status                                                                                                                                                                     |
-| :------------------- | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Core Build**       | Compilation & Install | ![Build](https://img.shields.io/github/actions/workflow/status/lorenzetti-ufrj-br/lorenzetti/reco_sequence.yml?job=build&label=build&branch=master)                        |
-| **Reco Sequence**    | Full Event Chain      | ![Reco](https://img.shields.io/github/actions/workflow/status/lorenzetti-ufrj-br/lorenzetti/reco_sequence.yml?job=ntuple&label=reco&branch=master)                         |
-| **Anomaly Sequence** | Anomaly Injection     | ![Anomaly](https://img.shields.io/github/actions/workflow/status/lorenzetti-ufrj-br/lorenzetti/anomaly_sequence.yml?job=digitalization&label=anomaly&branch=master)        |
-| **Gen Zee**          | Zee Generator         | ![Zee](https://img.shields.io/github/actions/workflow/status/lorenzetti-ufrj-br/lorenzetti/reco_sequence.yml?job=gen_zee&label=zee&branch=master)                          |
-| **Gen Jets**         | Jets Generator        | ![Jets](https://img.shields.io/github/actions/workflow/status/lorenzetti-ufrj-br/lorenzetti/reco_sequence.yml?job=gen_jets&label=jets&branch=master)                       |
-| **Gen Minbias**      | Minbias Generator     | ![Minbias](https://img.shields.io/github/actions/workflow/status/lorenzetti-ufrj-br/lorenzetti/reco_sequence.yml?job=gen_minbias&label=minbias&branch=master)              |
-| **Gen Single**       | Single Particle       | ![Single](https://img.shields.io/github/actions/workflow/status/lorenzetti-ufrj-br/lorenzetti/reco_sequence.yml?job=gen_single_particle&label=single&branch=master)        |
-| **Gen Overlapped**   | Overlapped Zee        | ![Overlapped](https://img.shields.io/github/actions/workflow/status/lorenzetti-ufrj-br/lorenzetti/reco_sequence.yml?job=gen_overlapped_zee&label=overlapped&branch=master) |
-| **Documentation**    | GitHub Pages          | ![Pages](https://img.shields.io/github/actions/workflow/status/lorenzetti-ufrj-br/lorenzetti/pages.yml?label=pages&branch=master)                                          |
+---
 
-## Citations
+## 🚀 Quick Start (Installation)
 
-## 📝 Citations
+The recommended way to run Lorenzetti is via pre-built Singularity / Apptainer or Docker containers containing all HEP dependencies (ROOT, Geant4, Pythia8, HepMC3, FastJet).
 
-Please cite the following paper if you use the software:
-
-> **Lorenzetti Showers: A general-purpose framework for supporting signal reconstruction and triggering with calorimeters**  
-> _Computer Physics Communications_, Volume 286, 2023, 108671.  
-> DOI: [10.1016/j.cpc.2023.108671](https://doi.org/10.1016/j.cpc.2023.108671)
-
-[![DOI](https://zenodo.org/badge/370090835.svg)](https://zenodo.org/badge/latestdoi/370090835)
-
-## 📂 Directory Structure
-
-Here is an overview of the repository structure:
-
-```text
-📂 lorenzetti/
-├── 📂 core/             # Core libraries, utilities, and common tools.
-├── 📂 events/           # Event data models (EDM) and ROOT I/O handling definitions.
-├── 📂 generator/        # Physics event generator interfaces (e.g., Pythia8).
-├── 📂 geometry/         # Detector geometry construction and definitions using Geant4.
-├── 📂 reconstruction/   # Algorithms for signal processing and object reconstruction.
-├── 📂 docs/             # Documentation, guides, and Jupyter notebook tutorials.
-├── 📂 examples/         # Scripts and configuration examples for large-scale productions.
-├── 📂 ci_tests/         # Continuous Integration checks and validation workflows.
-├── 📄 CMakeLists.txt    # Main CMake configuration file.
-├── 📄 Makefile          # Shortcut commands for building and testing.
-```
-
-## 🚀 Installation
-
-The recommended way to use Lorenzetti is via pre-built container images (**Docker** or **Singularity**), which come with all dependencies pre-installed.
-
-### Singularity (Recommended)
+### 1. Singularity / Apptainer (Recommended for HPC)
 
 ```bash
+# Pull container image
 singularity pull docker://lorenzetti/lorenzetti:latest
-singularity run lorenzetti_latest.sif
+
+# Enter container shell
+singularity shell lorenzetti_latest.sif
 ```
 
-### Manual Build
-
-For development, you can clone and build the source inside the container:
+### 2. Docker
 
 ```bash
-git clone https://github.com/lorenzetti-ufrj-br/lorenzetti.git && cd lorenzetti
+docker run -it --rm \
+  -v "$PWD:/workspace" \
+  -w /workspace \
+  lorenzetti/lorenzetti:latest
+```
+
+> 💡 **Apple Silicon (macOS):** Use [OrbStack](https://orbstack.dev/) with Rosetta 2 emulation enabled, and pass `--platform linux/amd64` to `docker run`.
+
+### 3. Build & Setup Environment
+
+Inside the container shell:
+
+```bash
+git clone https://github.com/lorenzetti-ufrj-br/lorenzetti.git
+cd lorenzetti
 make
 source build/lzt_setup.sh
 ```
 
-📄 **Full Installation Guide**: [docs/installation.md](docs/installation.md)
-
-### 💻 macOS (Apple Silicon)
-
-> 💡 **Prerequisite:** Lorenzetti requires an `x86_64` architecture. Using **[OrbStack](https://orbstack.dev/)** (`brew install orbstack`) instead of Docker Desktop is strongly recommended for much faster Rosetta 2 emulation (_OrbStack Settings > System > Use Rosetta to run Intel code_).
-
-Create a local workspace folder and run the container (`--platform linux/amd64` forces Rosetta emulation):
-
+*(Optional)* To enable full ATLAS Run 4 GeoModel support:
 ```bash
-mkdir -p ~/lorenzetti_work
-cd ~/lorenzetti_work
-
-docker run --platform linux/amd64 -it --rm \
-  --name lorenzetti_session \
-  -v "$PWD:/workspace" \
-  -w /workspace \
-  lorenzetti/lorenzetti:latest\
-
-```
-
-Once inside the container, proceed with the **Manual Build** instructions above to clone the repository into /workspace, compile, and load the environment.
-
-## 📚 Tutorials
-
-We provide several Jupyter Notebooks to help you get started:
-
-- 📘 **[Usage Guide](notebooks/usage.ipynb)**: General introduction to using the framework.
-- ⚛️ **[Particle Generation](notebooks/generation.ipynb)**: How to generate physics events (e.g., Z bosons, Jets).
-- 💥 **[Simulation](notebooks/simulation.ipynb)**: Simulating detector response and interactions.
-- 🕵️ **[Anomaly Injection](notebooks/anomaly.ipynb)**: Tutorial on injecting anomalies for study.
-
-## ⚡ Quick Example: Zee Event Chain
-
-Run a full chain reconstruction for $Z \to e^+e^-$ events (without pileup) directly from your terminal:
-
-1. **Generate 10 physics events** (Z boson decaying to electrons):
-
-   ```bash
-   gen_zee.py --nov 10 -o Zee.EVT.root
-   ```
-
-2. **Simulate detector response** (Energy hits in calorimeters):
-
-   ```bash
-   simu_trf.py -i Zee.EVT.root -o Zee.HIT.root -nt 10
-   ```
-
-   > **Note**: `-nt` specifies the number of events to process.
-
-3. **Digitization** (Convert energy hits to electronic signals):
-
-   ```bash
-   digit_trf.py -i Zee.HIT.root -o Zee.ESD.root
-   ```
-
-4. **Reconstruction** (Build cluster objects):
-
-   ```bash
-   reco_trf.py -i Zee.ESD.root -o Zee.AOD.root
-   ```
-
-5. **Analysis** (Dump content to a flat ROOT Ntuple):
-   ```bash
-   ntuple_trf.py -i Zee.AOD.root -o Zee.NTUPLE.root
-   ```
-
-## ✅ Tests & Validation
-
-Lorenzetti is rigorously tested using Github Actions. The validation workflow includes:
-
-1.  **Event Generation**: `gen_zee.py`, `gen_jets.py`, `gen_minbias.py`
-2.  **Simulation**: `simu_trf.py` (Hit generation)
-3.  **Merging**: `merge_trf.py` (Pileup mixing)
-4.  **Digitalization**: `digit_trf.py` (Electronic signal simulation)
-5.  **Reconstruction**: `reco_trf.py` (Object reconstruction)
-6.  **Analysis**: `ntuple_trf.py` (Root Ntuple dumping)
-
-You can run these commands manually (as seen in `.github/workflows/reco_sequence.yml`) to validate your local environment.
-
-## 🌐 Web Pages
-
-- [Official WebPage](https://sites.google.com/lps.ufrj.br/lorenzetti/início?authuser=0)
-- [Documentation Page](https://lorenzetti-ufrj-br.github.io/lorenzetti/)
-
-## 🏗️ Detector Construction (Version 1)
-
-The standard detector in Lorenzetti aims to mimic the properties of modern high-granularity calorimeters used in LHC experiments (such as ATLAS). It is constructed as a **cylindrical 4π detector** with two main systems:
-
-### 1. Electromagnetic Calorimeter (ECAL)
-
-A sampling calorimeter designed to measure electrons and photons with high precision.
-
-- **Material**: **Lead** ($Pb$) absorber plates interleaved with **Liquid Argon** ($LAr$) as the active medium.
-- **Structure**:
-  - **Pre-Sampler**: A thin layer to correct for energy loss upstream.
-  - **Layer 1 (Strips)**: Finely segmented ($\Delta\eta \approx 0.003$) for $\pi^0/\gamma$ separation.
-  - **Layer 2 (Middle)**: The thickest layer (55 radiation lengths) containing most of the shower energy.
-  - **Layer 3 (Back)**: Estimates energy leakage into the hadronic calorimeter.
-
-### 2. Hadronic Calorimeter (HCAL)
-
-Located outside the ECAL, this sampling calorimeter measures jets and missing energy.
-
-- **Material**: **Iron** ($Fe$) absorber plates with **Plastic Scintillator** tiles.
-- **Structure**: Divided into 3 longitudinal layers with coarser granularity ($\Delta\eta \times \Delta\phi \approx 0.1 \times 0.1$).
-
-### 📊 Detector Layers & Granularity
-
-| System               | Layer | Name           | Material    |   Granularity (Δη × Δφ)    |
-| :------------------- | :---: | :------------- | :---------- | :------------------------: |
-| **ECAL (Barrel)**    |   0   | Pre-Sampler    | LAr / Pb    |        0.025 × 0.1         |
-|                      |   1   | Front (Strips) | LAr / Pb    |       0.003125 × 0.1       |
-|                      |   2   | Middle         | LAr / Pb    |       0.025 × 0.025        |
-|                      |   3   | Back           | LAr / Pb    |       0.050 × 0.025        |
-| **TileCal (Barrel)** |   1   | Front          | Scint. / Fe |         0.1 × 0.1          |
-|                      |   2   | Middle         | Scint. / Fe |         0.1 × 0.1          |
-|                      |   3   | Back           | Scint. / Fe |         0.2 × 0.1          |
-| **EMEC (EndCap)**    |   0   | Pre-Sampler    | LAr / Pb    |        0.025 × 0.1         |
-|                      |   1   | Front          | LAr / Pb    | varies (0.003-0.006) × 0.1 |
-|                      |   2   | Middle         | LAr / Pb    | 0.025 × 0.025 / 0.1 × 0.1  |
-|                      |   3   | Back           | LAr / Pb    | 0.050 × 0.025 / 0.1 × 0.1  |
-| **HEC (EndCap)**     |  1-3  | All Layers     | LAr / Cu    |   0.1 × 0.1 / 0.2 × 0.2    |
-
-The geometry is highly customizable via Python scripts, allowing users to modify layer depths, material composition, and segmentation without recompiling the C++ core.
-
-![Detector Cut View](geometry/doc/cut_view.png)
-_(Cut view of the detector geometry)_
-
-![Detector Front View](geometry/doc/front_view.png)
-_(Front view showing the concentric calorimeter layers)_
-
-## 🏗️ Detector Construction (Version 2): the ATLAS detector
-
-`simu_trf.py --detector v2` and `digit_trf.py --detector v2` build the calorimeters, field and physics of ATLAS, following the public
-ATLAS sources (GeoModel geometry database, Athena code). Every part is on by default and can be switched off with `--no-<option>`
-(see `simu_trf.py --help`). Version 1 stays the default.
-
-Version 2 needs three external files, too large for the repository, and the GeoModel libraries:
-
-| What | Size | How to get it | Where Lorenzetti looks |
-| :--- | :---: | :--- | :--- |
-| GeoModel 6.29.0 (libraries) | | `bash geometry/scripts/build_geomodel.sh [prefix]` in the Lorenzetti container (default prefix `~/geomodel`) | `GEOMODEL_DIR` at build time |
-| Run 4 geometry dump, `geometry-ATLAS-P2-RUN4-01-01-00-sim.db` | 92 MB | `bash geometry/scripts/atlas_run4_dumpgeo.sh` on a machine with CVMFS and Athena (lxplus) | `--atlas-run4-geometry` or `LORENZETTI_ATLAS_RUN4_GEOMETRY` |
-| ATLAS field map, `bfieldmap_7730_20400_14m.root` | 126 MB | `/cvmfs/atlas.cern.ch/repo/sw/database/GroupData/MagneticFieldMaps/` | `--atlas-field-map` or `LORENZETTI_FIELD_MAP` |
-| FCal shower libraries, `MC23_v1` | 31 MB | `/cvmfs/atlas.cern.ch/repo/sw/database/GroupData/LArG4ShowerLibData/MC23_v1` | `geometry/data/LArG4ShowerLibData/MC23_v1` |
-
-Build with GeoModel:
-
-```bash
-bash geometry/scripts/build_geomodel.sh ~/geomodel
+bash geometry/ATLAS/scripts/build_geomodel.sh ~/geomodel
 export GEOMODEL_DIR=~/geomodel
 make
 source build/lzt_setup.sh
 ```
 
-Without `GEOMODEL_DIR`, Lorenzetti builds as before; version 1 runs, and version 2 stops with a message (the Run 4 geometry needs
-GeoModel). A missing file stops the job with a message naming the option or variable to set.
+---
 
-## ⏱️ Free-running hits: the hits as the ATLAS simulation writes them
+## 💻 Basic Commands
 
-`simu_trf.py --detector v2 --free-running-hits` writes, in place of the HIT stream, the calorimeter hits in the layout of the ATLAS HITS
-ntuple (tree `CollectionTree`: `TileCalHit_*`, `LArHitEMB_*`, `LArHitEMEC_*`, `LArHitHEC_*`, `LArHitFCAL_*`). Each hit carries the ATLAS
-identifier, the visible energy and the time of the ATLAS simulation, summed in its time bins, with no bunch-crossing window, for a
-digitization made outside Lorenzetti. It is off by default, also with `--detector v2`.
+### ⚡ Complete End-to-End Pipeline
+Run the fully automated simulation, pileup overlay, digitization, reconstruction, and Parquet export pipeline with a single command:
 
-| Option | What it does |
-| :--- | :--- |
-| `--free-running-hits` | the hits in the layout of the ATLAS HITS ntuple; Tile per PMT, LAr and FCal per cell |
-| `--free-running-atlas-format` | the file as the ATLAS HITS ntuple: LAr energy and time compressed and filtered as `FilterHit_tf`, no extra `tglobal` branches; needs the EMEC charge collection |
-| `--atlas-emec-charge-collection` | the EMEC energy of the ATLAS simulation (charge collection of `LArG4::EC::EnergyCalculator`, ported from Athena 23.0.14) |
-| `--free-running-keep-hits` | keeps also the HIT stream, with the free-running hits in the tree `FreeRunningTree` (for checks) |
-| `--free-running-no-binning` | one entry per Geant4 step, without the time bins |
+```bash
+python3 examples/run_reco_sequence.py
+```
 
-The EMEC charge collection reads three files of `geometry/data`. Two are in the repository (`HVEMECMap_v02.dat` and
-`EmecTables-ATLAS-P2-RUN4-01-01-00.csv`, made by `geometry/scripts/emec_tables_from_geomdb.py`); the field map is not:
+### 🔄 Step-by-Step CLI Transforms
 
-| What | Size | How to get it | Where Lorenzetti looks |
-| :--- | :---: | :--- | :--- |
-| EMEC field map, `ec.fieldzv03` | 24 MB | `/cvmfs/atlas.cern.ch/repo/sw/software/23.0/atlas/offline/ReleaseData/v20/LArG4EC/ec.fieldzv03` | `--atlas-emec-field-map`, default `geometry/data/ec.fieldzv03` |
+The framework provides clean, declarative command-line interfaces for every stage of the HEP pipeline:
 
-Copy it to `geometry/data`, or give its path with `--atlas-emec-field-map`.
+#### 1. Primary Event Generation (`EVT`)
+Generate primary physics events with Pythia8 and kinematic filters:
+```bash
+# Z -> ee events:
+gen_zee.py -o Zee.EVT.root --nov 100
 
-## 🤝 Contribution
+# QCD Jets (JF17) in the barrel (|eta| < 1.4):
+gen_jets.py -o JF17.EVT.root --nov 100 --eta-min 0.0 --eta-max 1.4
 
-We welcome everyone to contribute! 🌍 Whether it's fixing bugs, adding new generators, or improving documentation.
+# Minimum-bias pileup events:
+gen_minbias.py -o MinBias.EVT.root --nov 1000
+```
 
-1.  Fork the repository.
-2.  Create your feature branch (`git checkout -b feature/AmazingFeature`).
-3.  Commit your changes.
-4.  Open a Pull Request.
+#### 2. Geant4 Simulation (`simu_trf.py` — `EVT → HIT`)
+Simulates energy depositions in calorimeter media:
+```bash
+# Parametric calorimeter geometry (GALTIC):
+simu_trf.py -i input.EVT.root -o output.HIT.root --detector galtic -nt 4
 
-Please ensure your code passes existing tests.
+# High-fidelity ATLAS Run 4 geometry (ATLAS):
+simu_trf.py -i input.EVT.root -o output.HIT.root --detector atlas -nt 4
+```
 
-## ⚖️ License
+#### 3. Pileup Overlay (`merge_trf.py` — `HIT → HIT_Merged`)
+*(Optional)* Overlay minimum-bias pileup hits onto signal events:
+```bash
+merge_trf.py -i output.HIT.root -p MinBias.HIT.root -o output.HIT_Merged.root --pileupAvg 60
+```
 
-This project is licensed under the **GNU General Public License v3.0 (GPLv3)**.
-See the [LICENSE](LICENSE) file for details.
+#### 4. Digitization & Electronics (`digit_trf.py` — `HIT → ESD`)
+Applies pulse shaping, electronic noise, and Optimal Filtering:
+```bash
+digit_trf.py -i output.HIT.root -o output.ESD.root --detector galtic
+```
+
+#### 5. Calorimeter Reconstruction (`reco_trf.py` — `ESD → AOD`)
+Performs topological clustering, shower shapes, and Ringer concentric feature extraction:
+```bash
+reco_trf.py -i output.ESD.root -o output.AOD.root
+```
+
+#### 6. Ntuple & Parquet ML Export (`ntuple_trf.py` / `parquet_trf.py`)
+Converts ROOT reconstruction tiers into flat ROOT ntuples or Apache Parquet for PyTorch / TensorFlow / Pandas:
+```bash
+ntuple_trf.py -i output.AOD.root -o output.NTUPLE.root
+parquet_trf.py -i output.AOD.root -o output.parquet
+```
+
+---
+
+## 🛠️ Advanced Commands
+
+### ⏩ High-Throughput Parallel Execution (`-nw`)
+Scale execution across multiple CPU cores using built-in multiprocessing workers (`-nw`) with automatic chunking and event merging:
+
+```bash
+# Run simulation across 8 worker processes with 2 threads each:
+simu_trf.py -i input.EVT.root -o output.HIT.root --detector atlas -nw 8 -nt 2
+
+# Limit total number of events processed:
+simu_trf.py -i input.EVT.root -o output.HIT.root --detector atlas --nov 5000
+```
+
+### 🎛️ Dynamic Steering via Lifecycle Hooks (`--pre-init`, `--pre-exec`, `--post-exec`)
+Every CLI transform (`simu_trf.py`, `merge_trf.py`, `digit_trf.py`, `reco_trf.py`, `ntuple_trf.py`, `parquet_trf.py`, `monitoring_trf.py`) supports `--pre-init`, `--pre-exec`, and `--post-exec` hooks — accepting either **inline Python** or a **`.py` script path**:
+
+```bash
+# 1. Inline Python overrides:
+digit_trf.py -i input.HIT.root -o output.ESD.root \
+  --pre-init "from CaloCellBuilder import CaloFlags; CaloFlags.DoCrossTalk = True; CaloFlags.ElectronicNoise = False"
+
+# 2. Injecting Python script files (.py) at any stage:
+simu_trf.py -i input.EVT.root -o output.HIT.root --detector galtic --version 2 \
+  --pre-init my_pre_init.py \
+  --pre-exec my_pre_exec.py \
+  --post-exec my_post_exec.py
+
+# 3. Works identically on reconstruction, ntuple, parquet, and monitoring transforms:
+reco_trf.py -i output.ESD.root -o output.AOD.root \
+  --pre-init "from CaloClusterBuilder import CaloClusterFlags; CaloClusterFlags.EtaWindow = 0.3" \
+  --post-exec "print('Finished AOD:', output_file)"
+```
+
+*Example `my_pre_init.py`:*
+```python
+from CaloHitBuilder import CaloHitFlags
+from magfield import MagFieldFlags
+
+MagFieldFlags.Enable = True
+CaloHitFlags.DoBirksLaw = True
+CaloHitFlags.NeutronTimeCut = 150.0
+```
+
+### 📄 Batch Job Profiles via JSON (`--job-file`)
+Persist and share reproducible execution configurations using JSON steering profiles:
+
+```bash
+simu_trf.py -i input.EVT.root -o output.HIT.root --job-file job_config.json
+```
+
+*Example `job_config.json`:*
+```json
+{
+  "DetectorFlags": { "Version": "ATLAS" },
+  "AtlasGeometryFlags": { "AtlasEmb": true, "TileAtlasRun4": true },
+  "CaloHitFlags": { "DoBirksLaw": true, "NeutronTimeCut": 150.0 }
+}
+```
+
+### ⏱️ Free-Running ATLAS HITS Generation
+Write calorimeter hits formatted identically to official ATLAS Athena simulation (`CollectionTree` ntuple layout and ported EMEC charge collection):
+
+```bash
+simu_trf.py -i input.EVT.root -o output.HITS.root --detector atlas \
+  --free-running-hits --free-running-atlas-format
+```
+
+### 🎨 Interactive 3D/2D Visualization, Event Display & Vector Export (`geoview.py`)
+Inspect calorimeter geometries in 3D WebGL (Three.js) and 2D SVG (`R-Z` / `X-Y`), overlay `HIT`/`ESD` events, or export publication-ready PDF/SVG/PNG figures:
+
+```bash
+# Launch GeoView Web UI (geometry only):
+geoview.py -i build/data/GALTIC/galtic_v2_geometry.json --port 8050
+
+# Launch GeoView with HIT / ESD Event Display:
+geoview.py -i build/data/GALTIC/galtic_v2_geometry.json -e output.HIT.root --port 8050
+
+# Headless vector PDF/SVG/PNG export:
+geoview.py -i build/data/GALTIC/galtic_v2_geometry.json --export-pdf rz_cut.pdf --view rz
+```
+
+---
+
+## 🧪 Running Tests (Before Committing)
+
+Before opening a Pull Request or committing changes, run the test suites with the environment sourced (`source build/lzt_setup.sh`):
+
+```bash
+# 1. Fast package unit tests across all domains:
+make test
+
+# 2. Full end-to-end reconstruction & EDM validation pipeline (Zee):
+make rtest
+
+# 3. Physics Validation — 500 Zee events (matches physval_zee.yml):
+make ztest
+
+# 4. Physics Validation — 500 JF17 events (matches physval_jf17.yml):
+make jtest
+
+# 5. GeoView visualizer unit tests:
+python3 visualizer/tests/test_clean_architecture.py -v
+```
+
+See [tests/README.md](tests/README.md) for the complete stage DAG, individual stage commands, and reference management guide.
+
+---
+
+## 📦 Architecture & Packages
+
+```
+lorenzetti/
+├── kernel/                  # GaugiKernel (event loop, StoreGate, JobFlags), G4Kernel, GenKernel
+├── geometry/                # Modular Geometry Subsystem
+│   ├── GALTIC/              # Parametric 4π calorimeter model (JSON-driven, direct C++ parsing)
+│   └── ATLAS/               # High-fidelity ATLAS Run 4 geometry (GeoModel SQLite, FCal)
+├── visualizer/              # GeoView: Interactive 3D/2D WebGL+SVG viewer, Event Display & Vector Export
+├── magfield/                # Magnetic field subsystem (MagField, MagFieldElements)
+├── events/                  # Relational EDM (CaloHit, CaloCell, CaloCluster, CaloRings, Egamma)
+├── reconstruction/          # Digitization, clustering, Ringer extraction & CLI transforms
+├── generator/               # Primary event generation (Pythia8, minbias, kinematic filters)
+├── tools/                   # Reusable calorimeter & Ringer Gaugi::Tool components
+├── tests/                   # Unit, reconstruction & physics validation test suites
+└── examples/                # End-to-end execution scripts and workflows
+```
+
+---
+
+## 📚 Documentation & References
+
+- **📖 [Official Documentation (GitHub Pages)](https://lorenzetti-ufrj-br.github.io/lorenzetti/)**: Full installation, pipeline, lifecycle hooks, testing, and C++/Python API reference (`docs/`).
+- **[CHANGE_NOTES.md](CHANGE_NOTES.md)**: Comprehensive architectural guide and detailed changelog.
+- **[docs/flags.md](docs/flags.md)**: Complete reference manual for all `@dataclass` configuration flags.
+- **[geometry/README.md](geometry/README.md)**: Detailed geometry architecture (`GALTIC`, `ATLAS`).
+- **[geometry/GALTIC/README.md](geometry/GALTIC/README.md)**: GALTIC parametric calorimeter design and JSON specifications.
+- **[geometry/ATLAS/README.md](geometry/ATLAS/README.md)**: ATLAS Run 4 geometry, GeoModel, and frozen showers.
+- **[visualizer/README.md](visualizer/README.md)**: GeoView 3D/2D visualizer, Event Display, and vector export.
+- **[magfield/README.md](magfield/README.md)**: Tabulated magnetic field service and steppers.
+- **[tests/README.md](tests/README.md)**: Unit, reconstruction, and physics validation test suite.
+
+---
+
+## 📝 Citation
+
+If you use Lorenzetti in your research, please cite:
+
+> **Lorenzetti Showers: A general-purpose framework for supporting signal reconstruction and triggering with calorimeters**  
+> *Computer Physics Communications*, Volume 286, 2023, 108671.  
+> DOI: [10.1016/j.cpc.2023.108671](https://doi.org/10.1016/j.cpc.2023.108671)
+
+---
+
+## 📄 License
+
+This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](LICENSE) file for details.

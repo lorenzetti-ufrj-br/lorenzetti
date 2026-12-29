@@ -1,150 +1,95 @@
 #!/usr/bin/env python3
-import argparse
-import sys
+
 import os
+import glob
+from pathlib import Path
+from typing import List
+from typing_extensions import Annotated
+import typer
 
-from pathlib            import Path
-from typing             import List
-from expand_folders     import expand_folders
-from GaugiKernel        import LoggingLevel, get_argparser_formatter
-from GaugiKernel        import ComponentAccumulator
-from RootStreamBuilder  import RootStreamHITReader, recordable
-from CaloCellBuilder    import PileupMerge
-from RootStreamBuilder  import RootStreamHITMaker
-
-from reco.reco_job import merge_args, update_args, create_parallel_job
+from GaugiKernel import file_parallel_job, ComponentAccumulator, LoggingLevel, run_hook
+from RootStreamBuilder import RootStreamHITReader, recordable, clear_recorded_items, RootStreamHITMaker
+from CaloHitBuilder import CaloHitPileupMergeCfg
 
 
+@file_parallel_job(ntuple_name="CollectionTree", output_replace=(".HIT.", ".HIT_Merged."))
+def main(
+    input_file: Annotated[str | Path, typer.Option("-i", "--input-file", help="Input signal HIT file or directory")],
+    output_file: Annotated[str | Path, typer.Option("-o", "--output-file", help="Output merged HIT file or directory")],
+    pileup_files: Annotated[str, typer.Option("--pileup-files", help="Path, glob pattern or directory of MinBias HIT files")] = "",
+    pileup_avg: Annotated[float, typer.Option("--pileup-avg", help="Average pileup value (mu)")] = 0.0,
+    pileup_sigma: Annotated[float, typer.Option("--pileup-sigma", help="Pileup sigma fluctuation")] = 0.0,
+    number_of_threads: Annotated[int, typer.Option("-nt", "--number-of-threads", help="Threads allocated per worker")] = 1,
+    nov: Annotated[int, typer.Option("--nov", "--number-of-events", help="The total number of events to run.")] = -1,
+    output_level: Annotated[str, typer.Option("-l", "--output-level", help="Logging verbosity level.")] = "INFO",
+    pre_init: Annotated[str, typer.Option("--pre-init", "-c", "--command", help="Pre-initialization Python code or .py script path.")] = "",
+    pre_exec: Annotated[str, typer.Option("--pre-exec", help="Pre-execution Python code or .py script path.")] = "",
+    post_exec: Annotated[str, typer.Option("--post-exec", help="Post-execution Python code or .py script path.")] = "",
+):
+    """
+    Simulates pileup superposition by overlaying minimum bias events onto signal events.
+    """
+    clear_recorded_items()
 
-def parse_args():
-    # create the top-level parser
-    parser = argparse.ArgumentParser(
-        description='',
-        formatter_class=get_argparser_formatter(),
-        add_help=False)
+    input_file = str(input_file)
+    output_file = str(output_file)
+    outputLevel = LoggingLevel.toC(output_level)
 
-    parser.add_argument('-l', '--output-level', action='store',
-                        dest='output_level', required=False,
-                        type=str, default='INFO',
-                        help="The output level messenger.")
-    parser.add_argument('-c', '--command', action='store',
-                        dest='command', required=False, default="''",
-                        help="The preexec command")
-    parser.add_argument('--low-pileup-files', action='store', 
-                        dest='low_pileup_files', required = True,
-                        help = "The event HIT file to be merged (pileup).")
-    parser.add_argument('--high-pileup-files', action='store', 
-                        dest='high_pileup_files', required = True,
-                        help = "The event HIT file to be merged (pileup).")
-    parser.add_argument('--pileup-avg', action='store',
-                        dest='pileup_avg', required=True,
-                        type=int,
-                        help="The pileup average.")
-    parser.add_argument('--pileup-sigma', action='store',
-                        dest='pileup_sigma', required=True,
-                        type=int,
-                        help="The pileup sigma.")
+    run_hook(pre_init, locals())
 
-    return merge_args(parser)
+    def resolve_files(p_str: str) -> List[str]:
+        p = Path(p_str)
+        if p.is_dir():
+            return [str(f) for f in sorted(p.glob("*.root"))]
+        if any(c in p_str for c in ["*", "?", "["]):
+            return sorted(glob.glob(p_str))
+        return [str(p)]
 
+    if not pileup_files:
+        raise ValueError("MinBias pileup files must be specified via --pileup-files")
 
-def main(events: List[int],
-         input_file: str | Path,
-         output_file: str | Path,
-         logging_level: str,
-         low_pileup_files: List[str],
-         high_pileup_files: List[str],
-         pileup_avg : int,
-         pileup_sigma : int,
-         command: str):
+    pu_list = resolve_files(pileup_files)
 
-    if isinstance(input_file, Path):
-        input_file = str(input_file)
-    if isinstance(output_file, Path):
-        output_file = str(output_file)
+    reader = RootStreamHITReader(
+        "HITReader",
+        InputFile=input_file,
+        OutputHitsKey="Hits_Signal",
+        OutputEventKey="Events_Signal",
+        OutputTruthKey=recordable("Particles"),
+        OutputSeedsKey=recordable("Seeds"),
+        OutputLevel=outputLevel,
+    )
 
-    outputLevel = LoggingLevel.toC(logging_level)
+    acc = ComponentAccumulator("ComponentAccumulator", output_file, reader)
 
-    exec(command)
-
-    acc = ComponentAccumulator("ComponentAccumulator", output_file)
-
-    reader = RootStreamHITReader("HITReader", 
-                                  InputFile       = input_file,
-                                  OutputHitsKey   = recordable("Hits"),
-                                  OutputEventKey  = recordable("Events"),
-                                  OutputTruthKey  = recordable("Particles"),
-                                  OutputSeedsKey  = recordable("Seeds"),
-                                  OutputLevel     = outputLevel,
-                                )
-    reader.merge(acc)
-
-    pileup = PileupMerge( "PileupMerge", 
-                          LowPileupInputFiles = low_pileup_files,
-                          HighPileupInputFiles= high_pileup_files,
-                          PileupAvg           = pileup_avg,
-                          PileupSigma         = pileup_sigma,
-                          InputHitsKey        = recordable("Hits"),
-                          InputEventKey       = recordable("Events"),
-                          OutputHitsKey       = "Hits_Merged",
-                          OutputEventKey      = "Events_Merged",
-                          OutputLevel         = outputLevel
-                        )
+    pileup = CaloHitPileupMergeCfg(
+        "CaloHitPileupMerge",
+        PileupFiles=pu_list,
+        PileupAvg=pileup_avg,
+        PileupSigma=pileup_sigma,
+        InputHitsKey="Hits_Signal",
+        InputEventKey="Events_Signal",
+        OutputHitsKey=recordable("Hits"),
+        OutputEventKey=recordable("Events"),
+        OutputLevel=outputLevel,
+    )
     acc += pileup
 
-    HIT = RootStreamHITMaker( "RootStreamHITMaker",
-                               # input from context
-                               InputHitsKey    = "Hits_Merged",
-                               InputEventKey   = "Events_Merged",
-                               InputTruthKey   = recordable("Particles"),
-                               InputSeedsKey   = recordable("Seeds"),
-                               # output to file
-                               OutputHitsKey   = recordable("Hits"),
-                               OutputEventKey  = recordable("Events"),
-                               OutputLevel     = outputLevel)
+    HIT = RootStreamHITMaker(
+        "RootStreamHITMaker",
+        ItemList=[
+            "EventInfoContainer#Events",
+            "CaloHitContainer#Hits",
+            "TruthParticleContainer#Particles",
+            "SeedContainer#Seeds",
+        ],
+        OutputLevel=outputLevel,
+    )
     acc += HIT
-    acc.run(events)
-
-
-
-def run(args):
-
-    args.low_pileup_files  = Path(args.low_pileup_files)
-    args.high_pileup_files = Path(args.high_pileup_files)
-
-    if not args.low_pileup_files.exists():
-        raise FileNotFoundError(f"Low Pileup input files {args.low_pileup_files} not found.")
-    if args.low_pileup_files.is_dir():
-        args.low_pileup_files = expand_folders(os.path.abspath(args.low_pileup_files))
-    else:
-        args.low_pileup_files = [os.path.abspath(args.low_pileup_files)]
-   
-    if not args.high_pileup_files.exists():
-        raise FileNotFoundError(f"High Pileup input files {args.high_pileup_files} not found.")
-    if args.high_pileup_files.is_dir():
-        args.high_pileup_files = expand_folders(os.path.abspath(args.high_pileup_files))
-    else:
-        args.high_pileup_files = [os.path.abspath(args.high_pileup_files)]
-
-    pool = create_parallel_job(args)
-    pool( main, 
-         logging_level    = args.output_level,
-         low_pileup_files = args.low_pileup_files,
-         high_pileup_files= args.high_pileup_files,
-         pileup_avg       = args.pileup_avg,
-         pileup_sigma     = args.pileup_sigma,
-         command          = args.command
-         )
-    
-   
-
+    run_hook(pre_exec, locals())
+    acc.run(nov)
+    run_hook(post_exec, locals())
 
 
 if __name__ == "__main__":
-    parser=parse_args()
-    if len(sys.argv) == 1:
-        parser.print_help()
-        sys.exit(1)
-    args = parser.parse_args()
-    args = update_args(args)
-    run(args)
+    main()

@@ -1,0 +1,36 @@
+"""Digitization and ESD EDM link validation stages."""
+
+from lzt_tests.registry import RunContext, run_cmd, stage
+from lzt_tests.validators import verify_esd_links
+
+
+@stage("digitization", deps=("verify_hit",), desc="Digitize HIT to ESD (auto-detecting detector via Metadata)")
+def stage_digitization(ctx: RunContext) -> None:
+    """Run ``digit_trf.py`` on ``Zee.HIT.root`` without passing ``--detector``.
+
+    Dependencies: ``verify_hit``.
+    Input: ``<out_dir>/Zee.HIT.root``.
+    Output: ``<out_dir>/Zee.ESD.root``.
+    Objective: exercise pulse shaping, optimal filtering, RoI filtering, and automatic
+    detector resolution from ROOT ``Metadata/``.
+    """
+    run_cmd(
+        [
+            "digit_trf.py",
+            "-i", str(ctx.sample_dir("HIT")),
+            "-o", str(ctx.sample_dir("ESD")),
+            "-nt", str(ctx.threads),
+        ],
+        ctx,
+        "digitization",
+    )
+
+
+@stage("verify_esd", deps=("digitization",), desc="Validate ESD Metadata & CaloCell<->Descriptor links")
+def stage_verify_esd(ctx: RunContext) -> None:
+    """Validate ``<Sample>_ESD`` Metadata propagation and 1-to-1 CaloCell <-> CaloDetDescriptor links.
+
+    Dependencies: ``digitization``.
+    Objective: guarantee zero broken descriptor links and finite cell energies.
+    """
+    verify_esd_links(ctx.sample_dir("ESD"), expected_nov=ctx.nov, detector=ctx.detector)

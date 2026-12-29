@@ -2,7 +2,11 @@ cmake_minimum_required(VERSION 3.0)
 project(lorenzetti)
 
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -DDROP_CGAL")
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC -DDROP_CGAL -Wno-cpp")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fPIC")
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
@@ -56,6 +60,9 @@ else()
   message( STATUS "GeoModel not found (GEOMODEL_DIR): --atlas-run4 disabled" )
 endif()
 include_directories(${CMAKE_SOURCE_DIR} ${Geant4_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR})
+include_directories(${CMAKE_SOURCE_DIR}/kernel/GaugiKernel)
+include_directories(${CMAKE_SOURCE_DIR}/magfield/MagField)
+include_directories(${CMAKE_SOURCE_DIR}/magfield/MagFieldElements)
 
 
 #----------------------------------------------------------------------------
@@ -63,9 +70,16 @@ include_directories(${CMAKE_SOURCE_DIR} ${Geant4_INCLUDE_DIRS} ${CMAKE_CURRENT_S
 find_package(ROOT COMPONENTS EG Eve Geom Gui GuiHtml GenVector Hist Physics Matrix Graf RIO Tree Gpad RGL MathCore)
 include(${ROOT_USE_FILE})
 
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+string(REGEX REPLACE "-std=c\\+\\+[0-9a-z]+" "-std=c++20" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+if(NOT CMAKE_CXX_FLAGS MATCHES "-std=c\\+\\+20")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20")
+endif()
+
 
 #----------------------------------------------------------------------------
-include(core/GaugiKernel/cmake/InstallGaugiFunctions.cmake)
+include(kernel/GaugiKernel/cmake/InstallGaugiFunctions.cmake)
 gaugi_initialize()
 
 
@@ -83,10 +97,21 @@ include_directories( ${FASTJET_INCLUDE_DIRS} )
 include_directories( ${PYTHIA8_INCLUDE_DIRS} )
 include_directories( ${HEPMC_INCLUDE_DIRS} )
 
+# PyArrow include for tabular export (Parquet)
+execute_process(COMMAND python3 -c "import pyarrow; print(pyarrow.get_include())" OUTPUT_VARIABLE PYARROW_INCLUDE OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT PYARROW_INCLUDE AND EXISTS "/opt/lorenzetti-python/lib/python3.10/site-packages/pyarrow/include")
+  set(PYARROW_INCLUDE "/opt/lorenzetti-python/lib/python3.10/site-packages/pyarrow/include")
+endif()
+if(PYARROW_INCLUDE)
+  include_directories(${PYARROW_INCLUDE})
+endif()
 
-# core
-add_subdirectory( core/GaugiKernel )
-add_subdirectory( core/G4Kernel )
+
+# kernel
+add_subdirectory( kernel/GaugiKernel )
+add_subdirectory( kernel/G4Kernel )
+add_subdirectory( kernel/GenKernel )
+add_subdirectory( kernel/GeoKernel )
 
 
 
@@ -99,9 +124,14 @@ add_subdirectory( events/EventInfo )
 add_subdirectory( events/TruthParticle )
 add_subdirectory( events/CaloRings )
 add_subdirectory( events/Egamma)
-
+# magnetic field service
+add_subdirectory( magfield/MagFieldElements )
+add_subdirectory( magfield/MagField )
 # detector definitions
-add_subdirectory( geometry )
+add_subdirectory( geometry/GALTIC )
+add_subdirectory( geometry/ATLAS )
+# interactive 3D/2D detector visualizer
+add_subdirectory( visualizer )
 
 
 
@@ -111,18 +141,19 @@ add_subdirectory( reconstruction/calorimeter/CaloCellBuilder )
 add_subdirectory( reconstruction/calorimeter/CaloClusterBuilder )
 add_subdirectory( reconstruction/calorimeter/CaloRingsBuilder )
 add_subdirectory( reconstruction/calorimeter/CaloHitBuilder )
-
-
+add_subdirectory( tools/calorimeter/CaloHitTools )
+add_subdirectory( tools/calorimeter/AtlasCaloHitTools )
+add_subdirectory( tools/calorimeter/CaloCellTools )
+add_subdirectory( tools/calorimeter/CaloClusterTools )
+add_subdirectory( tools/calorimeter/CaloRingsTools )
 add_subdirectory( reconstruction/io/RootStreamBuilder )
 add_subdirectory( reconstruction/physics/EgammaBuilder )
+add_subdirectory( reconstruction/monitoring )
 add_subdirectory( reconstruction/reco )
+## generator package
 
-
-
-# generator package
-add_subdirectory( generator/genkernel )
 add_subdirectory( generator/filters )
-add_subdirectory( generator/evtgen )
+add_subdirectory( tests )
 
 
 
@@ -132,6 +163,10 @@ add_subdirectory( generator/evtgen )
 add_library(lorenzetti SHARED
   $<TARGET_OBJECTS:GaugiKernel>
   $<TARGET_OBJECTS:G4Kernel>
+  $<TARGET_OBJECTS:MagFieldElements>
+  $<TARGET_OBJECTS:MagField>
+  $<TARGET_OBJECTS:GeoV1>
+  $<TARGET_OBJECTS:GeoV2>
   $<TARGET_OBJECTS:CaloHit>
   $<TARGET_OBJECTS:CaloCell>
   $<TARGET_OBJECTS:CaloCluster>
@@ -140,21 +175,28 @@ add_library(lorenzetti SHARED
   $<TARGET_OBJECTS:CaloRings>
   $<TARGET_OBJECTS:Egamma>
   $<TARGET_OBJECTS:SpacePoint>
-  $<TARGET_OBJECTS:geometry>
   $<TARGET_OBJECTS:CaloHitBuilder>
+  $<TARGET_OBJECTS:CaloHitTools>
+  $<TARGET_OBJECTS:AtlasCaloHitTools>
   $<TARGET_OBJECTS:CaloCellBuilder>
+  $<TARGET_OBJECTS:CaloCellTools>
   $<TARGET_OBJECTS:CaloClusterBuilder>
+  $<TARGET_OBJECTS:CaloClusterTools>
   $<TARGET_OBJECTS:CaloRingsBuilder>
+  $<TARGET_OBJECTS:CaloRingsTools>
   $<TARGET_OBJECTS:RootStreamBuilder>
   $<TARGET_OBJECTS:EgammaBuilder>
+  $<TARGET_OBJECTS:Monitoring>
   $<TARGET_OBJECTS:GenKernel>
   $<TARGET_OBJECTS:filters>
-  $<TARGET_OBJECTS:evtgen>
 )
 
 message( STATUS ${FASTJET_LIBRARIES} )
 message( STATUS ${PYTHIA8_LIBRARIES} )
 message( STATUS ${HEPMC_LIBRARIES} )
+
+execute_process(COMMAND python3 -c "import pyarrow, os; print(os.path.dirname(pyarrow.__file__))" OUTPUT_VARIABLE PYARROW_LIB_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+file(GLOB PYARROW_LIBRARIES "${PYARROW_LIB_DIR}/libarrow.so*" "${PYARROW_LIB_DIR}/libparquet.so*")
 
 target_link_Libraries(lorenzetti ${ROOT_LIBRARIES} 
                                  ${ROOT_COMPONENT_LIBRARIES} 
@@ -166,6 +208,7 @@ target_link_Libraries(lorenzetti ${ROOT_LIBRARIES}
                                  ${FASTJET_LIBRARIES} 
                                  ${HEPMC_LIBRARIES}
                                  ${PYTHIA8_LIBRARIES}
+                                 ${PYARROW_LIBRARIES}
                                  ${GEOMODEL_LIBRARIES} )
 if( GEOMODEL_LIBRARIES )
   set_target_properties( lorenzetti PROPERTIES BUILD_RPATH "${GEOMODEL_DIR}/lib" INSTALL_RPATH "${GEOMODEL_DIR}/lib" )

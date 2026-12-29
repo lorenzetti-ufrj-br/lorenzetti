@@ -1,134 +1,403 @@
-__all__ = ["CaloRingsBuilderCfg"]
-
-from CaloRingsBuilder import CaloRingsMaker, CaloRingsMerge
-from CaloCell.CaloDefs import CaloSampling
-import numpy as np
-
-pi = np.pi
-
-DELTA_ETA_RINGS = [0.025, 0.00325, 0.025, 0.050, 0.1, 0.1, 0.2]
-DELTA_PHI_RINGS = [
-    pi / 32,
-    pi / 32,
-    pi / 128,
-    pi / 128,
-    pi / 128,
-    pi / 32,
-    pi / 32,
-    pi / 32,
-]
-N_RINGS = [8, 64, 8, 8, 4, 4, 4]
-ETA_RANGE = [0.0, 2.5]
-LAYERS_RINGS = [
-    [CaloSampling.PSB, CaloSampling.PSE],
-    [CaloSampling.EMB1, CaloSampling.EMEC1],
-    [CaloSampling.EMB2, CaloSampling.EMEC2],
-    [CaloSampling.EMB3, CaloSampling.EMEC3],
-    [CaloSampling.HEC1, CaloSampling.TileCal1, CaloSampling.TileExt1],
-    [CaloSampling.HEC2, CaloSampling.TileCal2, CaloSampling.TileExt2],
-    [CaloSampling.HEC3, CaloSampling.TileCal3, CaloSampling.TileExt3],
+__all__ = [
+    "CaloRingsBuilder",
+    "CaloRingsBuilderCfg",
+    "CaloRingsMakerCfg",
+    "StandardRingsMakerCfg",
+    "AsymRingsMakerCfg",
+    "CrossRingsMakerCfg",
+    "CornerRingsMakerCfg",
+    "StripsRingsMakerCfg",
+    "CustomRingsMakerCfg",
 ]
 
-DELTA_ETA_RINGS_FWD = [0.1, 0.1, 0.1, 0.2, 0.2, 0.2]
-DELTA_PHI_RINGS_FWD = [
-    pi / 32,
-    pi / 32,
-    pi / 32,
-    pi / 16,
-    pi / 16,
-    pi / 16,
-]
-N_RINGS_FWD = [4, 4, 4, 2, 2, 2]
-ETA_RANGE_FWD = [2.5, 4.9]
-LAYERS_RINGS_FWD = [
-    [CaloSampling.EMEC1],
-    [CaloSampling.EMEC2],
-    [CaloSampling.EMEC3],
-    [CaloSampling.HEC1],
-    [CaloSampling.HEC2],
-    [CaloSampling.HEC3],
-]
+from typing import List, Optional
+import ROOT
 
-caloRingsArgs = {
-    "DeltaEtaRings": DELTA_ETA_RINGS,
-    "DeltaPhiRings": DELTA_PHI_RINGS,
-    "NRings": N_RINGS,
-    "LayerRings": LAYERS_RINGS,
-    "EtaRange": ETA_RANGE,
-}
+from GaugiKernel import Configurable, LoggingLevel
+from CaloRingsTools import (
+    StandardRingsToolCfg,
+    ForwardStandardRingsToolCfg,
+    AsymRingsToolCfg,
+    CrossRingsToolCfg,
+    CornerRingsToolCfg,
+    StripsRingsToolCfg,
+    CustomRingsToolCfg,
+)
 
-caloRingerTopologies = {
-    "std": caloRingsArgs,
-    "asym": caloRingsArgs | {"NRings": [(n - 1) * 4 + 1 for n in N_RINGS]},
-    "strips": caloRingsArgs | {"NRings": [28, 252, 28, 14, 8, 8, 4], "Axis": 0},
-    "corner": caloRingsArgs | {"CornerShift": 3, "NRings": [n * 4 for n in N_RINGS]},
-    "cross": caloRingsArgs | {"CrossShift": 3, "NRings": [n * 4 for n in N_RINGS]},
-    "custom": caloRingsArgs | {"RingsShiftEta": [0], "RingsShiftPhi": [0]},
-}
 
-caloRingsFwdArgs = {
-    "DeltaEtaRings": DELTA_ETA_RINGS_FWD,
-    "DeltaPhiRings": DELTA_PHI_RINGS_FWD,
-    "NRings": N_RINGS_FWD,
-    "LayerRings": LAYERS_RINGS_FWD,
-    "EtaRange": ETA_RANGE_FWD,
-}
+def CaloRingsMakerCfg(
+    name: str = "CaloRingsMaker",
+    InputClusterKey: str = "Clusters",
+    OutputRingerKey: str = "Rings",
+    EtaRange: Optional[List[float]] = None,
+    HistogramPath: str = "Expert/Rings",
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+) -> Configurable:
+    """
+    Configures the base Gaugi::Algorithm CaloRingsMaker.
+
+    :param name: Unique name of the algorithm instance.
+    :param InputClusterKey: StoreGate key for input xAOD::CaloClusterContainer.
+    :param OutputRingerKey: StoreGate key for output xAOD::CaloRingsContainer.
+    :param EtaRange: Acceptance [abs(eta_min), abs(eta_max)] interval.
+    :param HistogramPath: Directory path for histogram booking.
+    :param OutputLevel: Logging verbosity level.
+    :return: Configurable instance of CaloRingsMaker.
+    """
+    try:
+        from RootStreamBuilder import recordable
+        recordable(OutputRingerKey, "CaloRingsContainer")
+    except Exception:
+        pass
+
+    return Configurable(
+        ROOT.CaloRingsMaker,
+        name,
+        InputClusterKey=InputClusterKey,
+        OutputRingerKey=OutputRingerKey,
+        EtaRange=EtaRange if EtaRange is not None else [0.0, 4.9],
+        HistogramPath=HistogramPath,
+        OutputLevel=OutputLevel,
+    )
+
+
+def StandardRingsMakerCfg(
+    name: str = "StandardRingsMaker",
+    InputClusterKey: str = "Clusters",
+    OutputRingerKey: str = "Rings",
+    HistogramPath: str = "Expert/Rings/Standard",
+    DoSigmaCut: bool = False,
+    SigmaCut: float = 2.0,
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+) -> Configurable:
+    """
+    Configures a CaloRingsMaker coupled with StandardRingsTool for concentric rings.
+
+    :param name: Unique name of the algorithm instance.
+    :param InputClusterKey: StoreGate key for input clusters.
+    :param OutputRingerKey: StoreGate key for output standard rings container.
+    :param HistogramPath: Histogram booking directory.
+    :param DoSigmaCut: Whether to apply noise sigma cut on cell energy.
+    :param SigmaCut: Cut factor multiplied by cell noise sigma.
+    :param OutputLevel: Logging verbosity level.
+    :return: Configurable CaloRingsMaker instance with StandardRingsTool attached.
+    """
+    maker = CaloRingsMakerCfg(
+        name,
+        InputClusterKey=InputClusterKey,
+        OutputRingerKey=OutputRingerKey,
+        HistogramPath=HistogramPath,
+        OutputLevel=OutputLevel,
+    )
+    maker += StandardRingsToolCfg(
+        f"{name}_CentralTool",
+        EtaRange=[0.0, 2.5],
+        DoSigmaCut=DoSigmaCut,
+        SigmaCut=SigmaCut,
+        OutputLevel=OutputLevel,
+    )
+    maker += ForwardStandardRingsToolCfg(
+        f"{name}_ForwardTool",
+        EtaRange=[2.5, 4.9],
+        DoSigmaCut=DoSigmaCut,
+        SigmaCut=SigmaCut,
+        OutputLevel=OutputLevel,
+    )
+    return maker
+
+
+def AsymRingsMakerCfg(
+    name: str = "AsymRingsMaker",
+    InputClusterKey: str = "Clusters",
+    OutputRingerKey: str = "Rings_Asym",
+    HistogramPath: str = "Expert/Rings/Asym",
+    DoSigmaCut: bool = False,
+    SigmaCut: float = 2.0,
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+) -> Configurable:
+    """
+    Configures a CaloRingsMaker coupled with AsymRingsTool for 4-quadrant asymmetric rings.
+
+    :param name: Unique name of the algorithm instance.
+    :param InputClusterKey: StoreGate key for input clusters.
+    :param OutputRingerKey: StoreGate key for output asymmetric rings container.
+    :param HistogramPath: Histogram booking directory.
+    :param DoSigmaCut: Whether to apply noise sigma cut on cell energy.
+    :param SigmaCut: Cut factor multiplied by cell noise sigma.
+    :param OutputLevel: Logging verbosity level.
+    :return: Configurable CaloRingsMaker instance with AsymRingsTool attached.
+    """
+    maker = CaloRingsMakerCfg(
+        name,
+        InputClusterKey=InputClusterKey,
+        OutputRingerKey=OutputRingerKey,
+        HistogramPath=HistogramPath,
+        OutputLevel=OutputLevel,
+    )
+    maker += AsymRingsToolCfg(
+        f"{name}_Tool",
+        DoSigmaCut=DoSigmaCut,
+        SigmaCut=SigmaCut,
+        OutputLevel=OutputLevel,
+    )
+    return maker
+
+
+def CrossRingsMakerCfg(
+    name: str = "CrossRingsMaker",
+    InputClusterKey: str = "Clusters",
+    OutputRingerKey: str = "Rings_Cross",
+    CrossShift: int = 3,
+    HistogramPath: str = "Expert/Rings/Cross",
+    DoSigmaCut: bool = False,
+    SigmaCut: float = 2.0,
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+) -> Configurable:
+    """
+    Configures a CaloRingsMaker coupled with CrossRingsTool for 4-arm cross pattern rings.
+
+    :param name: Unique name of the algorithm instance.
+    :param InputClusterKey: StoreGate key for input clusters.
+    :param OutputRingerKey: StoreGate key for output cross rings container.
+    :param CrossShift: Cell step shift along cross axes.
+    :param HistogramPath: Histogram booking directory.
+    :param DoSigmaCut: Whether to apply noise sigma cut on cell energy.
+    :param SigmaCut: Cut factor multiplied by cell noise sigma.
+    :param OutputLevel: Logging verbosity level.
+    :return: Configurable CaloRingsMaker instance with CrossRingsTool attached.
+    """
+    maker = CaloRingsMakerCfg(
+        name,
+        InputClusterKey=InputClusterKey,
+        OutputRingerKey=OutputRingerKey,
+        HistogramPath=HistogramPath,
+        OutputLevel=OutputLevel,
+    )
+    maker += CrossRingsToolCfg(
+        f"{name}_Tool",
+        CrossShift=CrossShift,
+        DoSigmaCut=DoSigmaCut,
+        SigmaCut=SigmaCut,
+        OutputLevel=OutputLevel,
+    )
+    return maker
+
+
+def CornerRingsMakerCfg(
+    name: str = "CornerRingsMaker",
+    InputClusterKey: str = "Clusters",
+    OutputRingerKey: str = "Rings_Corner",
+    CornerShift: int = 3,
+    HistogramPath: str = "Expert/Rings/Corner",
+    DoSigmaCut: bool = False,
+    SigmaCut: float = 2.0,
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+) -> Configurable:
+    """
+    Configures a CaloRingsMaker coupled with CornerRingsTool for 4 diagonal corner rings.
+
+    :param name: Unique name of the algorithm instance.
+    :param InputClusterKey: StoreGate key for input clusters.
+    :param OutputRingerKey: StoreGate key for output corner rings container.
+    :param CornerShift: Cell step shift along diagonal corners.
+    :param HistogramPath: Histogram booking directory.
+    :param DoSigmaCut: Whether to apply noise sigma cut on cell energy.
+    :param SigmaCut: Cut factor multiplied by cell noise sigma.
+    :param OutputLevel: Logging verbosity level.
+    :return: Configurable CaloRingsMaker instance with CornerRingsTool attached.
+    """
+    maker = CaloRingsMakerCfg(
+        name,
+        InputClusterKey=InputClusterKey,
+        OutputRingerKey=OutputRingerKey,
+        HistogramPath=HistogramPath,
+        OutputLevel=OutputLevel,
+    )
+    maker += CornerRingsToolCfg(
+        f"{name}_Tool",
+        CornerShift=CornerShift,
+        DoSigmaCut=DoSigmaCut,
+        SigmaCut=SigmaCut,
+        OutputLevel=OutputLevel,
+    )
+    return maker
+
+
+def StripsRingsMakerCfg(
+    name: str = "StripsRingsMaker",
+    InputClusterKey: str = "Clusters",
+    OutputRingerKey: str = "Rings_Strips",
+    Axis: int = 0,
+    HistogramPath: str = "Expert/Rings/Strips",
+    DoSigmaCut: bool = False,
+    SigmaCut: float = 2.0,
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+) -> Configurable:
+    """
+    Configures a CaloRingsMaker coupled with StripsRingsTool for 1D strip-projected rings.
+
+    :param name: Unique name of the algorithm instance.
+    :param InputClusterKey: StoreGate key for input clusters.
+    :param OutputRingerKey: StoreGate key for output strips rings container.
+    :param Axis: Projection axis (0 for eta, 1 for phi).
+    :param HistogramPath: Histogram booking directory.
+    :param DoSigmaCut: Whether to apply noise sigma cut on cell energy.
+    :param SigmaCut: Cut factor multiplied by cell noise sigma.
+    :param OutputLevel: Logging verbosity level.
+    :return: Configurable CaloRingsMaker instance with StripsRingsTool attached.
+    """
+    maker = CaloRingsMakerCfg(
+        name,
+        InputClusterKey=InputClusterKey,
+        OutputRingerKey=OutputRingerKey,
+        HistogramPath=HistogramPath,
+        OutputLevel=OutputLevel,
+    )
+    maker += StripsRingsToolCfg(
+        f"{name}_Tool",
+        Axis=Axis,
+        DoSigmaCut=DoSigmaCut,
+        SigmaCut=SigmaCut,
+        OutputLevel=OutputLevel,
+    )
+    return maker
+
+
+def CustomRingsMakerCfg(
+    name: str = "CustomRingsMaker",
+    InputClusterKey: str = "Clusters",
+    OutputRingerKey: str = "Rings_Custom",
+    RingsShiftEta: Optional[List[float]] = None,
+    RingsShiftPhi: Optional[List[float]] = None,
+    HistogramPath: str = "Expert/Rings/Custom",
+    DoSigmaCut: bool = False,
+    SigmaCut: float = 2.0,
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+) -> Configurable:
+    """
+    Configures a CaloRingsMaker coupled with CustomRingsTool for arbitrary shifted rings.
+
+    :param name: Unique name of the algorithm instance.
+    :param InputClusterKey: StoreGate key for input clusters.
+    :param OutputRingerKey: StoreGate key for output custom rings container.
+    :param RingsShiftEta: Normalized shift offsets in eta.
+    :param RingsShiftPhi: Normalized shift offsets in phi.
+    :param HistogramPath: Histogram booking directory.
+    :param DoSigmaCut: Whether to apply noise sigma cut on cell energy.
+    :param SigmaCut: Cut factor multiplied by cell noise sigma.
+    :param OutputLevel: Logging verbosity level.
+    :return: Configurable CaloRingsMaker instance with CustomRingsTool attached.
+    """
+    maker = CaloRingsMakerCfg(
+        name,
+        InputClusterKey=InputClusterKey,
+        OutputRingerKey=OutputRingerKey,
+        HistogramPath=HistogramPath,
+        OutputLevel=OutputLevel,
+    )
+    maker += CustomRingsToolCfg(
+        f"{name}_Tool",
+        RingsShiftEta=RingsShiftEta,
+        RingsShiftPhi=RingsShiftPhi,
+        DoSigmaCut=DoSigmaCut,
+        SigmaCut=SigmaCut,
+        OutputLevel=OutputLevel,
+    )
+    return maker
 
 
 def CaloRingsBuilderCfg(
-    name: str,
-    InputClusterKey: str,
-    OutputRingerKey: str,
-    OutputLevel: int = 0,
-    HistogramPath: str = "Expert/Rings",
+    name: str = "CaloRingsBuilder",
+    InputClusterKey: str = "Clusters",
+    OutputRingerKey: str = "Rings",
     DoSigmaCut: bool = False,
     SigmaCut: float = 2.0,
-    RingerTopology: str = "std",
-    CornerShift: int = None,
-    CrossShift: int = None,
-    RingsShiftEta: list = None,
-    RingsShiftPhi: list = None,
-    Axis: int = None,
-):
-    topology_args = dict(caloRingerTopologies[RingerTopology])
+    HistogramPath: str = "Expert/Rings",
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+) -> List[Configurable]:
+    """
+    Configures and returns all 6 CaloRingsMaker algorithms by default:
+    [Standard, Asym, Cross, Corner, Strips, Custom].
 
-    if CornerShift is not None:
-        topology_args["CornerShift"] = CornerShift
-    if CrossShift is not None:
-        topology_args["CrossShift"] = CrossShift
-    if Axis is not None:
-        topology_args["Axis"] = Axis
-    if RingsShiftEta is not None:
-        topology_args["RingsShiftEta"] = RingsShiftEta
-    if RingsShiftPhi is not None:
-        topology_args["RingsShiftPhi"] = RingsShiftPhi
-    print(topology_args)
-    rings = CaloRingsMaker(
-        name,
-        InputClusterKey=InputClusterKey,
-        OutputRingerKey=OutputRingerKey + "_Aux",
-        HistogramPath=HistogramPath,
-        OutputLevel=OutputLevel,
-        DoSigmaCut=DoSigmaCut,
-        SigmaCut=SigmaCut,
-        RingerTopology=RingerTopology,
-        **topology_args,
-    )
+    Instantiates each specialist maker directly with its pre-established configurations
+    without branching (if/elif) and returns the list ready to be appended via `acc += rings`.
 
-    fwd_rings = CaloRingsMaker(
-        name + "_Fwd",
-        InputClusterKey=InputClusterKey,
-        OutputRingerKey=OutputRingerKey + "_Fwd_Aux",
-        HistogramPath=HistogramPath + "_Fwd",
-        OutputLevel=OutputLevel,
-        **caloRingsFwdArgs,
-    )
+    :param name: Base prefix name for maker and tool instances.
+    :param InputClusterKey: StoreGate key for input xAOD::CaloClusterContainer.
+    :param OutputRingerKey: Base StoreGate key for output containers (e.g. Rings, Rings_Asym, etc.).
+    :param DoSigmaCut: Whether to apply cell noise sigma threshold cut.
+    :param SigmaCut: Multiplicative factor for cell noise sigma threshold.
+    :param HistogramPath: Directory path for histogram booking.
+    :param OutputLevel: Logging verbosity level.
+    :return: List of all 6 configured CaloRingsMaker instances.
+    """
+    try:
+        from RootStreamBuilder import recordable
+        recordable(OutputRingerKey, "CaloRingsContainer")
+        recordable(f"{OutputRingerKey}_Asym", "CaloRingsContainer")
+        recordable(f"{OutputRingerKey}_Cross", "CaloRingsContainer")
+        recordable(f"{OutputRingerKey}_Corner", "CaloRingsContainer")
+        recordable(f"{OutputRingerKey}_Strips", "CaloRingsContainer")
+        recordable(f"{OutputRingerKey}_Custom", "CaloRingsContainer")
+    except Exception:
+        pass
 
-    merge_rings = CaloRingsMerge(
-        name + "_Merge",
-        CollectionKeys=[rings.OutputRingerKey, fwd_rings.OutputRingerKey],
-        OutputRingerKey=OutputRingerKey,
-        OutputLevel=OutputLevel,
-    )
+    return [
+        StandardRingsMakerCfg(
+            f"{name}_Standard",
+            InputClusterKey=InputClusterKey,
+            OutputRingerKey=OutputRingerKey,
+            DoSigmaCut=DoSigmaCut,
+            SigmaCut=SigmaCut,
+            HistogramPath=f"{HistogramPath}/Standard",
+            OutputLevel=OutputLevel,
+        ),
+        AsymRingsMakerCfg(
+            f"{name}_Asym",
+            InputClusterKey=InputClusterKey,
+            OutputRingerKey=f"{OutputRingerKey}_Asym",
+            DoSigmaCut=DoSigmaCut,
+            SigmaCut=SigmaCut,
+            HistogramPath=f"{HistogramPath}/Asym",
+            OutputLevel=OutputLevel,
+        ),
+        CrossRingsMakerCfg(
+            f"{name}_Cross",
+            InputClusterKey=InputClusterKey,
+            OutputRingerKey=f"{OutputRingerKey}_Cross",
+            DoSigmaCut=DoSigmaCut,
+            SigmaCut=SigmaCut,
+            HistogramPath=f"{HistogramPath}/Cross",
+            OutputLevel=OutputLevel,
+        ),
+        CornerRingsMakerCfg(
+            f"{name}_Corner",
+            InputClusterKey=InputClusterKey,
+            OutputRingerKey=f"{OutputRingerKey}_Corner",
+            DoSigmaCut=DoSigmaCut,
+            SigmaCut=SigmaCut,
+            HistogramPath=f"{HistogramPath}/Corner",
+            OutputLevel=OutputLevel,
+        ),
+        StripsRingsMakerCfg(
+            f"{name}_Strips",
+            InputClusterKey=InputClusterKey,
+            OutputRingerKey=f"{OutputRingerKey}_Strips",
+            DoSigmaCut=DoSigmaCut,
+            SigmaCut=SigmaCut,
+            HistogramPath=f"{HistogramPath}/Strips",
+            OutputLevel=OutputLevel,
+        ),
+        CustomRingsMakerCfg(
+            f"{name}_Custom",
+            InputClusterKey=InputClusterKey,
+            OutputRingerKey=f"{OutputRingerKey}_Custom",
+            DoSigmaCut=DoSigmaCut,
+            SigmaCut=SigmaCut,
+            HistogramPath=f"{HistogramPath}/Custom",
+            OutputLevel=OutputLevel,
+        ),
+    ]
 
-    return [rings, fwd_rings, merge_rings]
+
+CaloRingsBuilder = CaloRingsBuilderCfg

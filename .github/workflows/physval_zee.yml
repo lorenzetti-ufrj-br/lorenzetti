@@ -1,0 +1,168 @@
+name: Physics Validation — Zee (500 events)
+
+on:
+  push:
+    branches: [ master, python_refactory, main ]
+  pull_request:
+    branches: [ master, python_refactory, main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  RUN_DIR: /__w/_physval_zee_ci/${{ github.run_id }}
+
+jobs:
+  build:
+    runs-on: self-hosted
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Clone & Compile
+        shell: bash
+        run: |
+          rm -rf "$RUN_DIR" && mkdir -p "$RUN_DIR"
+          git clone --depth 1 -b ${{ github.head_ref || github.ref_name }} https://github.com/lorenzetti-ufrj-br/lorenzetti.git "$RUN_DIR"
+          cd "$RUN_DIR" && make build_sources
+
+  generation:
+    runs-on: self-hosted
+    needs: build
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Generate 500 Zee EVT events (seed=512)
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage generation --stage verify_evt_zee --sample zee --nov 500 --seed 512 --output-dir build/physval_zee
+
+  simulation:
+    runs-on: self-hosted
+    needs: generation
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Simulate 500 Zee HIT events (GALTIC v2)
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage simulation --stage verify_hit --sample zee --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_zee
+
+  digitization:
+    runs-on: self-hosted
+    needs: simulation
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Digitize 500 Zee ESD events
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage digitization --stage verify_esd --sample zee --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_zee
+
+  reconstruction:
+    runs-on: self-hosted
+    needs: digitization
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Reconstruct 500 Zee AOD events
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage reconstruction --stage verify_aod --sample zee --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_zee
+
+  physval:
+    runs-on: self-hosted
+    needs: reconstruction
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Run PhysVal Zee vs Reference (500 events)
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage physval --sample zee --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_zee
+          [ -f build/physval_zee/physval_summary.md ] && cat build/physval_zee/physval_summary.md >> "$GITHUB_STEP_SUMMARY"
+
+  count_objects:
+    runs-on: self-hosted
+    needs: reconstruction
+    container:
+      image: docker://lorenzetti/lorenzetti:latest
+    steps:
+      - name: Audit EDM Containers & Links (500 Zee events)
+        shell: bash
+        run: |
+          cd "$RUN_DIR" && source build/lzt_setup.sh
+          reco_tests.py --stage count_objects --sample zee --output-dir build/physval_zee
+          [ -f build/physval_zee/object_counts.md ] && cat build/physval_zee/object_counts.md >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    runs-on: self-hosted
+    if: always()
+    needs: [physval, count_objects]
+    steps:
+      - name: Upload PhysVal Zee PDF & Markdown Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: physval-zee-500-report
+          path: |
+            /__w/_physval_zee_ci/${{ github.run_id }}/build/physval_zee/physval_report.pdf
+            /__w/_physval_zee_ci/${{ github.run_id }}/build/physval_zee/physval_summary.md
+            /__w/_physval_zee_ci/${{ github.run_id }}/build/physval_zee/object_counts.md
+          if-no-files-found: ignore
+
+      - name: Post / Update PR PhysVal Zee Report
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const marker = '<!-- lorenzetti-physval-zee-report -->';
+            const outDir = `${process.env.RUN_DIR}/build/physval_zee`;
+            const readOpt = (f) => fs.existsSync(path.join(outDir, f)) ? fs.readFileSync(path.join(outDir, f), 'utf8').trim() : '';
+            const physMd = readOpt('physval_summary.md');
+            const cntMd = readOpt('object_counts.md');
+            const runUrl = `${context.payload.repository.html_url}/actions/runs/${context.runId}`;
+            const body = [
+              marker,
+              '## 📊 Lorenzetti Physics Validation — Zee (500 events)',
+              '',
+              physMd || '_PhysVal summary not generated._',
+              '',
+              cntMd ? `<details><summary>📦 EDM Object & Link Audit</summary>\n\n${cntMd}\n\n</details>` : '',
+              '',
+              `📄 **PDF Report:** download \`physval-zee-500-report\` from [this workflow run](${runUrl}).`,
+            ].filter(Boolean).join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Clean shared physval directory
+        if: always()
+        shell: bash
+        run: rm -rf "$RUN_DIR"

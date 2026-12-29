@@ -1,34 +1,48 @@
-__all__ = ["CaloCellMerge"]
+"""
+CaloCellMerge configuration helper.
 
-from GaugiKernel import Cpp, LoggingLevel
-from GaugiKernel.macros import *
+Provides CaloCellMergeCfg to configure ROOT.CaloCellMerge.
+"""
+
+from typing import List, Optional
 import ROOT
 
-class CaloCellMerge( Cpp ):
+from GaugiKernel import Configurable, LoggingLevel
+
+__all__ = ["CaloCellMergeCfg", "CaloCellMerge"]
 
 
-  def __init__( self, name          : str, 
-                InputCollectionKeys : str="Collection" ,
-                OutputCellsKey      : str="Cells",
-                OutputTruthCellsKey : str="TruthCells",
-                InputHitsKey        : str="",
-                OutputLevel         : int=LoggingLevel.toC('INFO'), 
-                ): 
-    
-    Cpp.__init__(self, ROOT.CaloCellMerge(name) )
-    # Create the algorithm
-    self.setProperty( "InputCollectionKeys" , InputCollectionKeys ) 
-    self.setProperty( "OutputCellsKey"      , OutputCellsKey      ) 
-    self.setProperty( "OutputTruthCellsKey" , OutputTruthCellsKey ) 
-    self.setProperty( "InputHitsKey"        , InputHitsKey        )
-    self.setProperty( "OutputLevel"         , OutputLevel         ) 
+def CaloCellMergeCfg(
+    name: str = "CaloCellMerge",
+    InputCollectionKeys: Optional[List[str]] = None,
+    OutputCellsKey: str = "Cells",
+    OutputTruthCellsKey: str = "TruthCells",
+    OutputDescriptorsKey: str = "CaloDetDescriptors",
+    InputHitsKey: str = "",
+    FilterBySigma: bool = False,
+    SigmaThreshold: float = 2.0,
+    OutputLevel: int = LoggingLevel.toC("INFO"),
+    **kwargs
+) -> Configurable:
+    """
+    Configures and returns a CaloCellMerge algorithm instance.
+    """
+    if InputCollectionKeys is None:
+        InputCollectionKeys = []
 
-  
+    return Configurable(
+        ROOT.CaloCellMerge,
+        name,
+        InputCollectionKeys=InputCollectionKeys,
+        OutputCellsKey=OutputCellsKey,
+        OutputTruthCellsKey=OutputTruthCellsKey,
+        OutputDescriptorsKey=OutputDescriptorsKey,
+        InputHitsKey=InputHitsKey,
+        FilterBySigma=FilterBySigma,
+        SigmaThreshold=SigmaThreshold,
+        OutputLevel=OutputLevel,
+        **kwargs
+    )
 
 
-
-
-
-
-
-
+CaloCellMerge = CaloCellMergeCfg

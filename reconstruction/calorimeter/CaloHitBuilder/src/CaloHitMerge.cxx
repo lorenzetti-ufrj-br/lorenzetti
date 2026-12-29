@@ -1,10 +1,13 @@
 
 #include "CaloHit/CaloHitContainer.h"
 #include "CaloHit/CaloHitCollection.h"
+#include "TruthParticle/TruthParticleContainer.h"
+#include "G4Kernel/CaloPhiRange.h"
 
 #include "CaloHitMerge.h"
 #include "TVector3.h"
 #include <cstdlib>
+#include <cmath>
 
 #include "TCanvas.h"
 #include "TH1F.h"
@@ -34,13 +37,15 @@ CaloHitMerge::CaloHitMerge( std::string name ) :
 {
   declareProperty( "InputCollectionKeys"    , m_collectionKeys={}           );
   declareProperty( "OutputHitsKey"          , m_hitsKey="Hits"              );
+  declareProperty( "FilterEmptyHits"        , m_filterEmptyHits=false       );
+  declareProperty( "MinEnergy"              , m_minEnergy=0.0               );
+  declareProperty( "OnlyRoI"                , m_onlyRoI=false               );
+  declareProperty( "EtaWindow"              , m_etaWindow=0.4f              );
+  declareProperty( "PhiWindow"              , m_phiWindow=0.4f              );
+  declareProperty( "TruthKey"               , m_truthKey="Particles"        );
+  declareProperty( "InputTruthKey"          , m_truthKey                    );
   declareProperty( "OutputLevel"            , m_outputLevel=1               );
 }
-
-//!=====================================================================
-
-CaloHitMerge::~CaloHitMerge()
-{;}
 
 //!=====================================================================
 
@@ -104,6 +109,14 @@ StatusCode CaloHitMerge::post_execute( EventContext &ctx ) const
   container.record( std::unique_ptr<xAOD::CaloHitContainer>(new xAOD::CaloHitContainer()) );
   float etot=0;
 
+  bool hasParticles = false;
+  SG::ReadHandle<xAOD::TruthParticleContainer> particles( m_truthKey, ctx );
+  if (m_onlyRoI) {
+    if (particles.isValid() && !particles->empty()) {
+      hasParticles = true;
+    }
+  }
+
   for ( auto key : m_collectionKeys ){
 
     MSG_DEBUG( "Reading all hits from collection with key " << key );
@@ -118,36 +131,34 @@ StatusCode CaloHitMerge::post_execute( EventContext &ctx ) const
 
     for (const auto &pair : **collection.ptr() )
     {
-      const xAOD::CaloHit* const_hit=pair.second;
-      
-      // Create the truth cell 
-      auto hit = new xAOD::CaloHit( const_hit->eta(),
-                                    const_hit->phi(),
-                                    const_hit->deltaEta(),
-                                    const_hit->deltaPhi(),
-                                    const_hit->hash(),
-                                    const_hit->sampling(),
-                                    const_hit->detector(),
-                                    const_hit->bc_duration(),
-                                    const_hit->bcid_start(),
-                                    const_hit->bcid_end()
-                                    );
-
-
-      hit->setDualReadout( const_hit->dualReadout() );
-      for ( int bcid = hit->bcid_start();  bcid <= hit->bcid_end(); ++bcid )
-      {
-        if( const_hit->dualReadout() ){ // energy of each PMT (tile dual readout)
-          hit->edepPmt( 0, bcid, const_hit->edepPmt(0, bcid) );
-          hit->edepPmt( 1, bcid, const_hit->edepPmt(1, bcid) );
-        }
-        hit->edep( bcid, const_hit->edep(bcid) ); // truth energy for each bunch crossing
-        hit->tof ( bcid, const_hit->tof(bcid) );  // truth time for each bunch crossing 
-                                                  // (in fact, this time is the time from the signal at the
-                                                  // moment its energy holds above 1*sigma noise threshold)
+      const xAOD::CaloHit* const_hit = pair.second;
+      if (!const_hit) {
+        continue;
       }
-      etot+=hit->edep();
 
+      // Check if empty hit filtering is enabled
+      if (m_filterEmptyHits && const_hit->edep() <= m_minEnergy) {
+        continue;
+      }
+
+      // Check if Region of Interest (RoI) filtering is enabled
+      if (m_onlyRoI && hasParticles) {
+        bool match = false;
+        for (const auto &par : *particles) {
+          float deltaEta = std::abs(par->eta() - const_hit->eta());
+          float deltaPhi = std::abs(CaloPhiRange::diff(par->phi(), const_hit->phi()));
+          if (deltaEta < m_etaWindow / 2.0f && deltaPhi < m_phiWindow / 2.0f) {
+            match = true;
+            break;
+          }
+        }
+        if (!match) {
+          continue; // Skip hit outside RoI
+        }
+      }
+      
+      auto hit = const_hit->copy();
+      etot += hit->edep();
       container->push_back( hit );
       
     }// Loop over all hits 

@@ -1,146 +1,177 @@
+"""
+CaloHitBuilder module.
+
+Provides the CaloHitBuilder coordinator class that creates and attaches
+sampling-level CaloHitMaker algorithms, the optional CaloFreeRunningHitWriter,
+and the master CaloHitMerge algorithm to the simulation ComponentAccumulator.
+"""
+
+from typing import Any, Callable, Dict, List, Optional
+import ROOT
+
+from GaugiKernel import Logger, LoggingLevel, Configurable
+from GaugiKernel.macros import MSG_INFO
+from GeoKernel.DetectorFlags import DetectorType
+from CaloHitBuilder.CaloHitFlags import FreeRunningFlags
+from G4Kernel import ComponentAccumulator
 
 __all__ = ["CaloHitBuilder"]
 
-from GaugiKernel import Logger, LoggingLevel
-from GaugiKernel.macros import MSG_INFO
-from CaloHitBuilder import CaloHitMaker
-from CaloHitBuilder import CaloHitMerge
-from CaloHitBuilder import CaloFreeRunningHitWriter
-from G4Kernel import ComponentAccumulator
 
-
-#
-# Calo cell builder
-#
 class CaloHitBuilder(Logger):
+    """
+    Coordinator class to set up calorimeter hit creation and merging.
 
-    def __init__(self, 
-                 name : str,
-                 OutputHitsKey: str,
-                 HistogramPath: str = "Expert",
-                 OutputLevel: int = LoggingLevel.toC('INFO'),
-                 ActiveEnergyOnly: bool = False,
-                 BirksLaw: bool = False,
-                 AtlasHitTime: bool = False,
-                 TileDualReadout: int = 0,
-                 FreeRunningHits: bool = False,
-                 FreeRunningBinning: bool = True,
-                 FreeRunningNtupleName: str = "CollectionTree",
-                 FreeRunningAtlasFormat: bool = False,
-                 EmecChargeCollection: bool = False,
-                 EmecChargeTables: str = "",
-                 EmecChargeFieldMap: str = "",
-                 EmecChargeHVMap: str = "",
-                 InputEventKey: str = "Events",
-                 ):
+    Iterates over all detector samplings configured in the detector description,
+    spawns a CaloHitMaker instance per sampling, and appends a CaloHitMerge
+    algorithm to combine all sampling collections into a unified CaloHitContainer.
+    Optionally attaches CaloFreeRunningHitWriter for ATLAS free-running hits.
+    """
 
-        Logger.__init__(self, name)
-        self.__recoAlgs = []
-        self.HistogramPath = HistogramPath
-        self.OutputLevel = OutputLevel
-        self.OutputHitsKey = OutputHitsKey
-        self.ActiveEnergyOnly = ActiveEnergyOnly
-        self.BirksLaw = BirksLaw
-        # Bunch crossing of the hits from the time of the ATLAS simulation (CaloHitMaker::hitTime)
-        self.AtlasHitTime = AtlasHitTime
-        self.TileDualReadout = TileDualReadout
-        # Free-running hits: the deposits of the ATLAS cells also go to a list (per PMT in the tile, per cell in the LAr and the FCal)
-        # written in the layout of the ATLAS HITS ntuple (CaloFreeRunningHitWriter, tree FreeRunningNtupleName); see
-        # CaloHitMaker::freeRunningTile, freeRunningLAr and fcalStep.
-        self.FreeRunningHits = FreeRunningHits
-        self.FreeRunningBinning = FreeRunningBinning
-        self.FreeRunningNtupleName = FreeRunningNtupleName
-        self.FreeRunningAtlasFormat = FreeRunningAtlasFormat
-        # Charge collection of the ATLAS EM end-cap in the free-running hits of the EMEC (F41 conserto 29; CaloHitMaker::emecChargeEnergy)
-        self.EmecChargeCollection = EmecChargeCollection
-        self.EmecChargeTables = EmecChargeTables
-        self.EmecChargeFieldMap = EmecChargeFieldMap
-        self.EmecChargeHVMap = EmecChargeHVMap
-        self.InputEventKey = InputEventKey
-        self.OutputCollectionKeys = []
+    def __init__(
+        self,
+        name: str,
+        OutputHitsKey: str = "Hits",
+        OnlyRoI: bool = False,
+        EtaWindow: float = 0.4,
+        PhiWindow: float = 0.4,
+        TruthKey: str = "Particles",
+        FilterEmptyHits: bool = False,
+        MinEnergy: float = 0.0,
+        HistogramPath: str = "Expert",
+        OutputLevel: int = LoggingLevel.toC("INFO"),
+        FreeRunningNtupleName: Optional[str] = None,
+        InputEventKey: str = "Events",
+        HitMakerCfg: Optional[Callable[..., Configurable]] = None,
+    ) -> None:
+        """
+        Initializes the CaloHitBuilder.
 
-    def configure(self):
+        Args:
+            name: Name of the builder instance.
+            OutputHitsKey: StoreGate key for the output merged CaloHitContainer.
+            OnlyRoI: Enable Region of Interest (RoI) hit filtering around truth particles.
+            EtaWindow: Eta window size for RoI matching.
+            PhiWindow: Phi window size for RoI matching.
+            TruthKey: StoreGate key for truth particles used in RoI matching.
+            FilterEmptyHits: Flag to filter out hits with energy <= MinEnergy.
+            MinEnergy: Minimum energy threshold for hit retention in MeV.
+            HistogramPath: Root path for monitoring histograms.
+            OutputLevel: Logging verbosity level.
+            FreeRunningNtupleName: Target TTree name for free-running hits.
+            InputEventKey: StoreGate key for input event headers.
+            HitMakerCfg: Optional explicit CaloHitMaker configurator override.
+        """
+        super().__init__(name)
+        self.RecoAlgs: List[Configurable] = []
+        self.HistogramPath: str = HistogramPath
+        self.OutputLevel: int = OutputLevel
+        self.OutputHitsKey: str = OutputHitsKey
+        self.OnlyRoI: bool = OnlyRoI
+        self.EtaWindow: float = EtaWindow
+        self.PhiWindow: float = PhiWindow
+        self.TruthKey: str = TruthKey
+        self.FilterEmptyHits: bool = FilterEmptyHits
+        self.MinEnergy: float = MinEnergy
+        self.FreeRunningNtupleName: Optional[str] = FreeRunningNtupleName
+        self.InputEventKey: str = InputEventKey
+        self.OutputCollectionKeys: List[str] = []
 
+    def compile(self, detector_construction: Any) -> None:
+        """
+        Configures all CaloHitMaker algorithms, the optional CaloFreeRunningHitWriter,
+        and the master CaloHitMerge algorithm.
+        """
         MSG_INFO(self, "Configure CaloHitBuilder.")
 
-        for samp in self.__detector.samplings:
+        from CaloHitBuilder.CaloHitMaker import CaloHitMakerCfg, AtlasCaloHitMakerCfg
 
+        hit_maker_map: Dict[DetectorType, Callable[..., Configurable]] = {
+            DetectorType.GALTIC: CaloHitMakerCfg,
+            DetectorType.ATLAS: AtlasCaloHitMakerCfg,
+        }
+
+        det_type: DetectorType = detector_construction.DetectorType
+        if det_type not in hit_maker_map:
+            raise ValueError(f"Unsupported DetectorType={det_type} in CaloHitBuilder.")
+
+        CaloHitMaker =  hit_maker_map[det_type]
+
+        for samp in detector_construction.get_samplings():
             MSG_INFO(
                 self,
-                "Create new CaloHitMaker and dump all hits into %s collection",
-                samp.CollectionKey
+                f"Create new CaloHitMaker and dump all hits into {samp.CollectionKey}",
             )
-            histogramPath = self.HistogramPath + '/' + samp.name()
-            alg = CaloHitMaker("CaloHitMaker", samp,
-                               OutputCollectionKey=samp.CollectionKey,
-                               SamplingNoiseStd=samp.Noise,  # TOF selection
-                               HistogramPath=histogramPath,
-                               OutputLevel=self.OutputLevel,
-                               # Use True when debug with only one thread
-                               DetailedHistograms=False,
-                               ActiveEnergyOnly=self.ActiveEnergyOnly,
-                               BirksLaw=self.BirksLaw,
-                               AtlasHitTime=self.AtlasHitTime,
-                               TileDualReadout=self.TileDualReadout,
-                               FreeRunningHits=self.FreeRunningHits,
-                               FreeRunningBinning=self.FreeRunningBinning,
-                               EmecChargeCollection=self.EmecChargeCollection,
-                               EmecChargeTables=self.EmecChargeTables,
-                               EmecChargeFieldMap=self.EmecChargeFieldMap,
-                               EmecChargeHVMap=self.EmecChargeHVMap
-                               )
 
-            self.__recoAlgs.append(alg)
+            histogramPath: str = f"{self.HistogramPath}/{samp.name()}"
+            alg: Configurable = CaloHitMaker(
+                f"CaloHitMaker_{samp.CollectionKey}",
+                samp,
+                OutputCollectionKey=samp.CollectionKey,
+                SamplingNoiseStd=samp.Noise,
+                HistogramPath=histogramPath,
+                OutputLevel=self.OutputLevel,
+                DetailedHistograms=False,
+            )
+
+            self.RecoAlgs.append(alg)
             self.OutputCollectionKeys.append(samp.CollectionKey)
-
-        # ATLAS FCal with its cells (F41 conserto 22; geometry/python/v2/FCAL.py): one maker per module and side, for the hit
-        # collection (one hit per tile, merged with the others) and, with FreeRunningHits, the free-running hits
-        for fm in getattr(self.__detector, 'fcal_modules', []):
-            MSG_INFO(self, "Create CaloHitMaker for %s and dump all hits into %s collection", fm.Name, fm.CollectionKey)
-            self.__recoAlgs.append( CaloHitMaker("CaloHitMaker", fm,
-                                                 OutputCollectionKey=fm.CollectionKey,
-                                                 HistogramPath=self.HistogramPath + '/' + fm.name(),
-                                                 OutputLevel=self.OutputLevel,
-                                                 ActiveEnergyOnly=self.ActiveEnergyOnly,
-                                                 BirksLaw=self.BirksLaw,
-                                                 AtlasHitTime=self.AtlasHitTime,
-                                                 FreeRunningHits=self.FreeRunningHits,
-                                                 FreeRunningBinning=self.FreeRunningBinning) )
-            self.OutputCollectionKeys.append(fm.CollectionKey)
 
         MSG_INFO(
             self,
-            "Create CaloHitMerge and dump all hit collections into"
-            " %s container",
-            "Hits")
-        # Merge all collection into a container
-        # and split between truth and reco
-        mergeAlg = CaloHitMerge("CaloHitMerge",
-                                InputCollectionKeys=self.OutputCollectionKeys,
-                                OutputHitsKey=self.OutputHitsKey,
-                                OutputLevel=self.OutputLevel)
-        self.__recoAlgs.append(mergeAlg)
+            f"Create CaloHitMerge and dump all hit collections into {self.OutputHitsKey} container",
+        )
 
-        if self.FreeRunningHits:
-            MSG_INFO(self, "Create CaloFreeRunningHitWriter (tree %s)", self.FreeRunningNtupleName)
-            self.__recoAlgs.append( CaloFreeRunningHitWriter("CaloFreeRunningHitWriter",
-                                                             InputEventKey=self.InputEventKey,
-                                                             NtupleName=self.FreeRunningNtupleName,
-                                                             AtlasFormat=self.FreeRunningAtlasFormat,
-                                                             OutputLevel=self.OutputLevel) )
+        # Merge all collections into a master container
+        mergeAlg: Configurable = Configurable(
+            ROOT.CaloHitMerge,
+            "CaloHitMerge",
+            InputCollectionKeys=self.OutputCollectionKeys,
+            OutputHitsKey=self.OutputHitsKey,
+            OnlyRoI=self.OnlyRoI,
+            EtaWindow=self.EtaWindow,
+            PhiWindow=self.PhiWindow,
+            TruthKey=self.TruthKey,
+            FilterEmptyHits=self.FilterEmptyHits,
+            MinEnergy=self.MinEnergy,
+            OutputLevel=self.OutputLevel,
+        )
 
-    def merge(self, acc: ComponentAccumulator):
+        self.RecoAlgs.append(mergeAlg)
+
+        if FreeRunningFlags.Enable:
+            from AtlasCaloHitTools import CaloFreeRunningHitWriter
+            ntuple_name = self.FreeRunningNtupleName or FreeRunningFlags.ntuple_name()
+            MSG_INFO(
+                self,
+                f"Create CaloFreeRunningHitWriter (tree {ntuple_name})",
+            )
+            self.RecoAlgs.append(
+                CaloFreeRunningHitWriter(
+                    "CaloFreeRunningHitWriter",
+                    InputEventKey=self.InputEventKey,
+                    NtupleName=ntuple_name,
+                    AtlasFormat=FreeRunningFlags.AtlasFormat,
+                    OutputLevel=self.OutputLevel,
+                )
+            )
+
+    def merge(self, acc: ComponentAccumulator) -> None:
         """
-        Obtains the detector from the ComponentAccumulator and appends
-        all the hit makers required by the accumulator's detector.
+        Obtains the detector description from the ComponentAccumulator,
+        configures the hit maker/merger algorithms, and appends them to the accumulator.
 
-        Parameters
-        ----------
-        acc : ComponentAccumulator
-            Accumulator to merge with
+        Args:
+            acc: The ComponentAccumulator to merge with.
         """
-
-        self.__detector = acc.detector()
-        self.configure()
-        for reco in self.__recoAlgs:
+        self.compile(
+            acc.detector_construction
+            if hasattr(acc, "detector_construction")
+            else acc.get_detector_construction()
+        )
+        for reco in self.RecoAlgs:
             acc += reco
+
+        if FreeRunningFlags.Enable and FreeRunningFlags.AtlasFormat:
+            from AtlasCaloHitTools import keep_only_collection_tree
+            acc.add_post_merge_hook(keep_only_collection_tree)
