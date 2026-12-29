@@ -4,7 +4,7 @@ from pathlib import Path
 from typing_extensions import Annotated
 import typer
 
-from GaugiKernel import file_parallel_job, ComponentAccumulator, LoggingLevel
+from GaugiKernel import file_parallel_job, ComponentAccumulator, LoggingLevel, run_hook
 from RootStreamBuilder import RootStreamESDReader, recordable, clear_recorded_items, RootStreamAODMaker
 from CaloCellBuilder import CaloCellNoiseSuppression
 from CaloClusterBuilder import CaloClusterMaker
@@ -23,7 +23,9 @@ def main(
     sigma_threshold: Annotated[float, typer.Option("--sigma-threshold", help="Noise sigma threshold for cell filtering (E > threshold * sigma).")] = 2.0,
     enable_monitoring: Annotated[bool, typer.Option("--enable-monitoring/--no-monitoring", help="Generate expert monitoring ROOT file.")] = False,
     monitoring_file: Annotated[str, typer.Option("--monitoring-file", help="Destination file for expert monitoring ROOT histograms.")] = "expert_monitoring.root",
-    preexec: Annotated[str, typer.Option("-p", "--preexec", help="The preexec command to run before reconstruction.")] = "''",
+    pre_init: Annotated[str, typer.Option("--pre-init", "-p", "--preexec", help="Pre-initialization Python code or .py script path.")] = "",
+    pre_exec: Annotated[str, typer.Option("--pre-exec", help="Pre-execution Python code or .py script path.")] = "",
+    post_exec: Annotated[str, typer.Option("--post-exec", help="Post-execution Python code or .py script path.")] = "",
 ):
     """
     Executes the offline reconstruction chain.
@@ -36,7 +38,7 @@ def main(
     output_file = str(output_file)
     outputLevel = LoggingLevel.toC(output_level)
 
-    exec(preexec)
+    run_hook(pre_init, locals())
 
 
     ESD = RootStreamESDReader(
@@ -115,7 +117,9 @@ def main(
         acc += mon
 
     print(acc)
+    run_hook(pre_exec, locals())
     acc.run(nov)
+    run_hook(post_exec, locals())
 
 
 if __name__ == "__main__":

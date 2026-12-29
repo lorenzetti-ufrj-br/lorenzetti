@@ -7,7 +7,7 @@ from typing import List
 from typing_extensions import Annotated
 import typer
 
-from GaugiKernel import file_parallel_job, ComponentAccumulator, LoggingLevel
+from GaugiKernel import file_parallel_job, ComponentAccumulator, LoggingLevel, run_hook
 from RootStreamBuilder import RootStreamHITReader, recordable, clear_recorded_items, RootStreamHITMaker
 from CaloHitBuilder import CaloHitPileupMergeCfg
 
@@ -22,7 +22,9 @@ def main(
     number_of_threads: Annotated[int, typer.Option("-nt", "--number-of-threads", help="Threads allocated per worker")] = 1,
     nov: Annotated[int, typer.Option("--nov", "--number-of-events", help="The total number of events to run.")] = -1,
     output_level: Annotated[str, typer.Option("-l", "--output-level", help="Logging verbosity level.")] = "INFO",
-    command: Annotated[str, typer.Option("-c", "--command", help="The preexec command")] = "''",
+    pre_init: Annotated[str, typer.Option("--pre-init", "-c", "--command", help="Pre-initialization Python code or .py script path.")] = "",
+    pre_exec: Annotated[str, typer.Option("--pre-exec", help="Pre-execution Python code or .py script path.")] = "",
+    post_exec: Annotated[str, typer.Option("--post-exec", help="Post-execution Python code or .py script path.")] = "",
 ):
     """
     Simulates pileup superposition by overlaying minimum bias events onto signal events.
@@ -33,7 +35,7 @@ def main(
     output_file = str(output_file)
     outputLevel = LoggingLevel.toC(output_level)
 
-    exec(command)
+    run_hook(pre_init, locals())
 
     def resolve_files(p_str: str) -> List[str]:
         p = Path(p_str)
@@ -84,7 +86,9 @@ def main(
         OutputLevel=outputLevel,
     )
     acc += HIT
+    run_hook(pre_exec, locals())
     acc.run(nov)
+    run_hook(post_exec, locals())
 
 
 if __name__ == "__main__":

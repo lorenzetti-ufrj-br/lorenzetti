@@ -13,7 +13,7 @@ from pathlib import Path
 from typing_extensions import Annotated
 import typer
 
-from GaugiKernel import file_parallel_job, ComponentAccumulator, LoggingLevel
+from GaugiKernel import file_parallel_job, ComponentAccumulator, LoggingLevel, run_hook
 from CaloCellBuilder import CaloCellBuilder
 from RootStreamBuilder import (
     RootStreamHITReader,
@@ -32,9 +32,9 @@ def main(
     nov: Annotated[int, typer.Option("--nov", "--number-of-events", help="Number of events to process.")] = -1,
     output_level: Annotated[str, typer.Option("-l", "--output-level", help="Logging verbosity level.")] = "INFO",
     save_all_cells: Annotated[bool, typer.Option("--save-all-cells", help="Save all cells in the ESD.")] = False,
-    pre_init: Annotated[str, typer.Option("--pre-init", help="Hook for pre-initialization code.")] = "''",
-    pre_exec: Annotated[str, typer.Option("--pre-exec", help="Hook for pre-execution code.")] = "''",
-    post_exec: Annotated[str, typer.Option("--post-exec", help="Hook for post-execution code.")] = "''",
+    pre_init: Annotated[str, typer.Option("--pre-init", help="Pre-initialization Python code or .py script path.")] = "",
+    pre_exec: Annotated[str, typer.Option("--pre-exec", help="Pre-execution Python code or .py script path.")] = "",
+    post_exec: Annotated[str, typer.Option("--post-exec", help="Post-execution Python code or .py script path.")] = "",
 ):
     clear_recorded_items()
 
@@ -46,7 +46,7 @@ def main(
         RootStreamESDFlags.SaveAllCells = True
         RootStreamESDFlags.OnlyRoI = False
 
-    exec(pre_init)
+    run_hook(pre_init, locals())
 
     HIT = RootStreamHITReader(
         "HITReader",
@@ -79,9 +79,9 @@ def main(
     )
     acc += ESD
 
-    exec(pre_exec)
+    run_hook(pre_exec, locals())
     acc.run(nov)
-    exec(post_exec)
+    run_hook(post_exec, locals())
 
 
 if __name__ == "__main__":

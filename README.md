@@ -29,13 +29,9 @@ Built upon **Geant4**, **Pythia8**, and **ROOT**, Lorenzetti models the complete
 
 **GALTIC v2** (*General Argon Liquid and Tile Integrated Calorimeter*) is Lorenzetti's high-performance, overlap-free $4\pi$ calorimeter model with ATLAS-TDR-inspired multi-segment granularity (`EMB`, `TileCal`, `EMEC`, `HEC`), 100% declarative JSON specification, and interactive 3D/2D visualization via **GeoView**:
 
-| 3D Cutaway View | Transverse ($X-Y$) Cross-Section |
+| 3D Detector View | Cutaway View |
 | :---: | :---: |
-| ![GALTIC v2 3D View](geometry/GALTIC/docs/view.png) | ![GALTIC v2 Front View](geometry/GALTIC/docs/front_view.png) |
-
-| Longitudinal ($R-Z$) Profile | Longitudinal ($R-Z$) with Technical Dimensions |
-| :---: | :---: |
-| ![GALTIC v2 R-Z View](geometry/GALTIC/docs/rz_view.svg) | ![GALTIC v2 R-Z Dimensions](geometry/GALTIC/docs/rz_view_dimensions.svg) |
+| ![GALTIC v2 3D View](geometry/GALTIC/docs/view.png) | ![GALTIC v2 Cutaway View](geometry/GALTIC/docs/view_cut.png) |
 
 ---
 
@@ -161,17 +157,34 @@ simu_trf.py -i input.EVT.root -o output.HIT.root --detector atlas -nw 8 -nt 2
 simu_trf.py -i input.EVT.root -o output.HIT.root --detector atlas --nov 5000
 ```
 
-### 🎛️ Dynamic Steering via Python Overrides (`--pre-init`)
-Steer any typed dataclass flag ([doc/flags.md](doc/flags.md)) directly from the command line without modifying files:
+### 🎛️ Dynamic Steering via Lifecycle Hooks (`--pre-init`, `--pre-exec`, `--post-exec`)
+Every CLI transform (`simu_trf.py`, `merge_trf.py`, `digit_trf.py`, `reco_trf.py`, `ntuple_trf.py`, `parquet_trf.py`, `monitoring_trf.py`) supports `--pre-init`, `--pre-exec`, and `--post-exec` hooks — accepting either **inline Python** or a **`.py` script path**:
 
 ```bash
-# Disable specific subdetectors and tune neutron time cuts in simulation:
-simu_trf.py -i input.EVT.root -o output.HIT.root --detector atlas \
-  --pre-init "from ATLAS import AtlasGeometryFlags as Geo; from CaloHitBuilder import CaloHitFlags; Geo.AtlasEmb = False; CaloHitFlags.NeutronTimeCut = 200.0"
-
-# Enable electronic cross-talk, defect masking, and disable noise in digitization:
-digit_trf.py -i input.HIT.root -o output.ESD.root --detector atlas \
+# 1. Inline Python overrides:
+digit_trf.py -i input.HIT.root -o output.ESD.root \
   --pre-init "from CaloCellBuilder import CaloFlags; CaloFlags.DoCrossTalk = True; CaloFlags.ElectronicNoise = False"
+
+# 2. Injecting Python script files (.py) at any stage:
+simu_trf.py -i input.EVT.root -o output.HIT.root --detector galtic --version 2 \
+  --pre-init my_pre_init.py \
+  --pre-exec my_pre_exec.py \
+  --post-exec my_post_exec.py
+
+# 3. Works identically on reconstruction, ntuple, parquet, and monitoring transforms:
+reco_trf.py -i output.ESD.root -o output.AOD.root \
+  --pre-init "from CaloClusterBuilder import CaloClusterFlags; CaloClusterFlags.EtaWindow = 0.3" \
+  --post-exec "print('Finished AOD:', output_file)"
+```
+
+*Example `my_pre_init.py`:*
+```python
+from CaloHitBuilder import CaloHitFlags
+from magfield import MagFieldFlags
+
+MagFieldFlags.Enable = True
+CaloHitFlags.DoBirksLaw = True
+CaloHitFlags.NeutronTimeCut = 150.0
 ```
 
 ### 📄 Batch Job Profiles via JSON (`--job-file`)

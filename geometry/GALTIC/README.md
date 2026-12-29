@@ -10,13 +10,9 @@ GALTIC is **100% file-driven and declarative**, decoupling geometry and electron
 
 The calorimeter geometry features fine $\eta \times \phi$ cell readout granularity, horizontal/vertical plate arrangements, dead material cryostats, and forward endcaps:
 
-| 3D Cutaway View | Transverse ($X-Y$) Cross-Section |
+| 3D Detector View | Cutaway View |
 | :---: | :---: |
-| ![GALTIC v2 3D View](docs/view.png) | ![GALTIC v2 Front View](docs/front_view.png) |
-
-| Longitudinal ($R-Z$) Profile | Longitudinal ($R-Z$) with Dimensions |
-| :---: | :---: |
-| ![GALTIC v2 R-Z View](docs/rz_view.svg) | ![GALTIC v2 R-Z Dimensions](docs/rz_view_dimensions.svg) |
+| ![GALTIC v2 3D View](docs/view.png) | ![GALTIC v2 Cutaway View](docs/view_cut.png) |
 
 ---
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing_extensions import Annotated
 import typer
 
-from GaugiKernel import file_parallel_job, LoggingLevel
+from GaugiKernel import file_parallel_job, LoggingLevel, run_hook
 from GaugiKernel.constants import MINUTES
 from G4Kernel import EventReader, ComponentAccumulator, G4Flags
 from RootStreamBuilder import recordable, clear_recorded_items, RootStreamHITMaker
@@ -33,9 +33,9 @@ def main(
     free_running_hits: Annotated[bool, typer.Option("--free-running-hits", help="Write hits in ATLAS HITS ntuple layout.")] = False,
     save_all_hits: Annotated[bool, typer.Option("--save-all-hits", help="Save all hits into the output file.")] = False,
     timeout: Annotated[int, typer.Option("--timeout", help="Timeout in minutes.")] = 10,
-    pre_init: Annotated[str, typer.Option("--pre-init", help="The preinit command")] = "''",
-    pre_exec: Annotated[str, typer.Option("--pre-exec", help="The preexec command")] = "''",
-    post_exec: Annotated[str, typer.Option("--post-exec", help="The postexec command")] = "''",
+    pre_init: Annotated[str, typer.Option("--pre-init", help="Pre-initialization Python code or .py script path.")] = "",
+    pre_exec: Annotated[str, typer.Option("--pre-exec", help="Pre-execution Python code or .py script path.")] = "",
+    post_exec: Annotated[str, typer.Option("--post-exec", help="Post-execution Python code or .py script path.")] = "",
 ):
     clear_recorded_items()
 
@@ -51,8 +51,8 @@ def main(
     if save_all_hits:
         CaloHitFlags.SaveAllHits = True
 
-    # 2. Executa pre_init (customizações do usuário via Python)
-    exec(pre_init)
+    # 2. Executa pre_init (customizações do usuário via Python ou script .py)
+    run_hook(pre_init, locals())
 
     # 3. Resolve defaults e validações dos domínios
     MagFieldFlags.apply_defaults(Detector=detector)
@@ -93,9 +93,9 @@ def main(
     if FreeRunningFlags.writes_standard_hits():
         acc += RootStreamHITMaker("RootStreamHITMaker", OutputLevel=outputLevel)
 
-    exec(pre_exec)
+    run_hook(pre_exec, locals())
     acc.run(number_of_events)
-    exec(post_exec)
+    run_hook(post_exec, locals())
 
 
 if __name__ == "__main__":
