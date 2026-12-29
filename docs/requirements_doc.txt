@@ -13,3 +13,4 @@ numpy
 expand_folders
 joblib
 prettytable
+myst-parser

@@ -15,12 +15,11 @@ def stage_simulation(ctx: RunContext) -> None:
     run_cmd(
         [
             "simu_trf.py",
-            "-i", str(ctx.sample_file("EVT")),
-            "-o", str(ctx.sample_file("HIT")),
+            "-i", str(ctx.sample_dir("EVT")),
+            "-o", str(ctx.sample_dir("HIT")),
             "--detector", ctx.detector,
             "--version", str(ctx.version),
             "-nt", str(ctx.threads),
-            "--merge",
         ],
         ctx,
         "simulation",
@@ -29,12 +28,12 @@ def stage_simulation(ctx: RunContext) -> None:
 
 @stage("verify_hit", deps=("simulation",), desc="Validate HIT Metadata & CaloHits")
 def stage_verify_hit(ctx: RunContext) -> None:
-    """Validate ``<Sample>.HIT.root`` Metadata (unique ``;1`` cycle, Detector, Flags) and CaloHits.
+    """Validate ``<Sample>_HIT`` Metadata (unique ``;1`` cycle, Detector, Flags) and CaloHits.
 
     Dependencies: ``simulation``.
     Objective: confirm hadd deduplication and finite calorimeter energy deposits.
     """
-    verify_hit_file(ctx.sample_file("HIT"), expected_nov=ctx.nov, detector=ctx.detector)
+    verify_hit_file(ctx.sample_dir("HIT"), expected_nov=ctx.nov, detector=ctx.detector)
 
 
 @stage("merge", deps=("simulation", "verify_evt_minbias"), desc="Simulate MinBias and merge pileup HITs")
@@ -63,7 +62,7 @@ def stage_merge(ctx: RunContext) -> None:
     run_cmd(
         [
             "merge_trf.py",
-            "-i", str(ctx.path("Zee.HIT.root")),
+            "-i", str(ctx.sample_dir("HIT")),
             "--pileup-files", str(ctx.path("mb.HIT.root")),
             "--pileup-avg", "2",
             "--pileup-sigma", "0",
@@ -85,7 +84,7 @@ def stage_verify_merge(ctx: RunContext) -> None:
     """
     verify_merge_file(
         merged_path=ctx.path("Zee.merged.HIT.root"),
-        signal_path=ctx.path("Zee.HIT.root"),
+        signal_path=ctx.sample_dir("HIT"),
         expected_nov=ctx.nov,
         detector=ctx.detector,
     )

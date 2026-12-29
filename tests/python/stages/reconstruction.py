@@ -13,28 +13,31 @@ def stage_reconstruction(ctx: RunContext) -> None:
     Input: ``<out_dir>/Zee.ESD.root``.
     Output: ``<out_dir>/Zee.AOD.root``.
     """
+    aod_dir = ctx.sample_dir("AOD")
     run_cmd(
         [
             "reco_trf.py",
-            "-i", str(ctx.sample_file("ESD")),
-            "-o", str(ctx.sample_file("AOD")),
+            "-i", str(ctx.sample_dir("ESD")),
+            "-o", str(aod_dir),
             "-nt", str(ctx.threads),
-            "--merge",
         ],
         ctx,
         "reconstruction",
     )
+    aod_chunks = sorted(str(p) for p in aod_dir.glob("*.root"))
+    if aod_chunks:
+        run_cmd(["hadd", "-f", str(ctx.sample_file("AOD")), *aod_chunks], ctx, "reconstruction_merge")
 
 
 @stage("verify_aod", deps=("reconstruction",), desc="Validate AOD links & shower shape physics")
 def stage_verify_aod(ctx: RunContext) -> None:
-    """Validate ``<Sample>.AOD.root`` Metadata, EDM link chain, and shower shape physics bounds.
+    """Validate ``<Sample>_AOD`` Metadata, EDM link chain, and shower shape physics bounds.
 
     Dependencies: ``reconstruction``.
     Objective: ensure ``Egamma -> CaloCluster -> CaloCell`` and ``CaloRings -> CaloCluster``
     links are valid and shower shapes (``reta``, ``rphi``, ``eratio``, ``weta2``) stay physical.
     """
-    verify_aod_links_and_physics(ctx.sample_file("AOD"), expected_nov=ctx.nov, detector=ctx.detector)
+    verify_aod_links_and_physics(ctx.sample_dir("AOD"), expected_nov=ctx.nov, detector=ctx.detector)
 
 
 @stage("physval", deps=("verify_aod",), in_all=False, desc="Physics validation against reference + PDF report")

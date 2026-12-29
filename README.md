@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="logo/logo.png" alt="Lorenzetti Framework" width="320" />
+  <img src="docs/assets/logo.png" alt="Lorenzetti Framework" width="320" />
 </p>
 
 <p align="center">
+  <a href="https://lorenzetti-ufrj-br.github.io/lorenzetti/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-0d6efd?logo=readthedocs&logoColor=white" alt="Documentation" /></a>
   <a href="https://zenodo.org/badge/latestdoi/370090835"><img src="https://zenodo.org/badge/370090835.svg" alt="DOI" /></a>
   <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/ci.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml"><img src="https://github.com/lorenzetti-ufrj-br/lorenzetti/actions/workflows/reco_sequence.yml/badge.svg" alt="Reco Sequence" /></a>
@@ -12,7 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
 </p>
 
-# 🔬 Lorenzetti Framework
+# Lorenzetti Framework
 
 **Lorenzetti** is a modular High Energy Physics (HEP) simulation, digitization, and reconstruction framework designed for fast research and development in calorimeter signal processing, trigger algorithms, and machine learning applications.
 
@@ -26,9 +27,9 @@ Built upon **Geant4**, **Pythia8**, and **ROOT**, Lorenzetti models the complete
 
 ---
 
-## 🧭 GALTIC v2 — Parametric $4\pi$ Calorimeter
+## GALTIC v2 — Parametric Calorimeter
 
-**GALTIC v2** (*General Argon Liquid and Tile Integrated Calorimeter*) is Lorenzetti's high-performance, overlap-free $4\pi$ calorimeter model with ATLAS-TDR-inspired multi-segment granularity (`EMB`, `TileCal`, `EMEC`, `HEC`), 100% declarative JSON specification, and interactive 3D/2D visualization via **GeoView**:
+**GALTIC v2** (*General Argon Liquid and Tile Integrated Calorimeter*) is Lorenzetti's high-performance, overlap-free  calorimeter model with ATLAS-TDR-inspired multi-segment granularity (`EMB`, `TileCal`, `EMEC`, `HEC`), 100% declarative JSON specification, and interactive 3D/2D visualization via **GeoView**:
 
 | 3D Detector View | Cutaway View |
 | :---: | :---: |
@@ -275,8 +276,9 @@ lorenzetti/
 
 ## 📚 Documentation & References
 
+- **📖 [Official Documentation (GitHub Pages)](https://lorenzetti-ufrj-br.github.io/lorenzetti/)**: Full installation, pipeline, lifecycle hooks, testing, and C++/Python API reference (`docs/`).
 - **[CHANGE_NOTES.md](CHANGE_NOTES.md)**: Comprehensive architectural guide and detailed changelog.
-- **[doc/flags.md](doc/flags.md)**: Complete reference manual for all `@dataclass` configuration flags.
+- **[docs/flags.md](docs/flags.md)**: Complete reference manual for all `@dataclass` configuration flags.
 - **[geometry/README.md](geometry/README.md)**: Detailed geometry architecture (`GALTIC`, `ATLAS`).
 - **[geometry/GALTIC/README.md](geometry/GALTIC/README.md)**: GALTIC parametric calorimeter design and JSON specifications.
 - **[geometry/ATLAS/README.md](geometry/ATLAS/README.md)**: ATLAS Run 4 geometry, GeoModel, and frozen showers.

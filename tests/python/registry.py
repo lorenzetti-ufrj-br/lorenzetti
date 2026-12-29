@@ -33,6 +33,10 @@ class RunContext:
         """Return `<out_dir>/<Sample>.<tier>.root` (e.g. Zee.AOD.root or JF17.AOD.root)."""
         return self.path(f"{self.sample_prefix}.{tier}.root")
 
+    def sample_dir(self, tier: str) -> Path:
+        """Return chunk directory `<out_dir>/<Sample>_<tier>` for parallel file_parallel_job stages."""
+        return self.path(f"{self.sample_prefix}_{tier}")
+
 
 @dataclass(frozen=True)
 class StageSpec:

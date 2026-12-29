@@ -25,6 +25,7 @@ This document details the major architectural enhancements, modernization effort
 17. [Decoupled 3-Package Geometry Architecture & Unified Factory (`GeoBase`, `GeoV1`, `GeoV2`)](#17-decoupled-3-package-geometry-architecture--unified-factory-geobase-geov1-geov2)
 18. [Decoupled Magnetic Field Packages (`MagField`, `MagFieldElements`)](#18-decoupled-magnetic-field-packages-magfield-magfieldelements)
 19. [ATLAS Geometry Modernization & v1/v2 Dual-Stack Architecture](#19-atlas-geometry-modernization--v1v2-dual-stack-architecture)
+20. [GeoView Overhaul, Local `snake_case` Assets, CLI Lifecycle Hooks & Dual-Sample PhysVal](#20-geoview-overhaul-local-snake_case-assets-cli-lifecycle-hooks--dual-sample-physval)
 
 ---
 
@@ -1049,5 +1050,41 @@ Following the successful modernization of GALTIC (parametric calorimeter) into a
 | **ATLAS v1/v2 Dual-Stack Architecture** | Monolithic legacy ATLAS with 24 flags and PyROOT AddVolume RPC loops | Coexisting `ATLAS::DetectorConstruction_v1` & `ATLAS::DetectorConstruction_v2`, `ATLAS.v1` & `ATLAS.v2`, `atlas_geometry.json` | Gradual migration; zero PyROOT loop overhead in v2; clean fluent builders; full backward compatibility |
 | **Volume-Bound Solenoid, ATLAS Consolidation & ESD RoI** | Duplicated solenoid params, dual ATLAS v1/v2, hardcoded `CaloHitMaker` materials, unfiltered 195k-cell ESD | `DM::Solenoid` `.magnetic_field()`, single `ATLAS::DetectorConstruction` + `GeoKernel.Layer`, `SkipMaterials` + histograms, `CaloCellMerge` `OnlyRoI` | Single source of truth for solenoid & OF weights; ~26× smaller default ESD (`11 MB` -> `426 KB`); clean `legacy/` archival |
 | **ConfigFlags, Metadata, GeoView & Modular `physval` Tests** | Fragmented flags, manual `--detector` per step, legacy `ci_tests/` & duplicated CI commands | Global `ConfigFlags`, auto-deduplicated ROOT/Parquet `Metadata/`, standalone Three.js/SVG `visualizer/`, modular `unit_tests.py` + `reco_tests.py` + `physval` PDF | Zero-config `digit_trf`, 100% vector 3D/2D PDF export, 32/32 unit tests, EDM link checks & ATLAS-style physics regression tracking |
+| **GeoView UX, Local Assets, Hooks & Dual PhysVal** | Split Controls/Colors drawers, remote `gaugi_download` for JSON/pulses, `simu`/`digit`-only inline `exec()`, `numpy` 1000-event Zee-only PhysVal | Dual Left/Right drawers, global+module opacity, 2000 DPI PNG + Framing Box, 2D Event Display, local `snake_case` data, `run_hook` on all 7 `*_trf.py`, ROOT `EgammaMonitoring` PhysVal (`500 Zee` + `500 JF17`) + `make rtest`/`ztest`/`jtest` | 100% offline lightweight builds, consistent LaTeX/SVG rendering, full 3D+2D event inspection, and fast EM+hadronic CI validation |
+
+---
+
+## 20. GeoView Overhaul, Local `snake_case` Assets, CLI Lifecycle Hooks & Dual-Sample PhysVal
+
+### 20.1. GeoView (`visualizer/`) Modernization
+- **Dual-Drawer Ergonomics & English UI:** Unified `Controls` and `Colors & Modules` into a single right-hand `Controls & Appearance` drawer, while moving `HIT / ESD Events` into an independent left-hand drawer (`#gv-drawer-left`) so both can stay open simultaneously. Translated the entire web UI and CLI messages to English.
+- **Global & Per-Module Opacity:** Added `group_opacities` and `volume_opacities` to `ColorTheme` with cascade `volume → group → global`, applied consistently across 3D WebGL (`view_3d.js`), 2D SVG (`view_2d.js`), and Matplotlib exports (`export_service.py`).
+- **Publication-Grade Export Controls:**
+  - Enabled **PNG export with real DPI control (`150`–`2000 DPI`)** across 3D (using temporary high-res WebGL resize up to `8192 px`) and 2D views, alongside vector `PDF` and `SVG`.
+  - Added `Square (1:1)` and `Custom (W × H in)` page sizes, an interactive non-exported **`Framing Box`** (`camera.setViewOffset` in 3D, `getLimitsForScreenRect` in 2D), and toggles for `Title`, `Axes & Ticks`, `Background Grid`, `Legend`, and `LaTeX Dimensions`.
+- **Native 2D SVG Labels, Multi-Segment Cell Grid & Keyboard Navigation:**
+  - Replaced `<foreignObject>` with 100% native SVG `<text>`/`<tspan>` (using `KaTeX_Caligraphic` / `KaTeX_Main` matching Matplotlib `mathtext.fontset = "cm"`), eliminating Safari/WebKit lag and zoom/pan detachment, with `getBBox()` selection, arrow-key nudging, font size up to `500`, and support in both `2D R-Z` and `2D X-Y`.
+  - Added multi-segment projective `Cell Grid` (`VolumeBounds.segments` from JSON `readouts`) with exact geometric ray clipping, `η` ray tip labels, adaptive stroke width for thin layers (`PSB`, `PSE`), and `+`/`-` (`Shift` for fine step) keyboard & dock zoom.
+- **Full 3D + 2D Event Display & File Browser:**
+  - Fixed `EventLoader` / `EventService` integration (`sampling → (rmin, rmax, zmin, zmax)`), added `GET /api/events/browse` (Server Host directory browser) and `POST /api/events/upload` (Local Machine upload, zero `python-multipart` dependency), `Prev/Next` event navigation, `Min E [MeV]` filter, `Show Event on Canvas` switch, and Inferno-colored cell rendering in `2D R-Z`, `2D X-Y`, and 2D exports.
+
+### 20.2. GALTIC v2 TDR Segmentation, Default Magnetic Field & Local `snake_case` Assets
+- **ATLAS-TDR Multi-Segment EMEC & HEC in GALTIC v2:** Restored multi-segment `readouts` in `GalticCfg_v2.py` (`EMEC1` 5-segment progression `0.003125 → 0.004167 → 0.00625 → 0.025 → 0.100`; `EMEC2/3` and `HEC1/2/3` transitions at $|\eta| = 2.5$).
+- **Magnetic Field Enabled by Default:** Updated `MagFieldFlags.apply_defaults` and `simu_trf.py` (`--enable-magnetic-field/--disable-magnetic-field`) so `Enable = True` (`SOLENOID`) is the default for both `GALTIC` and `ATLAS`.
+- **Local `snake_case` Data Assets:** Moved lightweight text assets (`~1.84 MB`: geometry JSONs, `pulse_lar.dat`, `pulse_tile.dat`, `emec_tables_atlas_p2_run4_01_01_00.csv`, `hv_emec_map_v02.dat`, `lar_fcal_electrodes_06.csv`) directly into `geometry/GALTIC/data/` and `geometry/ATLAS/data/` via CMake `file(COPY ...)`, reserving `gaugi_download` exclusively for heavy external binaries.
+
+### 20.3. Unified CLI Lifecycle Hooks (`GaugiKernel.run_hook`)
+- Added `GaugiKernel.run_hook(hook, context)` supporting both **inline Python** (`--pre-init "from x import y; y.w = True"`) and **`.py` script files** (`--pre-init my_pre_init.py`).
+- Standardized `--pre-init`, `--pre-exec`, and `--post-exec` across all 7 CLI transforms (`simu_trf.py`, `merge_trf.py`, `digit_trf.py`, `reco_trf.py`, `ntuple_trf.py`, `parquet_trf.py`, `monitoring_trf.py`).
+
+### 20.4. ROOT `EgammaMonitoring` PhysVal (`Zee` + `JF17`, 500 events) & Makefile Shortcuts
+- Enabled `EgammaMonitoring` by default in `reco_trf.py` and refactored `tests/python/validators/physval.py` to read ROOT `TH1F` histograms (with `ROOT.TH1D` AOD fallback), adding `eta` and `phi` distributions while keeping compact JSON bin references.
+- Added `--sample` (`zee` | `jf17`) to `reco_tests.py` without duplicating stage names, split CI into `.github/workflows/physval_zee.yml` and `.github/workflows/physval_jf17.yml` (`500` events each, triggered on `push` and `pull_request`), added `make rtest`, `make ztest`, and `make jtest` to `Makefile`, and updated `README.md` (logo, badges, GALTIC v2 showcase, and pre-commit test guide).
+
+### 20.5. Documentation Overhaul (`doc/` → `docs/`, MyST-Markdown & GitHub Pages)
+- Renamed `doc/` to `docs/` and relocated `logo/logo.png` to `docs/assets/logo.png`, updating `Makefile`, `.github/workflows/pages.yml` (`docs/build/html`), `docs/Doxyfile` (`kernel`, `magfield`, `tools`), and `docs/source/conf.py`.
+- Enabled `myst_parser` in Sphinx and organized `docs/source/` into `getting_started/` (installation, quickstart), `pipeline/` (stages, lifecycle hooks & steering, GeoView), `subsystems/` (auto-composed via `{include}` from package `README.md` files), and `contributing/` (testing & Git/CI workflow).
+- Added a direct badge and link to the GitHub Pages documentation (`https://lorenzetti-ufrj-br.github.io/lorenzetti/`) in the root `README.md`.
+
 
 

@@ -17,6 +17,7 @@ release = '1.0.0'
 
 # General configuration
 extensions = [
+    'myst_parser',
     'sphinx.ext.autodoc',
     'sphinx.ext.autosummary',
     'sphinx.ext.napoleon',
@@ -26,6 +27,18 @@ extensions = [
     'breathe',
     'nbsphinx',
 ]
+
+myst_enable_extensions = [
+    'colon_fence',
+    'dollarmath',
+    'amsmath',
+    'deflist',
+]
+myst_heading_anchors = 3
+source_suffix = {
+    '.rst': 'restructuredtext',
+    '.md': 'markdown',
+}
 
 # Breathe configuration
 breathe_projects = {
@@ -42,7 +55,7 @@ exclude_patterns = []
 
 # HTML output
 html_theme = 'sphinx_rtd_theme'
-html_logo = '_static/images/logo.png'
+html_logo = '../assets/logo.png'
 html_static_path = ['_static']
 
 # If true, `todo` and `todoList` produce output, else they produce nothing.

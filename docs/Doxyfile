@@ -6,9 +6,9 @@ CREATE_SUBDIRS         = NO
 OUTPUT_LANGUAGE        = English
 
 # Input configuration
-INPUT                  = ../core ../events ../generator ../geometry ../reconstruction
+INPUT                  = ../kernel ../events ../generator ../geometry ../magfield ../reconstruction ../tools
 RECURSIVE              = YES
-EXCLUDE_PATTERNS       = */python/* */build/* */doc/* */examples/* */test/*
+EXCLUDE_PATTERNS       = */python/* */build/* */docs/* */examples/* */test/* */tests/* */legacy/*
 FILE_PATTERNS          = *.cxx *.h *.hpp
 
 # XML generation for Breathe
@@ -22,4 +22,4 @@ ENABLE_PREPROCESSING   = YES
 MACRO_EXPANSION        = YES
 EXPAND_ONLY_PREDEF     = NO
 SEARCH_INCLUDES        = YES
-INCLUDE_PATH           = ../core ../events ../generator ../geometry ../reconstruction
+INCLUDE_PATH           = ../kernel ../events ../generator ../geometry ../magfield ../reconstruction ../tools

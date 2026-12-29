@@ -23,8 +23,7 @@ def stage_generation(ctx: RunContext) -> None:
             "--nov", str(ctx.nov),
             "--seed", str(ctx.seed),
             "-nt", str(ctx.threads),
-            "--merge",
-            "-o", str(ctx.sample_file("EVT")),
+            "-o", str(ctx.sample_dir("EVT")),
         ],
         ctx,
         "generation",
@@ -39,7 +38,7 @@ def stage_verify_evt_zee(ctx: RunContext) -> None:
     Objective: catch generator regressions or empty/NaN truth records before Geant4.
     """
     proc = "jets" if ctx.sample.lower() == "jf17" else "zee"
-    verify_evt(ctx.sample_file("EVT"), expected_nov=ctx.nov, process=proc)
+    verify_evt(ctx.sample_dir("EVT"), expected_nov=ctx.nov, process=proc)
 
 
 @stage("gen_minbias", desc="Generate MinBias pileup EVT events")
