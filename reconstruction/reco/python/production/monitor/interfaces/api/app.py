@@ -5,15 +5,39 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from ...application.monitor_service import MonitorService
 from ...domain.models import CancelRequest, CleanRequest, RetryRequest
 
 
-def create_app(root_dir: Path, read_only: bool = False) -> FastAPI:
-    service = MonitorService(root_dir=root_dir, read_only=read_only)
+class RootDirRequest(BaseModel):
+    path: str
+
+
+def create_app(
+    root_dir: Path,
+    read_only: bool = False,
+    dev_theme: bool = False,
+    theme_path: Optional[Path] = None,
+) -> FastAPI:
+    service = MonitorService(root_dir=root_dir, read_only=read_only, dev_theme=dev_theme, theme_path=theme_path)
     app = FastAPI(title="Lorenzetti Production Monitor (BigPanDA-lite)", version="1.0.0")
     web_dir = Path(__file__).resolve().parent.parent / "web"
+
+    @app.get("/api/fs/browse")
+    def fs_browse(path: Optional[str] = None):
+        try:
+            return service.browse_directory(path)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/root")
+    def set_root(body: RootDirRequest):
+        try:
+            return service.set_root_dir(Path(body.path))
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
 
     @app.get("/api/campaigns")
     def list_campaigns():

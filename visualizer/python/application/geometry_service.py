@@ -11,17 +11,30 @@ from visualizer.domain.palettes import get_preset_colors
 class GeometryService:
     """Loads detector geometry JSON and exposes normalized volumes and subsystem groups."""
 
-    def __init__(self, geometry_path: str) -> None:
-        self.geometry_path = str(geometry_path)
+    def __init__(self, geometry_path: Optional[str] = None) -> None:
+        self.geometry_path: Optional[str] = str(geometry_path) if geometry_path else None
         self._raw: Dict[str, Any] = {}
         self._volumes: List[VolumeBounds] = []
         self._groups: List[SubsystemGroup] = []
-        self._detector_name: str = "Detector"
-        self._version: str = "1"
+        self._detector_name: str = "No Detector"
+        self._version: str = "-"
+        if self.geometry_path:
+            self.reload()
+
+    def load_path(self, geometry_path: str) -> None:
+        """Switch to a new geometry JSON path and reload."""
+        self.geometry_path = str(geometry_path)
         self.reload()
 
     def reload(self) -> None:
         """Reloads the geometry JSON from disk and rebuilds volumes and subsystem groups."""
+        if not self.geometry_path:
+            self._raw = {}
+            self._volumes = []
+            self._groups = []
+            self._detector_name = "No Detector"
+            self._version = "-"
+            return
         path = Path(self.geometry_path)
         if not path.is_file():
             raise FileNotFoundError(f"Geometry JSON not found: {self.geometry_path}")

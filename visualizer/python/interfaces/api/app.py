@@ -17,9 +17,12 @@ from visualizer.interfaces.api.routers import events, export, geometry, layouts
 
 
 def create_api_app(
-    geometry_path: str,
+    geometry_path: Optional[str] = None,
     event_file: Optional[str] = None,
+    dev_theme: bool = False,
+    theme_path: Optional[str] = None,
 ) -> FastAPI:
+    import json
     app = FastAPI(title="Lorenzetti GeoView API", version="1.0.0")
     app.add_middleware(
         CORSMiddleware,
@@ -33,10 +36,20 @@ def create_api_app(
     draw_svc = DrawingService()
     exp_svc = ExportService()
 
+    theme_overrides = {}
+    if theme_path and Path(theme_path).is_file():
+        try:
+            raw_t = json.loads(Path(theme_path).read_text(encoding="utf-8"))
+            theme_overrides = {str(k): str(v) for k, v in raw_t.items() if str(k).startswith("--")}
+        except Exception:
+            theme_overrides = {}
+
     app.state.geometry_service = geo_svc
     app.state.event_service = evt_svc
     app.state.drawing_service = draw_svc
     app.state.export_service = exp_svc
+    app.state.dev_theme = dev_theme
+    app.state.theme_overrides = theme_overrides
 
     app.include_router(geometry.router, prefix="/api", tags=["geometry"])
     app.include_router(events.router, prefix="/api", tags=["events"])
@@ -46,6 +59,15 @@ def create_api_app(
     @app.get("/api/health")
     def health():
         return {"status": "ok", "detector": geo_svc.detector_name, "version": geo_svc.version}
+
+    @app.get("/api/ui-config")
+    def ui_config():
+        return {
+            "dev_theme": app.state.dev_theme,
+            "theme_overrides": app.state.theme_overrides,
+            "has_geometry": bool(geo_svc.geometry_path),
+            "geometry_path": geo_svc.geometry_path,
+        }
 
     web_dir = Path(__file__).resolve().parent.parent / "web"
     if web_dir.is_dir():

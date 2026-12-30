@@ -24,6 +24,11 @@
   --rail-w: 56px;
   --topbar-h: 48px;
   --status-h: 28px;
+  --rail-top: #0E2942;
+  --rail-bot: #001C33;
+  --rail-bg: linear-gradient(180deg, var(--rail-top), var(--rail-bot));
+  --rail-icon: #dbeafe;
+  --rail-active: #0d6efd;
   --color-success: #1FA971;
   --color-secondary: #00A3E0;
   --color-warning: #F4B740;
@@ -43,19 +48,19 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg-mai
   background: var(--bg-main); color: var(--text-main); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
 
-/* Slim Icon Rail (56px, moda-hub navy gradient) */
+/* Slim Icon Rail (56px, customizable gradient) */
 .gv-rail {
   position: fixed; inset: 0 auto 0 0; width: var(--rail-w);
-  background: linear-gradient(180deg, #0E2942, #001C33);
+  background: var(--rail-bg);
   display: flex; flex-direction: column; align-items: center; padding: .6rem 0; gap: .35rem; z-index: 1050;
 }
 .rail-btn {
   width: 40px; height: 40px; border-radius: 10px; border: 0; background: transparent;
-  color: rgba(255, 255, 255, .75); font-size: 1.15rem; display: flex; align-items: center; justify-content: center;
-  cursor: pointer; transition: background .15s, color .15s;
+  color: var(--rail-icon); opacity: .82; font-size: 1.15rem; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background .15s, color .15s, opacity .15s;
 }
-.rail-btn:hover { color: #fff; background: rgba(255, 255, 255, .12); }
-.rail-btn.active { color: #fff; background: linear-gradient(90deg, #1677ff, #0d6efd); box-shadow: 0 3px 10px rgba(13, 110, 253, .45); }
+.rail-btn:hover { opacity: 1; background: rgba(255, 255, 255, .12); }
+.rail-btn.active { opacity: 1; color: #fff; background: var(--rail-active); box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
 .rail-sep { width: 28px; border-color: rgba(255, 255, 255, .2); margin: .35rem 0; }
 
 /* Full-Bleed Stage */

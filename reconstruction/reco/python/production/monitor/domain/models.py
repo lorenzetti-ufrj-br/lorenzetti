@@ -27,6 +27,7 @@ class StageExecution(BaseModel):
 class JobInfo(BaseModel):
     task_id: int
     state: JobState = JobState.NOT_STARTED
+    is_scout: bool = False
     slurm_job_id: Optional[str] = None
     hostname: Optional[str] = None
     current_stage: Optional[str] = None
@@ -69,6 +70,8 @@ class CampaignSummary(BaseModel):
     remaining: int = 0
     progress_pct: float = 0.0
     scout_status: Optional[str] = None
+    scout_passed: Optional[int] = None
+    scout_total: Optional[int] = None
     stages: List[StageStats] = Field(default_factory=list)
 
 
@@ -76,6 +79,8 @@ class GlobalOverview(BaseModel):
     root_dir: str
     mode: str  # 'multi' | 'single'
     read_only: bool = False
+    dev_theme: bool = False
+    theme_overrides: Dict[str, str] = Field(default_factory=dict)
     total_campaigns: int = 0
     total_jobs: int = 0
     done: int = 0

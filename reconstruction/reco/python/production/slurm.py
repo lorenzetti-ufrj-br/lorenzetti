@@ -205,7 +205,7 @@ def query_squeue(job_name: str) -> Dict[int, Tuple[str, str]]:
     """Return {task_id: (state, slurm_job_id)} for active SLURM jobs matching job_name."""
     try:
         res = subprocess.run(
-            ["squeue", "--noheader", "--name", job_name, "-o", "%i %K %T"],
+            ["squeue", "-r", "--noheader", "--name", job_name, "-o", "%i %K %T"],
             capture_output=True,
             text=True,
             timeout=10,

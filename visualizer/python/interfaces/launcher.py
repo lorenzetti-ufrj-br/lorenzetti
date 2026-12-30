@@ -26,15 +26,22 @@ def export_vector_pdf(
 
 
 def launch_visualizer(
-    geometry_path: str,
+    geometry_path: Optional[str] = None,
     event_file: Optional[str] = None,
     host: str = "127.0.0.1",
     port: int = 8050,
     debug: bool = False,
+    dev_theme: bool = False,
+    theme_path: Optional[str] = None,
 ) -> None:
     """Starts the unified FastAPI server serving both REST /api/* and the Three.js Web UI."""
     import uvicorn
     from visualizer.interfaces.api.app import create_api_app
 
-    app = create_api_app(geometry_path=geometry_path, event_file=event_file)
+    app = create_api_app(
+        geometry_path=geometry_path,
+        event_file=event_file,
+        dev_theme=dev_theme,
+        theme_path=theme_path,
+    )
     uvicorn.run(app, host=host, port=port, log_level="info" if debug else "warning")

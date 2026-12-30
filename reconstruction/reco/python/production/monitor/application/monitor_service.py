@@ -32,11 +32,72 @@ from ..domain.models import (
 class MonitorService:
     """Reads campaign directories, status JSONs, logs, and live SLURM queue state."""
 
-    def __init__(self, root_dir: Path, read_only: bool = False, squeue_ttl: float = 5.0) -> None:
+    def __init__(
+        self,
+        root_dir: Path,
+        read_only: bool = False,
+        squeue_ttl: float = 5.0,
+        dev_theme: bool = False,
+        theme_path: Optional[Path] = None,
+    ) -> None:
         self.root_dir = Path(root_dir).resolve()
         self.read_only = read_only
+        self.dev_theme = dev_theme
+        self.theme_overrides: Dict[str, str] = {}
+        if theme_path and Path(theme_path).is_file():
+            try:
+                raw_t = json.loads(Path(theme_path).read_text(encoding="utf-8"))
+                self.theme_overrides = {str(k): str(v) for k, v in raw_t.items() if str(k).startswith("--")}
+            except Exception:
+                self.theme_overrides = {}
         self._squeue_ttl = squeue_ttl
         self._squeue_cache: Dict[str, Tuple[float, Dict[int, Tuple[str, str]]]] = {}
+
+    def set_root_dir(self, new_root: Path) -> GlobalOverview:
+        target = Path(new_root).expanduser().resolve()
+        if not target.is_dir():
+            raise FileNotFoundError(f"Directory not found: {target}")
+        self.root_dir = target
+        self._squeue_cache.clear()
+        return self.get_global_overview()
+
+    def browse_directory(self, path: Optional[str] = None) -> Dict[str, Any]:
+        target = Path(path).expanduser().resolve() if path else self.root_dir
+        if not target.is_dir():
+            raise FileNotFoundError(f"Directory not found: {target}")
+
+        entries: List[Dict[str, Any]] = []
+        try:
+            children = sorted(target.iterdir(), key=lambda p: p.name.lower())
+        except PermissionError:
+            children = []
+
+        for child in children:
+            if not child.is_dir() or child.name.startswith("."):
+                continue
+            is_camp = (child / "campaign.yaml").is_file()
+            child_camps = 0
+            if not is_camp:
+                try:
+                    child_camps = sum(
+                        1 for sub in child.iterdir()
+                        if sub.is_dir() and (sub / "campaign.yaml").is_file()
+                    )
+                except PermissionError:
+                    child_camps = 0
+            entries.append({
+                "name": child.name,
+                "path": str(child),
+                "is_campaign": is_camp,
+                "child_campaigns": child_camps,
+            })
+
+        return {
+            "current": str(target),
+            "parent": str(target.parent) if target.parent != target else None,
+            "is_campaign": (target / "campaign.yaml").is_file(),
+            "entries": entries,
+        }
 
     def _is_single_campaign(self) -> bool:
         return (self.root_dir / "campaign.yaml").is_file()
@@ -97,6 +158,8 @@ class MonitorService:
         total = cfg.n_jobs
         statuses = self._read_statuses(cfg)
         active = self._get_squeue(cfg.name)
+        c_state = self._read_campaign_state(cfg)
+        scout_total = int(c_state.get("scout_total") or c_state.get("scout_jobs") or 0)
         jobs: List[JobInfo] = []
 
         for tid in range(total):
@@ -129,6 +192,7 @@ class MonitorService:
                 JobInfo(
                     task_id=tid,
                     state=jstate,
+                    is_scout=(scout_total > 0 and tid < scout_total),
                     slurm_job_id=active[tid][1] if tid in active else (raw.get("slurm_job_id") if raw else None),
                     hostname=raw.get("hostname") if raw else None,
                     current_stage=raw.get("current_stage") if raw else None,
@@ -177,6 +241,11 @@ class MonitorService:
                 )
             )
 
+        scout_total = c_state.get("scout_total") or c_state.get("scout_jobs")
+        scout_passed = c_state.get("scout_passed")
+        if scout_total and scout_passed is None:
+            scout_passed = sum(1 for j in jobs[:int(scout_total)] if j.state == JobState.DONE)
+
         return CampaignSummary(
             name=cfg.name,
             path=str(cfg.output_dir),
@@ -192,6 +261,8 @@ class MonitorService:
             remaining=total - done,
             progress_pct=round(100.0 * done / max(1, total), 1),
             scout_status=c_state.get("scout_status"),
+            scout_passed=scout_passed,
+            scout_total=scout_total,
             stages=stage_stats,
         )
 
@@ -202,6 +273,8 @@ class MonitorService:
             root_dir=str(self.root_dir),
             mode="single" if self._is_single_campaign() else "multi",
             read_only=self.read_only,
+            dev_theme=self.dev_theme,
+            theme_overrides=self.theme_overrides,
             total_campaigns=len(summaries),
             total_jobs=sum(s.total_jobs for s in summaries),
             done=sum(s.done for s in summaries),
@@ -229,7 +302,10 @@ class MonitorService:
         cfg = self.get_campaign_or_raise(name)
         jobs = self._build_job_list(cfg)
         if state:
-            jobs = [j for j in jobs if j.state.value.lower() == state.lower()]
+            if state.lower() == "scout":
+                jobs = [j for j in jobs if j.is_scout]
+            else:
+                jobs = [j for j in jobs if j.state.value.lower() == state.lower()]
         if stage:
             jobs = [
                 j for j in jobs
@@ -248,9 +324,16 @@ class MonitorService:
         cfg = self.get_campaign_or_raise(name)
         tid = f"{task_id:04d}"
         log_path = cfg.output_dir / "logs" / "tasks" / f"task_{tid}" / f"{stage}.log"
-        if not log_path.exists():
-            return f"[No log found at {log_path}]"
-        return log_path.read_text(encoding="utf-8", errors="replace")
+        if log_path.exists():
+            return log_path.read_text(encoding="utf-8", errors="replace")
+        # Fallback to SLURM stdout log while stage is still starting/running
+        slurm_dir = cfg.output_dir / "logs" / "slurm"
+        if slurm_dir.exists():
+            matches = sorted(slurm_dir.glob(f"slurm_*_{task_id}.out"), key=lambda p: p.stat().st_mtime, reverse=True)
+            if matches:
+                header = f"[Stage log '{stage}.log' not yet written — showing {matches[0].name}]\n\n"
+                return header + matches[0].read_text(encoding="utf-8", errors="replace")
+        return f"[No log found at {log_path}]"
 
     def get_errors(self, name: str) -> List[ErrorGroup]:
         cfg = self.get_campaign_or_raise(name)

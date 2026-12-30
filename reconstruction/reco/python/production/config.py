@@ -161,9 +161,15 @@ class CampaignConfig:
         else:
             container_cfg.build_dir = os.path.expandvars(raw_bd)
 
+        raw_out = Path(os.path.expandvars(str(raw["output_dir"])))
+        if not raw_out.is_absolute() and (
+            (path.parent / "status").exists() or (path.parent / "run_array.sbatch").exists()
+        ):
+            raw_out = path.parent.resolve()
+
         return cls(
             name=str(raw["name"]),
-            output_dir=Path(os.path.expandvars(str(raw["output_dir"]))),
+            output_dir=raw_out,
             sample=str(raw.get("sample", "Zee")),
             base_seed=int(raw.get("base_seed", 512)),
             run_number=int(raw.get("run_number", 20261229)),

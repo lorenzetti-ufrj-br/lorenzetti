@@ -23,11 +23,7 @@
   <header class="gv-topbar">
     <div class="d-flex align-items-center gap-3">
       <span class="gv-brand">GEOVIEW</span>
-      <div class="btn-group btn-group-sm" role="group" id="view-tabs">
-        <button class="btn btn-primary active" data-view="3d"><i class="bi bi-box me-1"></i>3D</button>
-        <button class="btn btn-outline-secondary" data-view="rz"><i class="bi bi-arrows-expand me-1"></i>2D R-Z</button>
-        <button class="btn btn-outline-secondary" data-view="xy"><i class="bi bi-bullseye me-1"></i>2D X-Y</button>
-      </div>
+      <div class="d-none" id="view-tabs"></div>
     </div>
     <div class="d-flex align-items-center gap-2">
       <span id="badge-detector" class="sensor-badge sensor-badge-healthy"><i class="bi bi-cpu"></i> Loading...</span>
@@ -38,14 +34,14 @@
     </div>
   </header>
 
-  <!-- Slim Icon Rail (56px, moda-hub navy gradient) -->
+  <!-- Slim Icon Rail (56px: Views + Geometry Directory + Theme Studio) -->
   <aside class="gv-rail">
     <button class="rail-btn active" data-view="3d" title="3D View"><i class="bi bi-box"></i></button>
     <button class="rail-btn" data-view="rz" title="2D Longitudinal (R-Z)"><i class="bi bi-arrows-expand"></i></button>
     <button class="rail-btn" data-view="xy" title="2D Transversal (X-Y)"><i class="bi bi-bullseye"></i></button>
     <hr class="rail-sep" />
-    <button class="rail-btn" data-drawer="events" title="HIT / ESD Events (Left Drawer)"><i class="bi bi-activity"></i></button>
-    <button class="rail-btn" data-drawer="export" title="Export PNG / PDF (Right Drawer)"><i class="bi bi-file-earmark-arrow-down"></i></button>
+    <button class="rail-btn" id="rail-geo-browser" title="Load Detector Geometry JSON"><i class="bi bi-folder2-open"></i></button>
+    <button class="rail-btn d-none" id="rail-theme-studio" title="Theme Studio (--dev-theme)"><i class="bi bi-palette"></i></button>
   </aside>
 
   <!-- Full-Bleed Viewport Workspace (~94% of screen) -->
@@ -79,6 +75,8 @@
       <button id="dock-axial" class="dock-btn" title="Toggle Axial Cut Z ≥ 0"><i class="bi bi-scissors"></i><span>Axial</span></button>
       <button id="dock-grid" class="dock-btn" title="Toggle (η, φ) Grid"><i class="bi bi-grid-3x3"></i><span>Grid</span></button>
       <button id="dock-controls" class="dock-btn" title="Open/Close Controls & Appearance"><i class="bi bi-sliders"></i><span>Controls</span></button>
+      <button id="dock-events" class="dock-btn" data-drawer="events" title="HIT / ESD Events (Left Drawer)"><i class="bi bi-activity"></i><span>Events</span></button>
+      <button id="dock-export" class="dock-btn" data-drawer="export" title="Export Options (Right Drawer)"><i class="bi bi-file-earmark-arrow-down"></i><span>Export</span></button>
       <button id="dock-pdf" class="dock-btn dock-btn-primary" title="Quick Download (PNG in 3D / PDF in 2D)"><i class="bi bi-download"></i><span id="dock-export-label">PNG</span></button>
     </div>
 
@@ -303,6 +301,37 @@
     </div>
   </div>
 
-  <script type="module" src="/static/js/app.js?v=4"></script>
+  <!-- Detector Geometry JSON Browser Modal -->
+  <div id="modal-geo-browser" class="gv-modal-backdrop d-none">
+    <div class="card shadow-lg" style="width:min(680px,94vw);max-height:85vh;overflow:hidden;">
+      <div class="drawer-header">
+        <span class="fw-bold"><i class="bi bi-folder2-open me-1"></i>Load Detector Geometry JSON</span>
+        <button id="btn-close-geo-browser" class="btn-close btn-sm" title="Close"></button>
+      </div>
+      <div class="p-3" style="overflow-y:auto;">
+        <div id="geo-shortcuts" class="d-flex flex-wrap gap-1 mb-2"></div>
+        <div class="input-group input-group-sm mb-2">
+          <button id="geo-btn-up" class="btn btn-outline-secondary" title="Parent directory"><i class="bi bi-arrow-up"></i></button>
+          <input type="text" id="geo-path-input" class="form-control" placeholder="Directory path" />
+          <button id="geo-btn-go" class="btn btn-outline-primary">Browse</button>
+        </div>
+        <div id="geo-list" class="border rounded p-1" style="max-height:340px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Theme Studio Modal (--dev-theme) -->
+  <div id="modal-theme-studio" class="gv-modal-backdrop d-none">
+    <div class="card shadow-lg" style="width:min(760px,94vw);max-height:88vh;overflow:hidden;">
+      <div class="drawer-header">
+        <span class="fw-bold"><i class="bi bi-palette me-1"></i>GeoView Theme Studio (--dev-theme)</span>
+        <button id="btn-close-theme-studio" class="btn-close btn-sm" title="Close"></button>
+      </div>
+      <div id="theme-studio-body" class="p-3" style="overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/app.js?v=5"></script>
+  <script src="/static/js/geo_extras.js?v=1"></script>
 </body>
 </html>

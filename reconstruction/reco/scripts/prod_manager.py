@@ -101,8 +101,9 @@ def submit(
     config: Path = typer.Argument(..., help="Path to campaign.yaml"),
     scout: bool = typer.Option(False, "--scout", help="Submit only scout jobs (manual pilot)"),
     auto_scout: bool = typer.Option(False, "--auto-scout", help="Submit scout jobs + SLURM gatekeeper for auto-promotion"),
-    scout_jobs: int = typer.Option(5, "--scout-jobs", "--n-scout", help="Number of scout jobs"),
-    min_pass_rate: float = typer.Option(0.8, "--min-pass-rate", help="Minimum pass fraction (0..1) for auto-scout"),
+    no_scout: bool = typer.Option(False, "--no-scout", help="Disable automatic Auto-Scout for campaigns with >10 jobs"),
+    scout_jobs: Optional[int] = typer.Option(None, "--scout-jobs", "--n-scout", help="Number of scout jobs (default: 5)"),
+    min_pass_rate: Optional[float] = typer.Option(None, "--min-pass-rate", help="Minimum pass fraction (default: 0.8)"),
     jobs: Optional[str] = typer.Option(None, "--jobs", "--tasks", help="Explicit job range, e.g. '0-4' or '1,5,10'"),
     queue: Optional[str] = typer.Option(None, "--queue", "--partition", help="Override SLURM partition/queue"),
     max_concurrent: Optional[int] = typer.Option(None, "--max-concurrent", help="Override --array %M throttling"),
@@ -131,13 +132,24 @@ def submit(
     mc = max_concurrent if max_concurrent is not None else cfg.slurm.max_concurrent
     part = queue or cfg.slurm.partition
 
+    eff_scout_jobs = scout_jobs if scout_jobs is not None else cfg.scout.n_jobs
+    eff_pass_rate = min_pass_rate if min_pass_rate is not None else cfg.scout.min_pass_rate
+
+    # Automatically enable Auto-Scout for campaigns with > 10 jobs unless --no-scout / --jobs / --scout is given
+    if not auto_scout and not scout and not no_scout and not jobs and (total > 10 or cfg.scout.enabled):
+        auto_scout = True
+        console.print(
+            f"[cyan]Auto-Scout enabled automatically[/cyan] "
+            f"(total={total} > 10, scout_jobs={eff_scout_jobs}, min_pass_rate={eff_pass_rate:.0%}; use --no-scout to bypass)"
+        )
+
     if auto_scout:
-        n_sc = min(scout_jobs, total)
+        n_sc = min(eff_scout_jobs, total)
         scout_spec = f"0-{n_sc - 1}" if n_sc > 1 else "0"
         scout_jid, scout_cmd = submit_sbatch(
             sbatch_path, array_spec=scout_spec, max_concurrent=mc, partition=part, dry_run=dry_run
         )
-        gate_path = generate_gatekeeper_script(cfg, scout_jobs=n_sc, min_pass_rate=min_pass_rate, max_concurrent=mc)
+        gate_path = generate_gatekeeper_script(cfg, scout_jobs=n_sc, min_pass_rate=eff_pass_rate, max_concurrent=mc)
         dep = f"afterany:{scout_jid or '<SCOUT_JOBID>'}"
         gate_jid, gate_cmd = submit_sbatch(gate_path, dependency=dep, partition=part, dry_run=dry_run)
 
@@ -152,13 +164,14 @@ def submit(
             "scout_job_id": scout_jid,
             "gatekeeper_job_id": gate_jid,
             "scout_jobs": n_sc,
-            "min_pass_rate": min_pass_rate,
+            "scout_total": n_sc,
+            "min_pass_rate": eff_pass_rate,
         })
         console.print(f"[green]Submitted Auto-Scout[/green]: scout={scout_jid} ({scout_spec}), gatekeeper={gate_jid}")
         return
 
     if scout:
-        n_sc = min(scout_jobs, total)
+        n_sc = min(eff_scout_jobs, total)
         arr_spec = f"0-{n_sc - 1}" if n_sc > 1 else "0"
     elif jobs:
         ids = parse_job_range(jobs, total)
@@ -450,14 +463,23 @@ def clean(
 
 @app.command()
 def monitor(
-    root_dir: Path = typer.Argument(..., help="Campaign directory or root directory containing N campaigns"),
+    root_dir: Optional[Path] = typer.Argument(None, help="Campaign directory or root directory containing N campaigns (optional)"),
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host"),
     port: int = typer.Option(8060, "--port", "-p", help="HTTP port"),
     read_only: bool = typer.Option(False, "--read-only", help="Disable retry/cancel/hold/clean actions in UI"),
+    dev_theme: bool = typer.Option(False, "--dev-theme", help="Enable Theme Studio tab for live color customization"),
+    theme: Optional[Path] = typer.Option(None, "--theme", help="Path to exported theme JSON file to load on startup"),
 ) -> None:
     """Launch the BigPanDA-lite FastAPI Web UI."""
     from production.monitor import launch_monitor
-    launch_monitor(root_dir=root_dir, host=host, port=port, read_only=read_only)
+    launch_monitor(
+        root_dir=root_dir or Path.cwd(),
+        host=host,
+        port=port,
+        read_only=read_only,
+        dev_theme=dev_theme,
+        theme_path=theme,
+    )
 
 
 if __name__ == "__main__":

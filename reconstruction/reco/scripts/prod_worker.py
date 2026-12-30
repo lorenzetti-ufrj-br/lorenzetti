@@ -104,21 +104,28 @@ def run(
         _save_status(status_file, state)
 
         t0 = time.time()
+        last_flush = t0
         lines: List[str] = []
-        with subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
-        ) as proc:
-            assert proc.stdout is not None
-            for line in proc.stdout:
-                lines.append(line)
-            rc = proc.wait()
+        with open(stage_log, "w", encoding="utf-8") as lf:
+            with subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            ) as proc:
+                assert proc.stdout is not None
+                for line in proc.stdout:
+                    lines.append(line)
+                    lf.write(line)
+                    now = time.time()
+                    if now - last_flush >= 5.0:
+                        lf.flush()
+                        last_flush = now
+                rc = proc.wait()
+            lf.flush()
 
         duration = round(time.time() - t0, 2)
-        stage_log.write_text("".join(lines), encoding="utf-8")
 
         # 3. Post-execution validation
         if rc != 0:
