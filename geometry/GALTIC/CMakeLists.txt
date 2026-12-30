@@ -17,6 +17,7 @@ gaugi_install_python_modules( ${CMAKE_CURRENT_SOURCE_DIR}/python GALTIC)
 file(COPY
   ${CMAKE_CURRENT_SOURCE_DIR}/data/galtic_v1_geometry.json
   ${CMAKE_CURRENT_SOURCE_DIR}/data/galtic_v2_geometry.json
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/galtic_v3_geometry.json
   ${CMAKE_CURRENT_SOURCE_DIR}/data/pulse_lar.dat
   ${CMAKE_CURRENT_SOURCE_DIR}/data/pulse_tile.dat
   DESTINATION ${CMAKE_BINARY_DIR}/data/GALTIC

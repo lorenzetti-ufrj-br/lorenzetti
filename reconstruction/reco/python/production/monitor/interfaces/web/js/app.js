@@ -33,27 +33,23 @@ function stageClass(st) {
 }
 
 function miniStepper(stageNames, jobStages) {
-  return `<div class="pv-mini-stepper">${stageNames.map((s, idx) => {
+  return `<div class="pv-mini-bar">${stageNames.map(s => {
     const se = jobStages[s];
     const cls = se ? stageClass(se.status) : "pending";
     const tip = `${s}: ${se ? se.status : "PENDING"}${se && se.duration_s ? ` (${se.duration_s}s)` : ""}`;
-    const line = idx < stageNames.length - 1 ? `<span class="pv-mini-line ${cls === "done" ? "done" : ""}"></span>` : "";
-    return `<span class="pv-mini-dot ${cls}" title="${tip}"></span>${line}`;
+    return `<span class="pv-mini-seg ${cls}" title="${tip}"></span>`;
   }).join("")}</div>`;
 }
 
-function fullStepper(name, taskId, stageNames, jobStages, selectedStage) {
-  return `<div class="pv-stepper">${stageNames.map((s, idx) => {
+function fullStepper(stageNames, jobStages) {
+  return `<div class="pv-segbar">${stageNames.map(s => {
     const se = jobStages[s];
     const cls = se ? stageClass(se.status) : "pending";
-    const sel = s === selectedStage ? "selected" : "";
-    const dur = se && se.duration_s ? `${se.duration_s}s` : (se ? se.status : "-");
-    const line = idx < stageNames.length - 1 ? `<div class="pv-step-line ${cls === "done" ? "done" : ""}"></div>` : "";
-    return `<div class="pv-step" onclick="selectInspectorStage('${name}', ${taskId}, '${s}')">
-      <div class="pv-step-dot ${cls} ${sel}" title="${s}: ${se ? se.status : "PENDING"}"></div>
-      <div class="pv-step-label">${s}</div>
-      <div class="pv-step-time">${dur}</div>
-    </div>${line}`;
+    const dur = se && se.duration_s ? `${se.duration_s}s` : (se ? se.status : "PENDING");
+    return `<div class="pv-seg ${cls}" title="${s}: ${se ? se.status : "PENDING"}">
+      <span>${s}</span>
+      <span class="pv-seg-time">${dur}</span>
+    </div>`;
   }).join("")}</div>`;
 }
 
@@ -408,7 +404,7 @@ async function renderCampaign() {
     <div class="pv-card">${tabBody}</div>`;
 }
 
-let inspectorState = { name: null, taskId: null, job: null, stageNames: [], selectedStage: null, tab: "logs", configYaml: "" };
+let inspectorState = { name: null, taskId: null, job: null, stageNames: [], tab: "stages", configYaml: "" };
 
 async function openJob(name, taskId) {
   const [j, c, cfg] = await Promise.all([
@@ -417,21 +413,22 @@ async function openJob(name, taskId) {
     api(`/api/campaigns/${encodeURIComponent(name)}/config`),
   ]);
   const stageNames = c.stages.map(s => s.name);
-  const recorded = Object.keys(j.stages);
-  const defStage = j.current_stage || (recorded.length ? recorded[recorded.length - 1] : stageNames[0]);
-  inspectorState = { name, taskId, job: j, stageNames, selectedStage: defStage, tab: "logs", configYaml: cfg.raw_yaml || "" };
+  inspectorState = { name, taskId, job: j, stageNames, tab: "stages", configYaml: cfg.raw_yaml || "" };
   document.getElementById("pv-modal-inspector").classList.remove("d-none");
-  await renderInspector();
+  renderInspector();
 }
 
-async function selectInspectorStage(name, taskId, stage) {
-  inspectorState.selectedStage = stage;
-  inspectorState.tab = "logs";
-  await renderInspector();
+async function downloadStageLog(name, taskId, stage) {
+  const txt = await api(`/api/campaigns/${encodeURIComponent(name)}/jobs/${taskId}/logs/${stage}`);
+  const blob = new Blob([txt], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `task_${String(taskId).padStart(4, "0")}_${stage}.log`;
+  a.click();
 }
 
-async function renderInspector() {
-  const { name, taskId, job: j, stageNames, selectedStage, tab, configYaml } = inspectorState;
+function renderInspector() {
+  const { name, taskId, job: j, stageNames, tab, configYaml } = inspectorState;
   const ro = state.overview.read_only;
   const totalDur = Object.values(j.stages).reduce((acc, s) => acc + (s.duration_s || 0), 0).toFixed(1);
 
@@ -445,34 +442,31 @@ async function renderInspector() {
     </div>`;
 
   let bodyHtml = "";
-  if (tab === "logs") {
-    const se = j.stages[selectedStage] || {};
-    const txt = selectedStage ? await api(`/api/campaigns/${encodeURIComponent(name)}/jobs/${taskId}/logs/${selectedStage}`) : "No stage selected.";
-    bodyHtml = `
-      <div class="d-flex justify-content-between align-items-center mb-2">
-        <div class="small"><strong>Stage:</strong> ${selectedStage || "-"} · <strong>Status:</strong> ${se.status || "PENDING"} · <strong>Reason:</strong> ${se.reason || "-"}</div>
-        <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="renderInspector()"><i class="bi bi-arrow-clockwise me-1"></i>Reload Log</button>
-      </div>
-      ${se.output ? `<div class="small text-muted mb-2">Output: <code>${se.output}</code></div>` : ""}
-      <pre class="pv-log">${txt.replace(/</g, "&lt;")}</pre>`;
-  } else if (tab === "stages") {
+  if (tab === "stages") {
     const rows = stageNames.map(s => {
       const se = j.stages[s] || {};
-      return `<tr><td><strong>${s}</strong></td><td>${stateBadge(se.status || "PENDING")}</td><td>${se.duration_s ?? "-"} s</td><td>${se.exit_code ?? "-"}</td><td>${se.reason || "-"}</td><td class="small text-muted">${se.output || "-"}</td></tr>`;
+      return `<tr>
+        <td><strong>${s}</strong></td>
+        <td>${stateBadge(se.status || "PENDING")}</td>
+        <td>${se.duration_s ?? "-"} s</td>
+        <td>${se.exit_code ?? "-"}</td>
+        <td>${se.reason || "-"}</td>
+        <td class="small text-muted">${se.output || "-"}</td>
+        <td class="text-end"><button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="downloadStageLog('${name}', ${taskId}, '${s}')"><i class="bi bi-download me-1"></i>Log</button></td>
+      </tr>`;
     }).join("");
-    bodyHtml = `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Stage</th><th>Status</th><th>Duration</th><th>Exit</th><th>Reason</th><th>Output</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    bodyHtml = `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Stage</th><th>Status</th><th>Duration</th><th>Exit</th><th>Reason</th><th>Output</th><th class="text-end">Log</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   } else {
     bodyHtml = `<pre class="pv-log">${configYaml.replace(/</g, "&lt;")}</pre>`;
   }
 
   document.getElementById("inspector-body").innerHTML = `
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
       <div class="small text-muted">Host: <strong>${j.hostname || "-"}</strong> · SLURM ID: <strong>${j.slurm_job_id || "-"}</strong> · Total: <strong>${totalDur}s</strong> · Updated: <strong>${j.updated_at || "-"}</strong></div>
       ${jobBtns}
     </div>
-    <div class="pv-card mb-3 py-2">${fullStepper(name, taskId, stageNames, j.stages, selectedStage)}</div>
+    <div class="mb-3">${fullStepper(stageNames, j.stages)}</div>
     <div class="btn-group btn-group-sm mb-3">
-      <button class="btn ${tab==="logs"?"btn-primary":"btn-outline-secondary"}" onclick="inspectorState.tab='logs';renderInspector()"><i class="bi bi-file-text me-1"></i>Logs</button>
       <button class="btn ${tab==="stages"?"btn-primary":"btn-outline-secondary"}" onclick="inspectorState.tab='stages';renderInspector()"><i class="bi bi-diagram-3 me-1"></i>Stages</button>
       <button class="btn ${tab==="config"?"btn-primary":"btn-outline-secondary"}" onclick="inspectorState.tab='config';renderInspector()"><i class="bi bi-file-earmark-code me-1"></i>Config</button>
     </div>

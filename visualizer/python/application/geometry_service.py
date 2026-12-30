@@ -179,7 +179,7 @@ class GeometryService:
         return {
             "detector": self._detector_name,
             "version": self._version,
-            "file": Path(self.geometry_path).name,
+            "file": Path(self.geometry_path).name if self.geometry_path else "",
             "num_volumes": len(self._volumes),
             "num_groups": len(self._groups),
             "rmax_mm": round(rmax, 1),

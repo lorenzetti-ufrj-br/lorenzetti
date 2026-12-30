@@ -1077,8 +1077,16 @@ Following the successful modernization of GALTIC (parametric calorimeter) into a
 - **CLIs (`prod_manager.py` & `prod_worker.py`, `-h`/`--help`):**
   - `prod_worker.py`: per-task runner with pre/post stage validation, automatic `[SKIP]` for valid outputs, per-stage logs (`logs/tasks/task_XXXX/<stage>.log`), and atomic JSON telemetry (`status/task_XXXX.json`).
   - `prod_manager.py`: `init`, `submit` (PanDA-inspired `--scout`, `--auto-scout` with SLURM `afterany` Gatekeeper, `--jobs`, `--queue`, `--dry-run`), `status`, `diagnose`, `retry`/`resubmit`, `cancel`, `hold`, `release`, `clean`, and `monitor`.
-- **BigPanDA-lite Monitor (`production/monitor/`):** Clean Architecture (`domain/` → `application/` → `interfaces/api/` + `interfaces/web/`) single-process FastAPI + `moda-hub` SPA (zero Node.js) supporting **multi-campaign auto-discovery** (N campaigns in a root directory), `Overview | Jobs | Errors | Config` tabs, Job Inspector with tabbed logs, and SLURM action buttons (`Retry / Hold / Release / Cancel`, disableable via `--read-only`).
+- **BigPanDA-lite Monitor (`PRODVIEW`, `production/monitor/`):**
+  - Clean Architecture (`domain/` → `application/` → `interfaces/api/` + `interfaces/web/`) single-process FastAPI + Bootstrap 5.3 / `moda-hub` SPA (zero Node.js) matching `visualizer/LAYOUT_SPEC.md`, with **`ProdView Emerald`** as the default Light + Dark theme.
+  - **Multi-Campaign & Host Directory Browser:** Optional `root_dir` on `prod_manager.py monitor` with an interactive `Directory` tab (`GET /api/fs/browse`, `POST /api/root`), global 2-icon rail (`All Campaigns`, `Directory`), contextual Topbar tabs (`Overview | Jobs | Errors | Config`), and `squeue -r` live array expansion.
+  - **BigPanDA Tables, Auto-Scout & Visual Job Inspector:** Automatic Auto-Scout (`--no-scout` to bypass) for campaigns with `> 10` jobs (`5` scout jobs, `80%` pass threshold); colored BigPanDA columns (`Remaining` gray, `Scout` blue, `Running` light green, `Failed` red, `Done` dark green) displaying `N/Total (XX%)`; inline & clickable **`●───●───◉───○`** stage stepper; floating **Job Inspector** modal (`Inspect` button) with `Logs` (5s buffered flush + SLURM stdout fallback), `Stages`, and `Config` tabs; SLURM action buttons (`Retry / Hold / Release / Cancel`, `--read-only`).
+  - **Theme Studio (`--dev-theme` & `--theme <file.json>`):** 8 Light+Dark presets, `Sidebar Gradient` toggle, live CSS variable pickers, and `Export JSON` / `Import JSON` / `Copy CSS` / `Reset`.
 - **Examples, Docs & Tests:** Added [docs/PRODUCTION.md](docs/PRODUCTION.md), updated [reconstruction/reco/README.md](reconstruction/reco/README.md), added 4 ready-to-run YAML campaigns + guide in `examples/slurm/`, and added unit tests in `reconstruction/reco/tests/test_production_architecture.py`.
+
+### 24.4. GeoView (`visualizer/`) Ergonomics, Optional `-i`, Geometry Browser & Theme Studio
+- **Optional `-i/--input` & `-h` in `geoview.py`:** `geoview.py --port 8050` now starts cleanly without requiring a geometry path upfront, opening the interactive **Detector Geometry JSON Browser** (`GET /api/geometry/browse`, `POST /api/geometry/load`) with quick shortcuts to `build/data/GALTIC` and `build/data/ATLAS`.
+- **Streamlined Layout:** Removed redundant `[3D] [2D R-Z] [2D X-Y]` buttons from the Topbar, moved `Events` (`bi-activity`) and `Export` (`bi-file-earmark-arrow-down`) from the Icon Rail to the Floating Bottom Dock, and added `bi-folder2-open` + `--dev-theme` / `--theme <file.json>` **Theme Studio** (`bi-palette`) to the Icon Rail.
 
 ---
 

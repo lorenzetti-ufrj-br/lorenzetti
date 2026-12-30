@@ -36,9 +36,10 @@
   --color-done: #15803D;
   --color-running: #22C55E;
   --color-running-bar: #4ADE80;
+  --color-pending: #94A3B8;
   --color-success: #15803D;
   --color-secondary: #00A3E0;
-  --color-warning: #F4B740;
+  --color-warning: #94A3B8;
   --color-danger: #DC2626;
 }
 
@@ -140,33 +141,33 @@ th.col-run  { background-color: #4ADE80 !important; color: #052e16 !important; }
 th.col-fail { background-color: #DC2626 !important; color: #ffffff !important; }
 th.col-done { background-color: #15803D !important; color: #ffffff !important; }
 
-/* Stage Pipeline Stepper (●───●───◉───○) */
-.pv-stepper { display: flex; align-items: center; gap: 0; overflow-x: auto; padding: .25rem 0; }
-.pv-step { display: flex; flex-direction: column; align-items: center; min-width: 68px; cursor: pointer; }
-.pv-step-dot {
-  width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border-light);
-  background: var(--bg-main); display: flex; align-items: center; justify-content: center;
-  transition: transform .15s, box-shadow .15s;
+/* Continuous Segmented Pipeline Bar (Inspector + Compact Jobs Table) */
+.pv-segbar {
+  display: flex; gap: 2px; width: 100%; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border-light); background: var(--bg-main);
 }
-.pv-step:hover .pv-step-dot { transform: scale(1.18); }
-.pv-step-dot.done    { background: var(--color-done); border-color: var(--color-done); }
-.pv-step-dot.running { background: var(--color-running-bar); border-color: var(--color-running); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-running-bar) 35%, transparent); }
-.pv-step-dot.failed  { background: var(--color-danger); border-color: var(--color-danger); }
-.pv-step-dot.pending { background: transparent; border-color: #94a3b8; }
-.pv-step-dot.selected { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-secondary) 45%, transparent); }
-.pv-step-line { flex: 1; height: 3px; min-width: 24px; background: var(--border-light); margin-top: -18px; }
-.pv-step-line.done { background: var(--color-done); }
-.pv-step-label { font-size: .7rem; font-weight: 600; margin-top: 4px; color: var(--text-main); }
-.pv-step-time  { font-size: .64rem; color: var(--text-muted); }
+.pv-seg {
+  flex: 1; padding: .42rem .5rem; text-align: center; min-width: 68px;
+  display: flex; flex-direction: column; justify-content: center;
+  font-size: .72rem; font-weight: 600; color: var(--text-muted);
+  background: color-mix(in srgb, #94a3b8 14%, transparent);
+}
+.pv-seg.done    { background: var(--color-done); color: #ffffff; }
+.pv-seg.running { background: var(--color-running-bar); color: #052e16; }
+.pv-seg.failed  { background: var(--color-danger); color: #ffffff; }
+.pv-seg.pending { background: color-mix(in srgb, var(--color-pending) 16%, transparent); color: var(--color-pending); }
+.pv-seg-time    { font-size: .64rem; opacity: .88; font-weight: 500; }
 
-/* Compact inline stepper for Jobs table */
-.pv-mini-stepper { display: inline-flex; align-items: center; gap: 0; }
-.pv-mini-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #94a3b8; display: inline-block; }
-.pv-mini-dot.done    { background: var(--color-done); border-color: var(--color-done); }
-.pv-mini-dot.running { background: var(--color-running-bar); border-color: var(--color-running); }
-.pv-mini-dot.failed  { background: var(--color-danger); border-color: var(--color-danger); }
-.pv-mini-line { width: 12px; height: 2px; background: var(--border-light); display: inline-block; }
-.pv-mini-line.done { background: var(--color-done); }
+/* Compact continuous bar for Jobs table */
+.pv-mini-bar {
+  display: inline-flex; gap: 2px; border-radius: 5px; overflow: hidden;
+  vertical-align: middle;
+}
+.pv-mini-seg { width: 18px; height: 10px; background: color-mix(in srgb, #94a3b8 28%, transparent); }
+.pv-mini-seg.done    { background: var(--color-done); }
+.pv-mini-seg.running { background: var(--color-running-bar); }
+.pv-mini-seg.failed  { background: var(--color-danger); }
+.pv-mini-seg.pending { background: color-mix(in srgb, var(--color-pending) 30%, transparent); }
 
 /* Floating Inspector Modal */
 .pv-modal-backdrop {

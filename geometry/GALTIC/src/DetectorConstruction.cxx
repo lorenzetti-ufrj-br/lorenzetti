@@ -3,6 +3,7 @@
 #include "G4NistManager.hh"
 #include "G4Box.hh"
 #include "G4Tubs.hh"
+#include "G4Polycone.hh"
 #include "G4LogicalVolume.hh"
 #include "G4PVPlacement.hh"
 #include "G4PVReplica.hh"
@@ -84,7 +85,9 @@ bool DetectorConstruction::LoadGeometryFile(const std::string& filepath)
       Volume v;
       v.name = vol.value("name", "");
       std::string platesStr = vol.value("plates", "Horizontal");
-      v.plates = (platesStr == "Vertical") ? 1 : 0;
+      if (platesStr == "Vertical") v.plates = 1;
+      else if (platesStr == "Polycone") v.plates = 2;
+      else v.plates = 0;
 
       if (vol.contains("materials")) {
         v.absorberMaterial = vol["materials"].value("absorber", "");
@@ -113,6 +116,18 @@ bool DetectorConstruction::LoadGeometryFile(const std::string& filepath)
         v.absoThickness = v.gapThickness = 1.0;
         v.rMin = v.rMax = v.zSize = 0.0;
         v.x = v.y = v.z = 0.0;
+      }
+      if (v.plates == 2 && vol.contains("polycone")) {
+        const auto& pcon = vol["polycone"];
+        if (pcon.contains("z") && pcon["z"].is_array()) {
+          for (const auto& val : pcon["z"]) v.polyconePlanes.z.push_back(val.get<double>() * mm);
+        }
+        if (pcon.contains("rmin") && pcon["rmin"].is_array()) {
+          for (const auto& val : pcon["rmin"]) v.polyconePlanes.rmin.push_back(val.get<double>() * mm);
+        }
+        if (pcon.contains("rmax") && pcon["rmax"].is_array()) {
+          for (const auto& val : pcon["rmax"]) v.polyconePlanes.rmax.push_back(val.get<double>() * mm);
+        }
       }
       if (vol.contains("cuts")) {
         const auto& cuts = vol["cuts"];
@@ -250,7 +265,20 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
       cuts->SetProductionCut(volume.photonCut,"proton");
       // assign cuts to the region and return succesfully
       region->SetProductionCuts(cuts);
-    
+
+    }else if (volume.plates == 2){ //Plates::Polycone
+      auto region = GetRegion(volume.name);
+      CreatePolycone( worldLV,
+                      volume,
+                      G4Material::GetMaterial(volume.absorberMaterial),
+                      region );
+      G4ProductionCuts* cuts=new G4ProductionCuts();
+      cuts->SetProductionCut(volume.gammaCut,"gamma");
+      cuts->SetProductionCut(volume.electronCut,"e-");
+      cuts->SetProductionCut(volume.positronCut,"e+");
+      cuts->SetProductionCut(volume.photonCut,"proton");
+      region->SetProductionCuts(cuts);
+
     }else{
       MSG_FATAL("Volume type is not recognize. Abort!");
     }
@@ -269,6 +297,7 @@ void DetectorConstruction::DefineMaterials()
   nistManager->FindOrBuildMaterial("G4_Pb");
   nistManager->FindOrBuildMaterial("G4_Fe");
   nistManager->FindOrBuildMaterial("G4_Al");
+  nistManager->FindOrBuildMaterial("G4_W");
   nistManager->FindOrBuildMaterial("G4_Si");
   nistManager->FindOrBuildMaterial("G4_CESIUM_IODIDE");
   nistManager->FindOrBuildMaterial("G4_PLASTIC_SC_VINYLTOLUENE");
@@ -280,6 +309,9 @@ void DetectorConstruction::DefineMaterials()
   scinti->AddElement(elC, 91.5*perCent);
   if (!G4Material::GetMaterial("G4_PLASTIC_SC_VINYLTOLUENE", false)) {
     new G4Material("G4_PLASTIC_SC_VINYLTOLUENE", 1.032 * g/cm3, scinti);
+  }
+  if (!G4Material::GetMaterial("Scintillator", false)) {
+    new G4Material("Scintillator", 1.032 * g/cm3, scinti);
   }
 
   // Liquid argon material
@@ -639,6 +671,22 @@ void DetectorConstruction::ConstructSDandField()
 }
 
 
+
+void DetectorConstruction::CreatePolycone(G4LogicalVolume* worldLV,
+                                          const Volume& vol,
+                                          G4Material* material,
+                                          G4Region* region)
+{
+  if (!material || vol.polyconePlanes.z.size() < 2) return;
+  G4double dPhi = (!m_cutOnPhi) ? (360 * deg) : (235 * deg);
+  auto* solid = new G4Polycone(vol.name, 0 * deg, dPhi, (G4int)vol.polyconePlanes.z.size(),
+                               vol.polyconePlanes.z.data(),
+                               vol.polyconePlanes.rmin.data(),
+                               vol.polyconePlanes.rmax.data());
+  auto* lv = new G4LogicalVolume(solid, material, vol.name);
+  new G4PVPlacement(0, G4ThreeVector(vol.x * mm, vol.y * mm, vol.z * mm), lv, vol.name, worldLV, false, 0, m_checkOverlaps);
+  region->AddRootLogicalVolume(lv);
+}
 
 G4Region* DetectorConstruction::GetRegion( std::string name ){
   auto reg = G4RegionStore::GetInstance()->GetRegion(name, false);

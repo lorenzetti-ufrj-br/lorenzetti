@@ -26,9 +26,15 @@ class DetectorConstruction : public G4VUserDetectorConstruction, public MsgServi
   public:
 
 
+    struct PolyconePlanes {
+      std::vector<double> z;
+      std::vector<double> rmin;
+      std::vector<double> rmax;
+    };
+
     struct Volume{
       std::string name;
-      int plates;
+      int plates; // 0: Horizontal, 1: Vertical, 2: Polycone
       std::string absorberMaterial;
       std::string gapMaterial;
       int nofLayers;
@@ -40,6 +46,8 @@ class DetectorConstruction : public G4VUserDetectorConstruction, public MsgServi
       double x;
       double y;
       double z;
+
+      PolyconePlanes polyconePlanes;
 
       double electronCut;
       double positronCut;
@@ -94,6 +102,11 @@ class DetectorConstruction : public G4VUserDetectorConstruction, public MsgServi
                                 double calorZ,
                                 const G4ThreeVector &center_pos,
                                 G4Region *region);
+
+    void CreatePolycone( G4LogicalVolume *worldLV,
+                         const Volume& vol,
+                         G4Material *material,
+                         G4Region *region );
 
     G4Region* GetRegion( std::string name );
 

@@ -10,7 +10,7 @@ build_sources:
 	cd build && cmake .. && make -j$$(nproc 2>/dev/null || echo 4) && cp ${SETUP_SCRIPT} . && cd ..
 
 DETECTOR ?= GALTIC
-VERSION ?= 2
+VERSION ?= 3
 NOV ?= 10
 PTEST_NOV ?= 500
 SEED ?= 512
