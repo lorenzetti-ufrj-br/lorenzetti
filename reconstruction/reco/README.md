@@ -152,3 +152,31 @@ Every transformation script supports the standard framework options:
 | `--show-output` | `-v` | `False` | Display real-time streaming output from worker subprocesses. |
 | `--job-file` | | `None` | Path to a JSON configuration file to override options. |
 | `--help` | `-h` | | Show help message and available options. |
+
+---
+
+## 6. SLURM Production Mode (`prod_manager.py` / `prod_worker.py`)
+
+For large-scale HPC productions (e.g. 100,000 events split into 1,000 SLURM Job Array tasks), the `reco` package provides a resumable, YAML-driven SLURM orchestrator (`prod_manager.py`) and per-task worker (`prod_worker.py`) with automatic stage validation/skip, per-stage logs, PanDA-inspired **Auto-Scout** promotion, and a **BigPanDA-lite Web Monitor** (FastAPI + SPA).
+
+### Quick Usage Examples
+
+```bash
+# 1. Generate a campaign template (presets: full | pileup | evt2hit | aod2flat | minbias)
+prod_manager.py init campaign.yaml --preset full
+
+# 2. Submit with Auto-Scout (runs 5 scout jobs; if >= 80% pass, SLURM auto-submits the rest)
+prod_manager.py submit campaign.yaml --auto-scout --scout-jobs 5 --min-pass-rate 0.8
+
+# 3. Pileup production from existing Zee HIT dir + MinBias HIT dir (HIT -> NTUPLE)
+prod_manager.py init campaign_mu60.yaml --preset pileup
+prod_manager.py submit campaign_mu60.yaml --scout
+
+# 4. Monitor progress, diagnose failures, retry, or launch the BigPanDA-lite Web UI
+prod_manager.py status   /mnt/shared/productions/mc26_zee_100k
+prod_manager.py diagnose /mnt/shared/productions/mc26_zee_100k
+prod_manager.py retry    /mnt/shared/productions/mc26_zee_100k --mem 12G
+prod_manager.py monitor  /mnt/shared/productions --port 8060
+```
+
+See [docs/PRODUCTION.md](../../docs/PRODUCTION.md) for the complete architecture, directory layout, validation rules, and YAML examples for all modes (`EVT → NTUPLE`, `HIT + MinBias → NTUPLE`, `AOD → NTUPLE + PARQUET`, `EVT → HIT`, and `MinBias --save-all-hits`).

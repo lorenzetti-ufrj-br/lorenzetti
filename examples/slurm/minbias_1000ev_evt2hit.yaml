@@ -1,0 +1,41 @@
+name: minbias_1000ev_evt2hit
+output_dir: /mnt/shared/productions/minbias_1000ev_evt2hit
+sample: MinBias
+base_seed: 2048
+run_number: 20261229
+
+input:
+  mode: generate
+  nov_total: 1000
+  events_per_job: 100          # 10 jobs (--array=0-9)
+
+slurm:
+  partition: xyz
+  cpus_per_task: 4
+  mem: 8G
+  time: "02:00:00"
+  max_concurrent: 10
+  extra_sbatch: []
+
+container:
+  image: /mnt/shared/images/lorenzetti_latest.sif
+  build_dir: /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build
+  binds:
+    - /mnt/shared:/mnt/shared
+
+stages:
+  gen:
+    enabled: true
+    script: gen_minbias.py
+    extra_args: "--pileup-per-bunch-crossing 1.0 --bc-id-start 0 --bc-id-end 0"
+  simu:
+    enabled: true
+    detector: GALTIC
+    version: 2
+    extra_args: "--save-all-hits --enable-magnetic-field"
+  merge:      { enabled: false }
+  digit:      { enabled: false }
+  reco:       { enabled: false }
+  ntuple:     { enabled: false }
+  parquet:    { enabled: false }
+  monitoring: { enabled: false }

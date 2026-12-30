@@ -44,10 +44,28 @@ jtest:
 
 ptest: ztest
 
-.PHONY: all build_sources test rtest ztest jtest ptest docs docs_serve docs_view doc_clean doc_venv_clean
+.PHONY: all build_sources test rtest ztest jtest ptest prod_env docs docs_serve docs_view doc_clean doc_venv_clean
 
+VENV_PROD = build/venv_prod
 VENV_DOC = docs/venv_doc
 DOCS_PORT ?= 8000
+
+prod_env:
+	@mkdir -p build
+	@if [ ! -d "$(VENV_PROD)" ]; then \
+		echo "Creating host virtual environment for prod_manager in $(VENV_PROD)..."; \
+		python3 -m venv $(VENV_PROD); \
+	fi
+	$(VENV_PROD)/bin/python -m pip install -r reconstruction/reco/requirements_prod.txt --no-cache-dir
+	@printf '%s\n' \
+		'#!/usr/bin/env bash' \
+		'SCRIPT_DIR="$$( cd "$$( dirname "$${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"' \
+		'export PATH="$$SCRIPT_DIR/venv_prod/bin:$$SCRIPT_DIR/scripts/reco:$$PATH"' \
+		'export PYTHONPATH="$$SCRIPT_DIR/python:$$PYTHONPATH"' \
+		'echo "Lorenzetti host production environment set (prod_manager.py ready)."' \
+		> build/lzt_prod_setup.sh
+	@chmod +x build/lzt_prod_setup.sh
+	@echo "Done! Run: source build/lzt_prod_setup.sh"
 
 docs:
 	@if [ ! -d "$(VENV_DOC)" ]; then \
