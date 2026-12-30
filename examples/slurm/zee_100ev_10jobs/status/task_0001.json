@@ -1,0 +1,53 @@
+{
+  "task_id": 1,
+  "slurm_job_id": "1567",
+  "hostname": "caloba11",
+  "state": "DONE",
+  "current_stage": null,
+  "stages": {
+    "gen": {
+      "status": "DONE",
+      "duration_s": 29.78,
+      "reason": "ok (entries=10)",
+      "log": "zee_100ev_10jobs/logs/tasks/task_0001/gen.log",
+      "output": "zee_100ev_10jobs/data/evt/Zee.EVT.0001.root"
+    },
+    "simu": {
+      "status": "DONE",
+      "duration_s": 115.73,
+      "reason": "ok (entries=10)",
+      "log": "zee_100ev_10jobs/logs/tasks/task_0001/simu.log",
+      "output": "zee_100ev_10jobs/data/hit/Zee.HIT.0001.root"
+    },
+    "digit": {
+      "status": "DONE",
+      "duration_s": 21.59,
+      "reason": "ok (entries=10)",
+      "log": "zee_100ev_10jobs/logs/tasks/task_0001/digit.log",
+      "output": "zee_100ev_10jobs/data/esd/Zee.ESD.0001.root"
+    },
+    "reco": {
+      "status": "DONE",
+      "duration_s": 10.87,
+      "reason": "ok (entries=10)",
+      "log": "zee_100ev_10jobs/logs/tasks/task_0001/reco.log",
+      "output": "zee_100ev_10jobs/data/aod/Zee.AOD.0001.root"
+    },
+    "ntuple": {
+      "status": "DONE",
+      "duration_s": 8.93,
+      "reason": "ok (entries=17)",
+      "log": "zee_100ev_10jobs/logs/tasks/task_0001/ntuple.log",
+      "output": "zee_100ev_10jobs/data/ntuple/Zee.NTUPLE.0001.root"
+    },
+    "parquet": {
+      "status": "DONE",
+      "duration_s": 9.52,
+      "reason": "ok (rows=17)",
+      "log": "zee_100ev_10jobs/logs/tasks/task_0001/parquet.log",
+      "output": "zee_100ev_10jobs/data/parquet/Zee.0001.parquet"
+    }
+  },
+  "started_at": "2026-12-29T20:53:42",
+  "updated_at": "2026-12-29T20:57:01"
+}

@@ -44,6 +44,33 @@ def compress_job_ids(ids: List[int]) -> str:
     return ",".join(ranges)
 
 
+def validate_build_dir(build_dir: str) -> Tuple[bool, List[str]]:
+    """Verify that build_dir contains a complete Lorenzetti compilation."""
+    if not build_dir:
+        return False, ["container.build_dir is empty (source build/lzt_prod_setup.sh or set it in campaign.yaml)"]
+    bd = Path(build_dir)
+    if not bd.is_dir():
+        return False, [f"build_dir does not exist: {bd}"]
+
+    missing: List[str] = []
+    lib_so = bd / "liblorenzetti.so"
+    if not lib_so.is_file() or lib_so.stat().st_size == 0:
+        missing.append("liblorenzetti.so (missing or empty)")
+
+    required = [
+        "lzt_setup.sh",
+        "python/GaugiKernel",
+        "python/production",
+        "scripts/reco/prod_worker.py",
+        "scripts/reco/simu_trf.py",
+    ]
+    for rel in required:
+        if not (bd / rel).exists():
+            missing.append(rel)
+
+    return len(missing) == 0, missing
+
+
 def build_manifest(cfg: CampaignConfig) -> List[str]:
     """Discover and freeze input files into manifest.json when input.mode == 'directory'."""
     if cfg.input.mode != "directory":

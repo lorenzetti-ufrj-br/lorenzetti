@@ -60,9 +60,10 @@ prod_env:
 	@printf '%s\n' \
 		'#!/usr/bin/env bash' \
 		'SCRIPT_DIR="$$( cd "$$( dirname "$${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"' \
+		'export LORENZETTI_BUILD_DIR="$$SCRIPT_DIR"' \
 		'export PATH="$$SCRIPT_DIR/venv_prod/bin:$$SCRIPT_DIR/scripts/reco:$$PATH"' \
 		'export PYTHONPATH="$$SCRIPT_DIR/python:$$PYTHONPATH"' \
-		'echo "Lorenzetti host production environment set (prod_manager.py ready)."' \
+		'echo "Lorenzetti host production environment set (LORENZETTI_BUILD_DIR=$$LORENZETTI_BUILD_DIR)."' \
 		> build/lzt_prod_setup.sh
 	@chmod +x build/lzt_prod_setup.sh
 	@echo "Done! Run: source build/lzt_prod_setup.sh"

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import yaml
@@ -151,15 +152,24 @@ class CampaignConfig:
         stages_raw = raw.get("stages", {})
         stages = {k: StageConfig(**(v or {})) for k, v in stages_raw.items()}
 
+        container_cfg = ContainerConfig(**(raw.get("container", {}) or {}))
+        raw_bd = (container_cfg.build_dir or "").strip()
+        if not raw_bd or raw_bd.lower() == "auto":
+            env_bd = os.environ.get("LORENZETTI_BUILD_DIR", "").strip()
+            if env_bd:
+                container_cfg.build_dir = str(Path(env_bd).resolve())
+        else:
+            container_cfg.build_dir = os.path.expandvars(raw_bd)
+
         return cls(
             name=str(raw["name"]),
-            output_dir=Path(raw["output_dir"]),
+            output_dir=Path(os.path.expandvars(str(raw["output_dir"]))),
             sample=str(raw.get("sample", "Zee")),
             base_seed=int(raw.get("base_seed", 512)),
             run_number=int(raw.get("run_number", 20261229)),
             input=InputConfig(**inp_raw),
             slurm=SlurmConfig(**(raw.get("slurm", {}) or {})),
-            container=ContainerConfig(**(raw.get("container", {}) or {})),
+            container=container_cfg,
             scout=ScoutConfig(**(raw.get("scout", {}) or {})),
             stages=stages,
             raw_yaml=text,

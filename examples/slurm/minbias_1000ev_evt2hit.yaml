@@ -18,8 +18,8 @@ slurm:
   extra_sbatch: []
 
 container:
-  image: /mnt/shared/images/lorenzetti_latest.sif
-  build_dir: /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build
+  image: /mnt/shared/storage03/projects/cern/lorenzetti/images/lorenzetti_latest.sif
+  build_dir: auto
   binds:
     - /mnt/shared:/mnt/shared
 

@@ -37,6 +37,7 @@ from production.slurm import (
     parse_job_range,
     query_squeue,
     submit_sbatch,
+    validate_build_dir,
 )
 from production.stages import downstream_stages, enabled_stages, stage_output_path
 from production.validators import validate_stage_output
@@ -109,8 +110,17 @@ def submit(
 ) -> None:
     """Prepare campaign directory and submit SLURM Job Array."""
     cfg = CampaignConfig.from_yaml(config)
+    ok_build, missing_items = validate_build_dir(cfg.container.build_dir)
+    if not ok_build:
+        console.print(f"[red]Invalid Lorenzetti build_dir:[/red] {cfg.container.build_dir or '<unset>'}")
+        for item in missing_items:
+            console.print(f"  - missing: {item}")
+        console.print("Build Lorenzetti inside Singularity first (`make`) and run `source build/lzt_prod_setup.sh`.")
+        raise typer.Exit(code=1)
+
     cfg.output_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(config, cfg.output_dir / "campaign.yaml")
+    frozen_yaml = cfg.raw_yaml.replace("build_dir: auto", f"build_dir: {cfg.container.build_dir}")
+    (cfg.output_dir / "campaign.yaml").write_text(frozen_yaml, encoding="utf-8")
 
     if cfg.input.mode == "directory":
         files = build_manifest(cfg)

@@ -1,0 +1,42 @@
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/reconstruction/calorimeter/CaloCellBuilder/libCaloCellBuilder_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/reconstruction/calorimeter/CaloClusterBuilder/libCaloClusterBuilder_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/reconstruction/calorimeter/CaloHitBuilder/libCaloHitBuilder_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/reconstruction/calorimeter/CaloRingsBuilder/libCaloRingsBuilder_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/reconstruction/io/RootStreamBuilder/libRootStreamBuilder_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/reconstruction/physics/EgammaBuilder/libEgammaBuilder_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/tools/calorimeter/AtlasCaloHitTools/libAtlasCaloHitTools_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/tools/calorimeter/CaloCellTools/libCaloCellTools_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/tools/calorimeter/CaloClusterTools/libCaloClusterTools_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/tools/calorimeter/CaloHitTools/libCaloHitTools_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/tools/calorimeter/CaloRingsTools/libCaloRingsTools_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/events/CaloCell/libCaloCell_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/events/CaloCluster/libCaloCluster_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/events/CaloHit/libCaloHit_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/events/CaloRings/libCaloRings_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/events/Egamma/libEgamma_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/events/EventInfo/libEventInfo_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/events/SpacePoint/libSpacePoint_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/events/TruthParticle/libTruthParticle_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/generator/filters/libfilters_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/geometry/ATLAS/libGeoV2_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/geometry/GALTIC/libGeoV1_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/kernel/G4Kernel/libG4Kernel_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/kernel/GaugiKernel/libGaugiKernel_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/kernel/GenKernel/libGenKernel_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/reconstruction/monitoring/libMonitoring_rdict.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/*/*.pcm
+ln -sf /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build/liblorenzetti.so lib
+Lorenzetti framework set.
+[task 0002] [RUN]  gen: gen_zee.py -o zee_100ev_10jobs/data/evt/Zee.EVT.0002.root --nov 10 --seed 514 -nw 1 --eta-max 2.5
+[task 0002] [DONE] gen: 32.06s (ok (entries=10))
+[task 0002] [RUN]  simu: simu_trf.py -i zee_100ev_10jobs/data/evt/Zee.EVT.0002.root -o zee_100ev_10jobs/data/hit/Zee.HIT.0002.root -nt 4 --detector GALTIC --version 2 --enable-magnetic-field
+[task 0002] [DONE] simu: 118.71s (ok (entries=10))
+[task 0002] [RUN]  digit: digit_trf.py -i zee_100ev_10jobs/data/hit/Zee.HIT.0002.root -o zee_100ev_10jobs/data/esd/Zee.ESD.0002.root
+[task 0002] [DONE] digit: 21.59s (ok (entries=10))
+[task 0002] [RUN]  reco: reco_trf.py -i zee_100ev_10jobs/data/esd/Zee.ESD.0002.root -o zee_100ev_10jobs/data/aod/Zee.AOD.0002.root --filter-by-sigma --sigma-threshold 2.0
+[task 0002] [DONE] reco: 10.89s (ok (entries=10))
+[task 0002] [RUN]  ntuple: ntuple_trf.py -i zee_100ev_10jobs/data/aod/Zee.AOD.0002.root -o zee_100ev_10jobs/data/ntuple/Zee.NTUPLE.0002.root
+[task 0002] [DONE] ntuple: 8.66s (ok (entries=17))
+[task 0002] [RUN]  parquet: parquet_trf.py -i zee_100ev_10jobs/data/aod/Zee.AOD.0002.root -o zee_100ev_10jobs/data/parquet/Zee.0002.parquet
+[task 0002] [DONE] parquet: 9.14s (ok (rows=17))
+[task 0002] All enabled stages completed successfully.

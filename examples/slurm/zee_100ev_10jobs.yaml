@@ -1,5 +1,5 @@
 name: zee_100ev_10jobs
-output_dir: /mnt/shared/productions/zee_100ev_10jobs
+output_dir: zee_100ev_10jobs
 sample: Zee
 base_seed: 512
 run_number: 20261229
@@ -10,16 +10,11 @@ input:
   events_per_job: 10           # 10 jobs (--array=0-9)
 
 slurm:
-  partition: xyz
-  cpus_per_task: 4
-  mem: 8G
-  time: "01:00:00"
-  max_concurrent: 10
-  extra_sbatch: []
+  partition: cpu  
 
 container:
-  image: /mnt/shared/images/lorenzetti_latest.sif
-  build_dir: /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/build
+  image: /mnt/shared/storage03/projects/cern/lorenzetti/images/lorenzetti_latest.sif
+  build_dir: auto
   binds:
     - /mnt/shared:/mnt/shared
 
