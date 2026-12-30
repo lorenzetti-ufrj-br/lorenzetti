@@ -1087,6 +1087,25 @@ Following the successful modernization of GALTIC (parametric calorimeter) into a
 ### 24.4. GeoView (`visualizer/`) Ergonomics, Optional `-i`, Geometry Browser & Theme Studio
 - **Optional `-i/--input` & `-h` in `geoview.py`:** `geoview.py --port 8050` now starts cleanly without requiring a geometry path upfront, opening the interactive **Detector Geometry JSON Browser** (`GET /api/geometry/browse`, `POST /api/geometry/load`) with quick shortcuts to `build/data/GALTIC` and `build/data/ATLAS`.
 - **Streamlined Layout:** Removed redundant `[3D] [2D R-Z] [2D X-Y]` buttons from the Topbar, moved `Events` (`bi-activity`) and `Export` (`bi-file-earmark-arrow-down`) from the Icon Rail to the Floating Bottom Dock, and added `bi-folder2-open` + `--dev-theme` / `--theme <file.json>` **Theme Studio** (`bi-palette`) to the Icon Rail.
+- **PRODVIEW Polish:** Switched `Pending` to light gray (`#94A3B8`), replaced the dot-dash stepper with a continuous segmented pipeline bar in both the `Jobs` table and the floating **Job Inspector**, and opened **Job Inspector** directly on the `Stages` tab with per-stage `.log` download buttons.
+
+### 24.5. GALTIC v3 (ATLAS-Parity Geometry, Default `Version=3`) & Model Comparison
+- **C++ `G4Polycone` & Materials (`geometry/GALTIC/`):** Added `PolyconePlanes` / `CreatePolycone()` (`plates: "Polycone"`) plus `G4_W` (for `FCAL2/3`) and `Scintillator` alias to `GALTIC::DetectorConstruction`.
+- **Canonical Specification & Default:** Added `geometry/GALTIC/python/GalticCfg_v3.py`, `geometry/GALTIC/data/galtic_v3_geometry.json` (43 volumes: 35 active + 8 dead, zero Geant4 overlaps), and [GALTIC_V3.md](GALTIC_V3.md); registered `Version=3` and promoted **GALTIC v3** to default in `DetectorFlags` and `Makefile` (`VERSION ?= 3`).
+
+#### Comparison: GALTIC v1 vs v2 vs v3 vs ATLAS
+
+| Aspect | GALTIC v1 | GALTIC v2 | **GALTIC v3 (Default)** | ATLAS |
+| :--- | :--- | :--- | :--- | :--- |
+| **Total Volumes** | 35 (27 active + 8 dead) | 35 (27 active + 8 dead) | **43 (35 active + 8 dead)** | 43 (35 active + 8 dead) |
+| **Coverage ($\|\eta\|$)** | $\|\eta\| < 3.2$ | $\|\eta\| < 3.2$ | **$\|\eta\| < 4.9$** | $\|\eta\| < 4.9$ |
+| **EMEC / HEC Segmentation** | Uniform single-segment | ATLAS-TDR multi-segment (`HEC1–3`) | **ATLAS-TDR multi-segment + `HEC0` (4 layers)** | ATLAS-TDR multi-segment + `HEC0` (4 layers) |
+| **Forward Calorimeter (`FCAL1–3`)** | Absent | Absent | **Present (6 vols, Cu/W + LAr)** | Present (6 vols, Cu/W + LAr) |
+| **EM Barrel (`PSB`, `EMB1–3`)** | `z=6800 mm`, 12/50/14 plates | `z=6800 mm`, 12/50/14 plates | **`z=6330 mm`, 16/55/9 plates (`rmax=1980`)** | `z=6330 mm`, 16/55/9 plates (`rmax=1980`) |
+| **Cryostats / Solenoid Solid** | `G4Tubs` | `G4Tubs` | **`G4Polycone` (`DM::Solenoid`) + `G4Tubs`** | `G4Polycone` (`DM::Solenoid`) + `G4Tubs` |
+| **Hit / Readout Engine** | Universal `CaloHitTools` (`CaloGridCellTool`) | Universal `CaloHitTools` (`CaloGridCellTool`) | **Universal `CaloHitTools` (`CaloGridCellTool`)** | Specialist `AtlasCaloHitTools` (Tile dual-PMT, LAr accordion, EMEC charge collection, FCAL electrodes) |
+| **Magnetic Field** | 2 T Solenoid (`DM::Solenoid`) | 2 T Solenoid (`DM::Solenoid`) | **2 T Solenoid (`DM::Solenoid`)** | 2 T Solenoid or full 3D ATLAS field map |
+| **Primary Use Case** | Legacy baseline | Fast TDR barrel/endcap studies | **Fast full-4π ATLAS-parity R&D & ML** | High-fidelity ATLAS detector physics & Athena HITS |
 
 ---
 

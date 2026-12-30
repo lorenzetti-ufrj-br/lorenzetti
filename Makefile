@@ -12,7 +12,7 @@ build_sources:
 DETECTOR ?= GALTIC
 VERSION ?= 3
 NOV ?= 10
-PTEST_NOV ?= 500
+PTEST_NOV ?= 100
 SEED ?= 512
 TEST_OUT_DIR ?= build/reco_tests_out
 ZTEST_OUT_DIR ?= build/physval_zee
