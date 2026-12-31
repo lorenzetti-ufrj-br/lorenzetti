@@ -172,16 +172,16 @@ class TestMagFieldFlags(unittest.TestCase):
 
 
 class TestDetectorFlags(unittest.TestCase):
-    def test_detector_flags_default_v1(self):
+    def test_detector_flags_default_v3(self):
         DetectorFlags.reset()
         self.assertEqual(DetectorFlags.Detector, DetectorType.GALTIC)
-        self.assertEqual(DetectorFlags.Version, 1)
+        self.assertEqual(DetectorFlags.Version, 3)
         DetectorFlags.Detector = DetectorType.ATLAS
         DetectorFlags.Version = 2
         self.assertEqual(DetectorFlags.to_dict(), {"Detector": "ATLAS", "Version": 2})
         DetectorFlags.reset()
         self.assertEqual(DetectorFlags.Detector, DetectorType.GALTIC)
-        self.assertEqual(DetectorFlags.Version, 1)
+        self.assertEqual(DetectorFlags.Version, 3)
 
 
 class TestReconstructionFlags(unittest.TestCase):

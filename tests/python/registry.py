@@ -74,12 +74,12 @@ def stage(
     return _decorator
 
 
-def run_cmd(cmd: List[str], ctx: RunContext, stage_name: str) -> None:
-    """Execute a Lorenzetti CLI command with -v, streaming output live and saving logs/<stage>.log."""
+def run_cmd(cmd: List[str], ctx: RunContext, stage_name: str, add_verbose: bool = True) -> None:
+    """Execute a CLI command (appending -v by default), streaming output live and saving logs/<stage>.log."""
     log_dir = ctx.out_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     log_file = log_dir / f"{stage_name}.log"
-    full_cmd = list(cmd) + (["-v"] if "-v" not in cmd else [])
+    full_cmd = list(cmd) + (["-v"] if add_verbose and "-v" not in cmd else [])
     print(f"  $ {' '.join(full_cmd)}", flush=True)
     lines: List[str] = []
     with subprocess.Popen(

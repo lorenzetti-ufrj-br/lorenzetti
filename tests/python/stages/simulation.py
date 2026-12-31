@@ -15,7 +15,7 @@ def stage_simulation(ctx: RunContext) -> None:
     run_cmd(
         [
             "simu_trf.py",
-            "-i", str(ctx.sample_dir("EVT")),
+            "-i", str(ctx.sample_file("EVT")),
             "-o", str(ctx.sample_dir("HIT")),
             "--detector", ctx.detector,
             "--version", str(ctx.version),
