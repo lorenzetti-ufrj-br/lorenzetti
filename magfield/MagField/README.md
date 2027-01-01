@@ -3,7 +3,6 @@
 `MagField` provides the Geant4 simulation interface, equation-of-motion steppers, field managers, and Python job steering flags for the **Lorenzetti** framework. It bridges the mathematical field models of **`MagFieldElements`** into Geant4's particle tracking kernel.
 
 ---
-
 ## 1. Features & Components
 
 1. **`AtlasMagneticField` (implements `G4MagneticField`)**:
@@ -26,30 +25,6 @@
      - `EnableSolenoidOnly: bool = False` (restricted 2 T uniform axial field in solenoid volume)
 
 ---
-
-## 2. Package Structure
-
-```text
-magfield/MagField/
-├── CMakeLists.txt              # Builds MagField OBJECT library and installs python module
-├── README.md                   # This specification file
-├── MagField/                   # Public C++ headers
-│   ├── AtlasMagneticField.h    # G4MagneticField implementation
-│   ├── G4AtlasRK4.h            # ATLAS 4th-order Runge-Kutta stepper
-│   ├── SwitchingFieldManager.h # Particle-dependent field manager
-│   └── TightMuonSteppingFieldManager.h # High-precision muon field manager
-├── src/                        # C++ Implementations
-│   ├── AtlasMagneticField.cxx
-│   ├── G4AtlasRK4.cxx
-│   ├── SwitchingFieldManager.cxx
-│   └── TightMuonSteppingFieldManager.cxx
-└── python/                     # Python module 'magfield'
-    ├── __init__.py             # Exports MagFieldFlags
-    └── MagFieldFlags.py        # Typed @dataclass steering flags
-```
-
----
-
 ## 3. Build & Integration
 
 - **CMake Target**: `MagField` (OBJECT library).
@@ -57,7 +32,6 @@ magfield/MagField/
 - **Python Module**: Installed as `magfield` (`from magfield import MagFieldFlags`).
 
 ---
-
 ## 4. Usage Examples
 
 ### C++ Geant4 Integration

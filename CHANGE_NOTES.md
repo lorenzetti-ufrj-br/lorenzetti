@@ -1082,7 +1082,7 @@ Following the successful modernization of GALTIC (parametric calorimeter) into a
   - **Multi-Campaign & Host Directory Browser:** Optional `root_dir` on `prod_manager.py monitor` with an interactive `Directory` tab (`GET /api/fs/browse`, `POST /api/root`), global 2-icon rail (`All Campaigns`, `Directory`), contextual Topbar tabs (`Overview | Jobs | Errors | Config`), and `squeue -r` live array expansion.
   - **BigPanDA Tables, Auto-Scout & Visual Job Inspector:** Automatic Auto-Scout (`--no-scout` to bypass) for campaigns with `> 10` jobs (`5` scout jobs, `80%` pass threshold); colored BigPanDA columns (`Remaining` gray, `Scout` blue, `Running` light green, `Failed` red, `Done` dark green) displaying `N/Total (XX%)`; inline & clickable **`●───●───◉───○`** stage stepper; floating **Job Inspector** modal (`Inspect` button) with `Logs` (5s buffered flush + SLURM stdout fallback), `Stages`, and `Config` tabs; SLURM action buttons (`Retry / Hold / Release / Cancel`, `--read-only`).
   - **Theme Studio (`--dev-theme` & `--theme <file.json>`):** 8 Light+Dark presets, `Sidebar Gradient` toggle, live CSS variable pickers, and `Export JSON` / `Import JSON` / `Copy CSS` / `Reset`.
-- **Examples, Docs & Tests:** Added [docs/PRODUCTION.md](docs/PRODUCTION.md), updated [reconstruction/reco/README.md](reconstruction/reco/README.md), added 4 ready-to-run YAML campaigns + guide in `examples/slurm/`, and added unit tests in `reconstruction/reco/tests/test_production_architecture.py`.
+- **Examples, Docs & Tests:** Added [docs/PRODUCTION.md](docs/PRODUCTION.md), updated [reconstruction/reco/README.md](reconstruction/reco/README.md), added 4 ready-to-run YAML campaigns + guide in `examples/productions/`, and added unit tests in `reconstruction/reco/tests/test_production_architecture.py`.
 
 ### 24.4. GeoView (`visualizer/`) Ergonomics, Optional `-i`, Geometry Browser & Theme Studio
 - **Optional `-i/--input` & `-h` in `geoview.py`:** `geoview.py --port 8050` now starts cleanly without requiring a geometry path upfront, opening the interactive **Detector Geometry JSON Browser** (`GET /api/geometry/browse`, `POST /api/geometry/load`) with quick shortcuts to `build/data/GALTIC` and `build/data/ATLAS`.
@@ -1106,6 +1106,18 @@ Following the successful modernization of GALTIC (parametric calorimeter) into a
 | **Hit / Readout Engine** | Universal `CaloHitTools` (`CaloGridCellTool`) | Universal `CaloHitTools` (`CaloGridCellTool`) | **Universal `CaloHitTools` (`CaloGridCellTool`)** | Specialist `AtlasCaloHitTools` (Tile dual-PMT, LAr accordion, EMEC charge collection, FCAL electrodes) |
 | **Magnetic Field** | 2 T Solenoid (`DM::Solenoid`) | 2 T Solenoid (`DM::Solenoid`) | **2 T Solenoid (`DM::Solenoid`)** | 2 T Solenoid or full 3D ATLAS field map |
 | **Primary Use Case** | Legacy baseline | Fast TDR barrel/endcap studies | **Fast full-4π ATLAS-parity R&D & ML** | High-fidelity ATLAS detector physics & Athena HITS |
+
+### 24.6. Unified Web Viewers (`viewers/`), Verbose Production Logs, GALTIC v3 CI & Docs Cleanup
+- **Unified `viewers/` Architecture:** Consolidated all web interfaces under `viewers/` (`viewers/CMakeLists.txt`), decoupling them from the scientific core:
+  - **`viewers/geoview/`** (moved from `visualizer/`): Python package `geoview` + CLI `geoview.py` (`build/scripts/geoview`).
+  - **`viewers/prodview/`** (moved from `reconstruction/reco/python/production/monitor/`): Python package `prodview` + standalone CLI `prodview.py` (`build/scripts/prodview`), while keeping `prod_manager.py monitor` 100% backward-compatible and `reconstruction/reco/python/production/` purely as the SLURM core.
+  - Updated `CMakeLists.txt`, `lzt_setup.sh`, and `Makefile` (`make prod_env`).
+- **Verbose Production Stages (`-v` Default):** `build_stage_command()` now appends `-v` by default for all stages (`gen_*`, `*_trf.py`), and `prod_worker.py` mirrors full stage output to both `logs/tasks/task_XXXX/<stage>.log` and SLURM `stdout` with 5-second buffered flushing (avoiding per-line I/O overhead on shared filesystems).
+- **GALTIC v3 CI, References & Test Fixes:**
+  - Updated unit tests (`test_geo_kernel.py`, `test_job_flags.py`) to `GALTIC v3` default (**33/33 `make test` PASS**).
+  - Fixed `reco_tests.py` (`sample_file("EVT")` for `.root` extension, `add_verbose=False` for `hadd`, and noise-tolerant `[-2.0, 2.0]` shower-shape sanity bounds in `verify_aod` for JF17) — **16/16 `make rtest` PASS**.
+  - Generated 100-event (`seed=512`) `GALTIC v3` references (`tests/references/galtic_v3_zee_ref.json`, `galtic_v3_jf17_ref.json`) and updated `Makefile` (`PTEST_NOV ?= 100`) and all 4 GitHub Actions workflows (`.github/workflows/ci.yml`, `reco_sequence.yml`, `physval_zee.yml`, `physval_jf17.yml`).
+- **Examples & README Cleanup:** Removed legacy `examples/run_reco_sequence.py`, renamed `examples/slurm/` → `examples/productions/`, added/updated `viewers/README.md`, `viewers/geoview/README.md`, `viewers/prodview/README.md`, `reconstruction/reco/README.md`, and root `README.md`, and removed redundant directory-tree listings across all repository `README.md` files.
 
 ---
 

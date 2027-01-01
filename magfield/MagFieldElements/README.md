@@ -5,7 +5,6 @@
 This package is **completely independent of Geant4**, relying strictly on standard C++, ROOT (for field map I/O), and `GaugiKernel` (for SIMD vectorization and trigonometric acceleration).
 
 ---
-
 ## 1. Physical Model & Data Structures
 
 The ATLAS magnetic field consists of a central solenoid and outer barrel/end-cap toroids. `MagFieldElements` represents these spatial fields using discrete meshes and zone decomposition:
@@ -17,42 +16,6 @@ The ATLAS magnetic field consists of a central solenoid and outer barrel/end-cap
 - **Thread-Local Caching (`AtlasFieldCache`, `BFieldCache`, `BFieldCacheZR`)**: Eliminates lock contention in multithreaded simulation by providing per-thread caching of the active cell coordinates, derivatives, and SIMD interpolation weights.
 
 ---
-
-## 2. Package Structure
-
-```text
-magfield/MagFieldElements/
-├── CMakeLists.txt          # Builds MagFieldElements OBJECT library
-├── README.md               # This specification file
-├── MagFieldElements/       # Public C++ headers and inline .icc templates
-│   ├── AtlasFieldCache.h
-│   ├── AtlasFieldCache.icc
-│   ├── AtlasFieldMap.h
-│   ├── AtlasFieldMap.icc
-│   ├── BFieldCache.h
-│   ├── BFieldCache.icc
-│   ├── BFieldCacheZR.h
-│   ├── BFieldCacheZR.icc
-│   ├── BFieldCond.h
-│   ├── BFieldCond.icc
-│   ├── BFieldMesh.h
-│   ├── BFieldMesh.icc
-│   ├── BFieldMeshZR.h
-│   ├── BFieldMeshZR.icc
-│   ├── BFieldVector.h
-│   ├── BFieldVectorZR.h
-│   └── BFieldZone.h
-│   └── BFieldZone.icc
-└── src/                    # C++ Implementations
-    ├── AtlasFieldCache.cxx
-    ├── AtlasFieldMap.cxx
-    ├── BFieldCache.cxx
-    ├── BFieldCacheZR.cxx
-    └── BFieldMeshZR.cxx
-```
-
----
-
 ## 3. Build & Integration
 
 - **CMake Target**: `MagFieldElements` (OBJECT library).
@@ -60,7 +23,6 @@ magfield/MagFieldElements/
 - **Include Path**: `#include "MagFieldElements/<HeaderName>.h"`
 
 ---
-
 ## 4. C++ API Usage
 
 ```cpp

@@ -1,4 +1,4 @@
-# SLURM Production Examples (`examples/slurm/`)
+# SLURM Production Examples (`examples/productions/`)
 
 Exemplos prontos de campanhas SLURM para o `prod_manager.py` / `prod_worker.py`.
 
@@ -21,17 +21,17 @@ Com o ambiente configurado (`source build/lzt_setup.sh`):
 
 ```bash
 # 1. Dry-run (gera o run_array.sbatch e mostra o comando sbatch sem submeter):
-prod_manager.py submit examples/slurm/zee_100ev_10jobs.yaml --dry-run
+prod_manager.py submit examples/productions/zee_100ev_10jobs.yaml --dry-run
 
 # 2. Submeter com Auto-Scout (roda 2 jobs piloto; se >= 80% passarem, dispara os outros 8 automaticamente):
-prod_manager.py submit examples/slurm/zee_100ev_10jobs.yaml --auto-scout --scout-jobs 2 --min-pass-rate 0.8
+prod_manager.py submit examples/productions/zee_100ev_10jobs.yaml --auto-scout --scout-jobs 2 --min-pass-rate 0.8
 
 # 3. Ou submeter diretamente todos os jobs:
-prod_manager.py submit examples/slurm/minbias_1000ev_evt2hit.yaml
-prod_manager.py submit examples/slurm/jf17_100ev_10jobs.yaml
+prod_manager.py submit examples/productions/minbias_1000ev_evt2hit.yaml
+prod_manager.py submit examples/productions/jf17_100ev_10jobs.yaml
 
 # 4. Depois que Zee e MinBias terminarem, disparar a campanha com empilhamento:
-prod_manager.py submit examples/slurm/zee_minbias_pileup.yaml
+prod_manager.py submit examples/productions/zee_minbias_pileup.yaml
 ```
 
 ---

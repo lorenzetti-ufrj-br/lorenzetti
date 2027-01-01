@@ -6,7 +6,6 @@ The `magfield/` subsystem provides magnetic field descriptions, numerical integr
 - **[MagField](MagField/)**: Geant4 tracking adapters (`AtlasMagneticField`), equation-of-motion steppers (`G4AtlasRK4`), field managers, and Python job steering flags (`MagFieldFlags`).
 
 ---
-
 ## 1. Architecture Overview
 
 ```mermaid
@@ -35,27 +34,6 @@ flowchart TD
 ```
 
 ---
-
-## 2. Subsystem Structure
-
-```text
-magfield/
-├── README.md                   # This subsystem overview
-├── MagFieldElements/           # Package 1: Mesh, cache & map parsing (pure C++/ROOT)
-│   ├── CMakeLists.txt          # Target: MagFieldElements (OBJECT library)
-│   ├── README.md               # MagFieldElements documentation
-│   ├── MagFieldElements/       # Public C++ headers & .icc templates
-│   └── src/                    # C++ Implementations
-└── MagField/                   # Package 2: Geant4 integration & Python steering
-    ├── CMakeLists.txt          # Target: MagField (OBJECT library)
-    ├── README.md               # MagField documentation
-    ├── MagField/               # Public Geant4 C++ headers
-    ├── src/                    # C++ Implementations
-    └── python/                 # Python module 'magfield' (MagFieldFlags)
-```
-
----
-
 ## 3. Subsystem Packages
 
 ### [MagFieldElements](MagFieldElements/)
@@ -69,7 +47,6 @@ magfield/
 - **Steering:** Provides `MagFieldFlags` (`EnableField`, `EnableSolenoidOnly`) for simulation transforms.
 
 ---
-
 ## 4. Documentation Links
 
 - **[MagFieldElements Documentation](MagFieldElements/README.md)**: Detailed data structures and C++ cache API.
