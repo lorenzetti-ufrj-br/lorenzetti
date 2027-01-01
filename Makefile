@@ -56,12 +56,12 @@ prod_env:
 		echo "Creating host virtual environment for prod_manager in $(VENV_PROD)..."; \
 		python3 -m venv $(VENV_PROD); \
 	fi
-	$(VENV_PROD)/bin/python -m pip install -r reconstruction/reco/requirements_prod.txt --no-cache-dir
+	$(VENV_PROD)/bin/python -m pip install -r reconstruction/reco/requirements_prod.txt -r viewers/prodview/requirements.txt --no-cache-dir
 	@printf '%s\n' \
 		'#!/usr/bin/env bash' \
 		'SCRIPT_DIR="$$( cd "$$( dirname "$${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"' \
 		'export LORENZETTI_BUILD_DIR="$$SCRIPT_DIR"' \
-		'export PATH="$$SCRIPT_DIR/venv_prod/bin:$$SCRIPT_DIR/scripts/reco:$$PATH"' \
+		'export PATH="$$SCRIPT_DIR/venv_prod/bin:$$SCRIPT_DIR/scripts/reco:$$SCRIPT_DIR/scripts/prodview:$$SCRIPT_DIR/scripts/geoview:$$PATH"' \
 		'export PYTHONPATH="$$SCRIPT_DIR/python:$$PYTHONPATH"' \
 		'echo "Lorenzetti host production environment set (LORENZETTI_BUILD_DIR=$$LORENZETTI_BUILD_DIR)."' \
 		> build/lzt_prod_setup.sh

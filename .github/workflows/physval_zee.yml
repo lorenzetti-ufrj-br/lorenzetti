@@ -109,7 +109,7 @@ jobs:
       - name: Upload PhysVal Zee PDF & Markdown Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: physval-zee-500-report
+          name: physval-zee-100-report
           path: |
             /__w/_physval_zee_ci/${{ github.run_id }}/build/physval_zee/physval_report.pdf
             /__w/_physval_zee_ci/${{ github.run_id }}/build/physval_zee/physval_summary.md
@@ -137,7 +137,7 @@ jobs:
               '',
               cntMd ? `<details><summary>📦 EDM Object & Link Audit</summary>\n\n${cntMd}\n\n</details>` : '',
               '',
-              `📄 **PDF Report:** download \`physval-zee-500-report\` from [this workflow run](${runUrl}).`,
+              `📄 **PDF Report:** download \`physval-zee-100-report\` from [this workflow run](${runUrl}).`,
             ].filter(Boolean).join('\n');
 
             const { data: comments } = await github.rest.issues.listComments({

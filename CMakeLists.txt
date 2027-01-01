@@ -130,8 +130,8 @@ add_subdirectory( magfield/MagField )
 # detector definitions
 add_subdirectory( geometry/GALTIC )
 add_subdirectory( geometry/ATLAS )
-# interactive 3D/2D detector visualizer
-add_subdirectory( visualizer )
+# interactive web viewers (GeoView & ProdView)
+add_subdirectory( viewers )
 
 
 

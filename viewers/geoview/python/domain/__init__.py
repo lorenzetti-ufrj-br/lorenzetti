@@ -1,7 +1,7 @@
 """Domain layer for Lorenzetti GeoView (pure Pydantic models and palettes, zero I/O)."""
 
-from visualizer.domain.geometry import VolumeBounds, SubsystemGroup, classify_volume_group
-from visualizer.domain.drawing import (
+from geoview.domain.geometry import VolumeBounds, SubsystemGroup, classify_volume_group
+from geoview.domain.drawing import (
     ColorTheme,
     LabelItem,
     DimensionItem,
@@ -9,8 +9,8 @@ from visualizer.domain.drawing import (
     DrawingConfig,
     ExportRequest,
 )
-from visualizer.domain.event import EventCell, EventSeed, EventPayload
-from visualizer.domain.palettes import COLOR_PRESETS, get_preset_colors
+from geoview.domain.event import EventCell, EventSeed, EventPayload
+from geoview.domain.palettes import COLOR_PRESETS, get_preset_colors
 
 __all__ = [
     "VolumeBounds",

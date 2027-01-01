@@ -3,8 +3,8 @@
 from pathlib import Path
 from typing import Optional
 
-from visualizer.application import ExportService, GeometryService
-from visualizer.domain.drawing import ExportRequest
+from geoview.application import ExportService, GeometryService
+from geoview.domain.drawing import ExportRequest
 
 
 def export_vector_pdf(
@@ -36,7 +36,7 @@ def launch_visualizer(
 ) -> None:
     """Starts the unified FastAPI server serving both REST /api/* and the Three.js Web UI."""
     import uvicorn
-    from visualizer.interfaces.api.app import create_api_app
+    from geoview.interfaces.api.app import create_api_app
 
     app = create_api_app(
         geometry_path=geometry_path,

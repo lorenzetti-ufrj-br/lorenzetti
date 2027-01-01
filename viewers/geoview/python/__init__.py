@@ -1,7 +1,7 @@
 """Lorenzetti GeoView — Standalone Detector Visualizer & Vector PDF Exporter."""
 
-from visualizer.application import DrawingService, EventService, ExportService, GeometryService
-from visualizer.interfaces.launcher import export_vector_pdf, launch_visualizer
+from geoview.application import DrawingService, EventService, ExportService, GeometryService
+from geoview.interfaces.launcher import export_vector_pdf, launch_visualizer
 
 __all__ = [
     "GeometryService",

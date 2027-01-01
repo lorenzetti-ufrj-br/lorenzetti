@@ -29,7 +29,7 @@ def main(
     theme: Optional[Path] = typer.Option(None, "--theme", help="Path to exported theme JSON file"),
     debug: bool = typer.Option(False, "--debug", help="Enable verbose server logs"),
 ) -> None:
-    from visualizer import export_vector_pdf, launch_visualizer
+    from geoview import export_vector_pdf, launch_visualizer
 
     if export_pdf is not None:
         if input_file is None or not input_file.is_file():

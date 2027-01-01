@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
-from visualizer.domain.drawing import ExportRequest
+from geoview.domain.drawing import ExportRequest
 
 router = APIRouter()
 

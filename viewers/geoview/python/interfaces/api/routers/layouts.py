@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request
 
-from visualizer.domain.drawing import DrawingConfig
+from geoview.domain.drawing import DrawingConfig
 
 router = APIRouter()
 

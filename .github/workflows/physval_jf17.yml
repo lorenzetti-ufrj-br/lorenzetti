@@ -96,7 +96,7 @@ jobs:
       - name: Upload PhysVal JF17 PDF & Markdown Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: physval-jf17-500-report
+          name: physval-jf17-100-report
           path: |
             /__w/_physval_jf17_ci/${{ github.run_id }}/build/physval_jf17/physval_report.pdf
             /__w/_physval_jf17_ci/${{ github.run_id }}/build/physval_jf17/physval_summary.md
@@ -120,7 +120,7 @@ jobs:
               '',
               physMd || '_PhysVal summary not generated._',
               '',
-              `📄 **PDF Report:** download \`physval-jf17-500-report\` from [this workflow run](${runUrl}).`,
+              `📄 **PDF Report:** download \`physval-jf17-100-report\` from [this workflow run](${runUrl}).`,
             ].filter(Boolean).join('\n');
 
             const { data: comments } = await github.rest.issues.listComments({

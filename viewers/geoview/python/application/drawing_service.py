@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import Dict, List
 import json
 
-from visualizer.domain.drawing import DimensionItem, DrawingConfig, LabelItem
-from visualizer.domain.geometry import VolumeBounds
+from geoview.domain.drawing import DimensionItem, DrawingConfig, LabelItem
+from geoview.domain.geometry import VolumeBounds
 
 
 class DrawingService:

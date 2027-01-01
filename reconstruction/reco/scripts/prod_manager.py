@@ -471,7 +471,7 @@ def monitor(
     theme: Optional[Path] = typer.Option(None, "--theme", help="Path to exported theme JSON file to load on startup"),
 ) -> None:
     """Launch the BigPanDA-lite FastAPI Web UI."""
-    from production.monitor import launch_monitor
+    from prodview import launch_monitor
     launch_monitor(
         root_dir=root_dir or Path.cwd(),
         host=host,

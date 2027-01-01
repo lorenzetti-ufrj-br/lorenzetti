@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, Optional
 
-from visualizer.domain.event import EventCell, EventPayload, EventSeed
+from geoview.domain.event import EventCell, EventPayload, EventSeed
 
 
 class EventService:
@@ -21,7 +21,7 @@ class EventService:
         self._event_file = event_file
         self._last_error = ""
         try:
-            from visualizer.application.event_loader import EventLoader
+            from geoview.application.event_loader import EventLoader
 
             self._loader = EventLoader(event_file, self._geometry_raw)
         except Exception as exc:

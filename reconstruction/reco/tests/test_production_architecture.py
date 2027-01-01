@@ -14,8 +14,8 @@ from production.slurm import (
     parse_job_range,
 )
 from production.stages import build_stage_command, enabled_stages, stage_output_path
-from production.monitor.application.monitor_service import MonitorService
-from production.monitor.domain.models import JobState
+from prodview.application.monitor_service import MonitorService
+from prodview.domain.models import JobState
 
 
 class TestProductionArchitecture(unittest.TestCase):
@@ -75,10 +75,12 @@ stages:
             self.assertIn("merge_trf.py", cmd_merge)
             self.assertIn("Zee.HIT.0001.root", " ".join(cmd_merge))
             self.assertIn("--pileup-avg", cmd_merge)
+            self.assertIn("-v", cmd_merge)
 
             cmd_digit = build_stage_command(cfg, "digit", 1)
             self.assertIn("--pre-init", cmd_digit)
             self.assertIn("Zee.HIT_Merged.0001.root", " ".join(cmd_digit))
+            self.assertIn("-v", cmd_digit)
 
             sbatch = generate_sbatch_script(cfg)
             self.assertTrue(sbatch.exists())

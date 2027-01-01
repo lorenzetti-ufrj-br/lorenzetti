@@ -14,10 +14,10 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.patches import Polygon, Rectangle, Wedge
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from visualizer.domain.drawing import ExportRequest
-from visualizer.domain.event import EventPayload
-from visualizer.domain.geometry import VolumeBounds
-from visualizer.domain.palettes import get_preset_colors
+from geoview.domain.drawing import ExportRequest
+from geoview.domain.event import EventPayload
+from geoview.domain.geometry import VolumeBounds
+from geoview.domain.palettes import get_preset_colors
 
 PAGE_SIZES: Dict[str, Tuple[float, float]] = {
     "a4_landscape": (11.69, 8.27),

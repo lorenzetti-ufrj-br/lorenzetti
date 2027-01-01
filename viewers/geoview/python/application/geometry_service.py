@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 import json
 
-from visualizer.domain.geometry import ReadoutSegmentBounds, VolumeBounds, SubsystemGroup, classify_volume_group
-from visualizer.domain.palettes import get_preset_colors
+from geoview.domain.geometry import ReadoutSegmentBounds, VolumeBounds, SubsystemGroup, classify_volume_group
+from geoview.domain.palettes import get_preset_colors
 
 
 class GeometryService:

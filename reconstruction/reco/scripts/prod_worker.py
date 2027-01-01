@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import time
 from typing import Any, Dict, List
 import typer
@@ -118,12 +119,15 @@ def run(
                 for line in proc.stdout:
                     lines.append(line)
                     lf.write(line)
+                    sys.stdout.write(line)
                     now = time.time()
                     if now - last_flush >= 5.0:
                         lf.flush()
+                        sys.stdout.flush()
                         last_flush = now
                 rc = proc.wait()
             lf.flush()
+            sys.stdout.flush()
 
         duration = round(time.time() - t0, 2)
 

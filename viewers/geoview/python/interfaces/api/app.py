@@ -7,13 +7,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from visualizer.application import (
+from geoview.application import (
     DrawingService,
     EventService,
     ExportService,
     GeometryService,
 )
-from visualizer.interfaces.api.routers import events, export, geometry, layouts
+from geoview.interfaces.api.routers import events, export, geometry, layouts
 
 
 def create_api_app(

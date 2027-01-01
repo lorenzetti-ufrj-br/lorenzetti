@@ -166,4 +166,6 @@ def build_stage_command(cfg: CampaignConfig, stage_name: str, task_id: int) -> L
         raise ValueError(f"Unknown stage '{stage_name}'")
 
     _append_hooks_and_args(cmd, sc)
+    if "-v" not in cmd and "--verbose" not in cmd:
+        cmd.append("-v")
     return cmd

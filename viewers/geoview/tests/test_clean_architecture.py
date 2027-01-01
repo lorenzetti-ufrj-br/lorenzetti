@@ -16,14 +16,14 @@ if "visualizer" not in sys.modules:
     pkg.__path__ = [os.path.join(_ROOT, "visualizer/python")]
     sys.modules["visualizer"] = pkg
 
-from visualizer.domain import (
+from geoview.domain import (
     ColorTheme,
     DrawingConfig,
     ExportRequest,
     classify_volume_group,
     get_preset_colors,
 )
-from visualizer.application import DrawingService, ExportService, GeometryService
+from geoview.application import DrawingService, ExportService, GeometryService
 
 
 class TestGeoViewCleanArchitecture(unittest.TestCase):
@@ -146,7 +146,7 @@ class TestGeoViewCleanArchitecture(unittest.TestCase):
         self.assertTrue(out_comp.startswith(b"\x89PNG"))
 
         # 2D R-Z and X-Y PNG export with custom DPI and styled LaTeX label
-        from visualizer.domain.drawing import LabelItem
+        from geoview.domain.drawing import LabelItem
 
         rz_png_lo, mime_rz = exp.export_bytes(
             ExportRequest(
