@@ -10,6 +10,7 @@ from CaloCellBuilder import CaloCellNoiseSuppression
 from CaloClusterBuilder import CaloClusterMaker
 from CaloRingsBuilder import CaloRingsBuilderCfg
 from EgammaBuilder import ElectronBuilderCfg
+from EgammaMonitoring import EgammaMonitoringMakerCfg
 
 
 @file_parallel_job(ntuple_name="CollectionTree", output_replace=(".ESD", ".AOD"))
@@ -21,8 +22,6 @@ def main(
     output_level: Annotated[str, typer.Option("-l", "--output-level", help="Logging verbosity.")] = "INFO",
     filter_by_sigma: Annotated[bool, typer.Option("--filter-by-sigma/--no-filter-by-sigma", help="Filter cells by noise sigma threshold.")] = False,
     sigma_threshold: Annotated[float, typer.Option("--sigma-threshold", help="Noise sigma threshold for cell filtering (E > threshold * sigma).")] = 2.0,
-    enable_monitoring: Annotated[bool, typer.Option("--enable-monitoring/--no-monitoring", help="Include EgammaMonitoring TH1 histograms in output (enabled by default).")] = True,
-    monitoring_file: Annotated[str, typer.Option("--monitoring-file", help="Destination file for expert monitoring ROOT histograms.")] = "expert_monitoring.root",
     pre_init: Annotated[str, typer.Option("--pre-init", "-p", "--preexec", help="Pre-initialization Python code or .py script path.")] = "",
     pre_exec: Annotated[str, typer.Option("--pre-exec", help="Pre-execution Python code or .py script path.")] = "",
     post_exec: Annotated[str, typer.Option("--post-exec", help="Post-execution Python code or .py script path.")] = "",
@@ -97,24 +96,17 @@ def main(
     acc += hypo
     acc += AOD
 
-    if enable_monitoring:
-        from EgammaMonitoring import EgammaMonitoringMakerCfg
-        mon = EgammaMonitoringMakerCfg(
-            "EgammaMonitoringMaker",
-            InputClusterKey=recordable("Clusters"),
-            InputElectronKey=recordable("Electrons"),
-            InputEventInfoKey=recordable("Events"),
-            InputRingsKeys=[
-                "Rings",
-                "Rings_Asym",
-                "Rings_Cross",
-                "Rings_Corner",
-                "Rings_Strips",
-                "Rings_Custom",
-            ],
-            OutputLevel=outputLevel,
-        )
-        acc += mon
+    mon = EgammaMonitoringMakerCfg(
+        "EgammaMonitoringMaker",
+        InputClusterKey=recordable("Clusters"),
+        InputElectronKey=recordable("Electrons"),
+        InputEventInfoKey=recordable("Events"),
+        InputRingsKeys=[
+            "Rings",
+        ],
+        OutputLevel=outputLevel,
+    )
+    acc += mon
 
     print(acc)
     run_hook(pre_exec, locals())

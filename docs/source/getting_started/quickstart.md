@@ -2,10 +2,10 @@
 
 After building and sourcing the environment (`source build/lzt_setup.sh`), you can run the full simulation-to-Parquet pipeline locally in one command or step by step.
 
-## Option 1: Complete Automated Pipeline
+## Option 1: Complete Automated Validation Pipeline
 
 ```bash
-python3 examples/run_reco_sequence.py
+make rtest
 ```
 
 ## Option 2: Step-by-Step Local Run (`EVT → HIT → ESD → AOD → Parquet`)

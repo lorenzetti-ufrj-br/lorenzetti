@@ -22,9 +22,9 @@ __all__ = ["DetectorConstruction"]
 
 
 def _default_geo_file(Version: int = 1) -> str:
-    """Returns the canonical JSON path in build/data/GALTIC/ for Version (1 or 2)."""
-    if not isinstance(Version, int) or isinstance(Version, bool) or Version not in (1, 2):
-        raise ValueError(f"Unsupported GALTIC Version={Version!r}. Expected integer 1 or 2.")
+    """Returns the canonical JSON path in build/data/GALTIC/ for Version (1, 2, or 3)."""
+    if not isinstance(Version, int) or isinstance(Version, bool) or Version not in (1, 2, 3):
+        raise ValueError(f"Unsupported GALTIC Version={Version!r}. Expected integer 1, 2, or 3.")
     filename = f"galtic_v{Version}_geometry.json"
     return get_data_file(Package="GALTIC", Filename=filename)
 
@@ -61,8 +61,8 @@ class DetectorConstruction(Configurable):
                 to be populated programmatically via add_layer()/add_dead_material().
             CheckOverlaps: Whether to enable Geant4 overlap checking.
         """
-        if not isinstance(Version, int) or isinstance(Version, bool) or Version not in (1, 2):
-            raise ValueError(f"Unsupported GALTIC Version={Version!r}. Expected integer 1 or 2.")
+        if not isinstance(Version, int) or isinstance(Version, bool) or Version not in (1, 2, 3):
+            raise ValueError(f"Unsupported GALTIC Version={Version!r}. Expected integer 1, 2, or 3.")
 
         self.Version: int = Version
         self.CheckOverlaps: bool = bool(CheckOverlaps)

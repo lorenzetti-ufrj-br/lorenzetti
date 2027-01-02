@@ -14,3 +14,4 @@ expand_folders
 joblib
 prettytable
 myst-parser
+sphinxcontrib-mermaid

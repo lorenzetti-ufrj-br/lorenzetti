@@ -1,0 +1,39 @@
+name: zee_minbias_pileup
+output_dir: /mnt/shared/productions/zee_minbias_pileup
+sample: Zee
+base_seed: 1024
+
+input:
+  mode: directory
+  tier: hit
+  dir: /mnt/shared/productions/zee_100ev_10jobs/data/hit
+  pattern: "*.HIT.*.root"
+
+slurm:
+  partition: xyz
+  cpus_per_task: 2
+  mem: 8G
+  time: "01:30:00"
+  max_concurrent: 10
+  extra_sbatch: []
+
+container:
+  image: /mnt/shared/storage03/projects/cern/lorenzetti/images/lorenzetti_latest.sif
+  build_dir: auto
+  binds:
+    - /mnt/shared:/mnt/shared
+
+stages:
+  gen:        { enabled: false }
+  simu:       { enabled: false }
+  merge:
+    enabled: true
+    pileup_dir: /mnt/shared/productions/minbias_1000ev_evt2hit/data/hit
+    pileup_pattern: "*.HIT.*.root"
+    pileup_avg: 60.0
+    extra_args: "--pileup-sigma 0.0"
+  digit:      { enabled: true }
+  reco:       { enabled: true, extra_args: "--filter-by-sigma --sigma-threshold 2.0" }
+  ntuple:     { enabled: true }
+  parquet:    { enabled: true }
+  monitoring: { enabled: false }

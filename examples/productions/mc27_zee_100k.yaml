@@ -1,0 +1,38 @@
+name: mc27_zee_100k
+output_dir: mc27_zee_100k
+sample: Zee
+base_seed: 512
+run_number: 20270101
+
+input:
+  mode: generate
+  nov_total: 100000
+  events_per_job: 50           # 10 jobs (--array=0-9)
+
+
+slurm:
+  partition: cpu
+  cpus_per_task: 5
+  mem: 12G
+  time: "01:00:00"
+
+container:
+  image: /mnt/shared/storage03/projects/cern/lorenzetti/images/lorenzetti_latest.sif
+  build_dir: auto
+  binds:
+    - /mnt/shared:/mnt/shared
+
+scout:
+  enabled: false
+  n_jobs: 2
+  min_pass_rate: 0.8
+
+stages:
+  gen:        { enabled: true,  script: gen_zee.py, extra_args: "--eta-max 2.5" }
+  simu:       { enabled: true,  detector: GALTIC, version: 3, extra_args: "--enable-magnetic-field" }
+  merge:      { enabled: false }
+  digit:      { enabled: true }
+  reco:       { enabled: true,  extra_args: "--filter-by-sigma --sigma-threshold 2.0" }
+  ntuple:     { enabled: true }
+  parquet:    { enabled: true }
+  monitoring: { enabled: false }

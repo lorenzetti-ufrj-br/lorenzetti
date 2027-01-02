@@ -5,7 +5,6 @@ The `geometry/ATLAS/` package implements the detector geometry description for t
 Both versions coexist side-by-side in C++ and Python to allow seamless gradual migration.
 
 ---
-
 ## 1. Architecture Overview: v1 vs v2
 
 | Feature | ATLAS v1 (`DetectorConstruction_v1`) | ATLAS v2 (`DetectorConstruction_v2`) |
@@ -21,7 +20,6 @@ Both versions coexist side-by-side in C++ and Python to allow seamless gradual m
 | **Use Cases** | Legacy compatibility, GeoModel SQLite dump | Production simulation, Fast simulation, Visualizer |
 
 ---
-
 ## 2. Key Physics & Engineering Features
 
 1. **Pure Data-Driven C++ Geometry Ingestion (v2)**:
@@ -50,72 +48,6 @@ Both versions coexist side-by-side in C++ and Python to allow seamless gradual m
    - Integrates with the standalone `magfield` library to supply the tabulated 2D/3D solenoid and toroid field map.
 
 ---
-
-## 3. Package Structure
-
-```text
-geometry/ATLAS/
-├── CMakeLists.txt                         # Builds GeoV2 library (namespace ATLAS)
-├── README.md                              # This specification file
-├── ATLAS/                                 # Public C++ Headers
-│   ├── DetectorConstruction_v1.h         # Imperative Geant4 UserDetectorConstruction (v1)
-│   ├── DetectorConstruction_v2.h         # Modern JSON-driven UserDetectorConstruction (v2)
-│   ├── json.hpp                           # nlohmann::json header
-│   ├── AtlasGeoModelImport.h
-│   ├── AtlasDeadMaterialShower.h
-│   ├── FCalFrozenShowerModel.h
-│   ├── FCalShowerLib.h
-│   ├── SimpleFastKiller.h
-│   ├── EnergyCalculator.h                 # Athena EMEC energy calculation & charge collection
-│   ├── EMECData.h, EMECDataCSV.h
-│   ├── HVHelper.h, LArG4BirksLaw.h
-│   ├── LArWheelCalculator.h, LArWheelCalculatorEnums.h
-│   ├── LArWheelCalculator_Impl/            # Accordion fan & distance implementations
-│   ├── GeoModelKernelUnits.h, vec_parametrized_sincos.h
-│   └── PortableMsgStream.h, PortMsg.h
-├── src/                                   # C++ Implementation and ROOT LinkDef
-│   ├── DetectorConstruction_v1.cxx
-│   ├── DetectorConstruction_v2.cxx
-│   ├── AtlasGeoModelImport.cxx
-│   ├── AtlasDeadMaterialShower.cxx
-│   ├── FCalFrozenShowerModel.cxx
-│   ├── FCalShowerLib.cxx
-│   ├── SimpleFastKiller.cxx
-│   ├── GeoSpecialShapes_*.cxx             # Accordion wheel calculators
-│   ├── LArG4EC_*.cxx                      # EMEC charge collection & HV helper
-│   └── LinkDef.h
-├── python/                                # ATLAS Python Modules
-│   ├── __init__.py                        # Top-level exports and default routing
-│   ├── DetectorConstruction.py            # Forwarding shim supporting atlas_version="v1"|"v2"
-│   ├── AtlasGeometryFlags.py              # Steering flags for v1
-│   ├── v1/                                # ATLAS v1 Imperative Subsystem
-│   │   ├── __init__.py
-│   │   ├── DetectorConstruction.py        # v1 Python orchestrator calling ATLAS::DetectorConstruction_v1
-│   │   ├── legacy/                        # Legacy volume primitives (Calorimeter, PhysicalVolume, etc.)
-│   │   └── detectors/                     # Procedural ATLAS sub-detector modules (ECAL, TILE, EMEC, HEC, FCAL, etc.)
-│   └── v2/                                # ATLAS v2 Modern Subsystem (GALTIC-like)
-│       ├── __init__.py
-│       ├── Layer.py                       # CaloSamplingLayer, DeadMaterialVolume, Plates, fluent builders
-│       ├── AtlasCfg.py                    # Canonical layer registry (33 active layers + 8 dead materials)
-│       └── DetectorConstruction.py        # v2 Python orchestrator calling ATLAS::DetectorConstruction_v2
-├── data/                                  # Calibration, geometry JSON and electrode data
-│   ├── atlas_geometry.json                # Canonical declarative geometry specification (v2)
-│   ├── emec_tables_atlas_p2_run4_01_01_00.csv
-│   ├── hv_emec_map_v02.dat
-│   ├── lar_fcal_electrodes_06.csv
-│   └── LArG4ShowerLibData/MC23_v1/
-└── scripts/                               # Geometry dump, generation & inspection scripts
-    ├── generate_atlas_geometry.py         # Script generating data/atlas_geometry.json
-    ├── atlas_run4_check_cells.py
-    ├── atlas_run4_dumpgeo.sh
-    ├── build_geomodel.sh
-    ├── fcal_electrodes_from_geomdb.py
-    ├── geomodel-6.29.0-gcc11.patch
-    └── geomodel_compat_format.h
-```
-
----
-
 ## 4. Usage Examples
 
 ### Using the Unified Factory (`DetectorConstructionCfg`)
@@ -177,7 +109,6 @@ det_v1 = AtlasDetectorConstructionV1("ATLAS_V1")
 ```
 
 ---
-
 ## 5. External Prerequisites for Full ATLAS Run 4 Geometry (v1)
 
 The full Run 4 model requires GeoModel libraries and geometry/field assets:

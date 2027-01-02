@@ -3,7 +3,6 @@
 Modular unit testing, end-to-end reconstruction pipeline, and EDM/physics validation framework for Lorenzetti.
 
 ---
-
 ## Pipeline & Validation Flow (DAG)
 
 The diagram below shows the exact dependency graph executed both locally (`make test` / `reco_tests.py --stage all`) and in CI/CD (`.github/workflows/reco_sequence.yml`):
@@ -44,27 +43,6 @@ flowchart TD
 ```
 
 ---
-
-## Package Architecture
-
-Installed via `tests/CMakeLists.txt` as the `lzt_tests` Python module and two first-class CLI commands (`unit_tests.py` and `reco_tests.py`) available on `$PATH` after `source build/lzt_setup.sh`:
-
-```text
-tests/
-├── CMakeLists.txt
-├── README.md
-├── references/              # Versioned PhysVal JSON references (e.g. galtic_v2_zee_ref.json)
-├── python/
-│   ├── registry.py          # RunContext, StageSpec, STAGES, @stage decorator, live-streaming run_cmd (-v)
-│   ├── validators/          # Focused EDM & physics validators (metadata, evt, hit, esd, aod, persistence, physval, counts)
-│   └── stages/              # Auto-registered @stage modules (generators, simulation, digitization, reconstruction, persistence)
-└── scripts/
-    ├── unit_tests.py        # Discovers and runs all package unit tests across 7 domains
-    └── reco_tests.py        # Modular reconstruction & validation runner (--stage all or single stages)
-```
-
----
-
 ## Stage Catalog & Objectives
 
 | Stage | Dependencies | Objective |
@@ -91,7 +69,6 @@ tests/
 | `gen_overlapped_zee` / `verify_evt_overlapped_zee` | — | Standalone overlapped `Zee` generator and kinematics check. |
 
 ---
-
 ## Quick Usage
 
 Run the complete test suite (all unit tests + full `GALTIC v2` reconstruction & validation):

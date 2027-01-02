@@ -130,8 +130,8 @@ add_subdirectory( magfield/MagField )
 # detector definitions
 add_subdirectory( geometry/GALTIC )
 add_subdirectory( geometry/ATLAS )
-# interactive 3D/2D detector visualizer
-add_subdirectory( visualizer )
+# interactive web viewers (GeoView & ProdView)
+add_subdirectory( viewers )
 
 
 
@@ -196,6 +196,9 @@ message( STATUS ${PYTHIA8_LIBRARIES} )
 message( STATUS ${HEPMC_LIBRARIES} )
 
 execute_process(COMMAND python3 -c "import pyarrow, os; print(os.path.dirname(pyarrow.__file__))" OUTPUT_VARIABLE PYARROW_LIB_DIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT PYARROW_LIB_DIR AND EXISTS "/opt/lorenzetti-python/lib/python3.10/site-packages/pyarrow")
+  set(PYARROW_LIB_DIR "/opt/lorenzetti-python/lib/python3.10/site-packages/pyarrow")
+endif()
 file(GLOB PYARROW_LIBRARIES "${PYARROW_LIB_DIR}/libarrow.so*" "${PYARROW_LIB_DIR}/libparquet.so*")
 
 target_link_Libraries(lorenzetti ${ROOT_LIBRARIES} 
@@ -210,8 +213,15 @@ target_link_Libraries(lorenzetti ${ROOT_LIBRARIES}
                                  ${PYTHIA8_LIBRARIES}
                                  ${PYARROW_LIBRARIES}
                                  ${GEOMODEL_LIBRARIES} )
+set( LORENZETTI_RPATH "" )
+if( PYARROW_LIB_DIR )
+  list( APPEND LORENZETTI_RPATH "${PYARROW_LIB_DIR}" )
+endif()
 if( GEOMODEL_LIBRARIES )
-  set_target_properties( lorenzetti PROPERTIES BUILD_RPATH "${GEOMODEL_DIR}/lib" INSTALL_RPATH "${GEOMODEL_DIR}/lib" )
+  list( APPEND LORENZETTI_RPATH "${GEOMODEL_DIR}/lib" )
+endif()
+if( LORENZETTI_RPATH )
+  set_target_properties( lorenzetti PROPERTIES BUILD_RPATH "${LORENZETTI_RPATH}" INSTALL_RPATH "${LORENZETTI_RPATH}" )
 endif()
 
 

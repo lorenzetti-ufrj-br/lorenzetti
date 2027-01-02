@@ -49,9 +49,9 @@ def DetectorConstructionCfg(
 ) -> Any:
     """Instantiates and returns the configured detector construction object."""
     resolved_version: int = DetectorFlags.Version if Version is None else Version
-    if not isinstance(resolved_version, int) or isinstance(resolved_version, bool) or resolved_version not in (1, 2):
+    if not isinstance(resolved_version, int) or isinstance(resolved_version, bool) or resolved_version not in (1, 2, 3):
         raise ValueError(
-            f"Unsupported Version={resolved_version!r}. Expected integer 1 or 2."
+            f"Unsupported Version={resolved_version!r}. Expected integer 1, 2, or 3."
         )
 
     chosen: DetectorType = (

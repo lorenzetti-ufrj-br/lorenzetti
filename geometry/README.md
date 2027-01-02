@@ -9,45 +9,9 @@ The `geometry/` directory manages all detector geometries for the **Lorenzetti**
 All legacy `v1`/`v2` nomenclature, `GeoBase` intermediate couplings, and backwards-compatibility shims (`DetectorConstruction_v2.py`) have been **completely eliminated**.
 
 ---
-
 ## Architecture Overview
 
-```text
-geometry/
-├── CMakeLists.txt                         # Orchestrates GALTIC, ATLAS, and visualizer
-├── __init__.py                            # [ROOT FACTORY] Exports DetectorConstructionCfg and DetectorFlags
-├── README.md                              # This overview file
-├── GALTIC/                                # Parametric Calorimeter Package (GALTIC)
-│   ├── CMakeLists.txt
-│   ├── README.md                          # GALTIC documentation & layer specifications
-│   ├── GALTIC/                            # C++ public headers (canonical include path: #include "GALTIC/...")
-│   │   ├── DetectorConstruction.h
-│   │   └── json.hpp                       # nlohmann/json C++ header
-│   ├── src/                               # C++ implementation (LoadGeometryFile direct JSON parser)
-│   ├── python/                            # Python modules (Layer.py, GalticCfg_v1.py, GalticCfg_v2.py, DetectorConstruction.py)
-│   └── tests/                             # Unit tests (test_galtic_json.py)
-├── ATLAS/                                 # Realistic ATLAS Run 4 Package
-│   ├── CMakeLists.txt
-│   ├── README.md                          # ATLAS documentation & external prerequisites
-│   ├── ATLAS/                             # C++ public headers (canonical include path: #include "ATLAS/...")
-│   ├── src/                               # C++ implementations & LinkDef.h
-│   ├── python/                            # ATLAS module (AtlasDetectorConstruction, AtlasGeometryFlags, detectors/)
-│   ├── data/                              # FCal electrodes, EMEC tables, and ShowerLib
-│   ├── scripts/                           # GeoModel and cell check scripts
-│   └── tests/
-├── visualizer/                            # 3D WebGL Visualizer & Vector PDF Exporter
-│   ├── CMakeLists.txt
-│   ├── README.md                          # Visualizer architecture & API documentation
-│   ├── python/                            # Server.py (FastAPI), CadReader.py, VectorPdfExporter.py
-│   ├── web/                               # Three.js SPA (HTML5/CSS3/ES6)
-│   ├── scripts/                           # visualizer_trf.py CLI tool
-│   └── tests/                             # test_visualizer_export.py
-└── tests/
-    └── test_detector_factory.py           # Unit tests for the root geometry factory
-```
-
 ---
-
 ## Python API Usage
 
 ### Central Factory (`DetectorConstructionCfg`)
@@ -91,7 +55,6 @@ det_v1 = AtlasDetectorConstructionV1("MyAtlasV1")
 ```
 
 ---
-
 ## Command-Line Transforms
 
 ```bash
@@ -112,10 +75,9 @@ visualizer_trf.py --geometry geometry/GALTIC/data/galtic_geometry.json --port 80
 ```
 
 ---
-
 ## Subsystem Documentation
 
 - [GALTIC Documentation](GALTIC/README.md): Parametric calorimeter design, direct C++ JSON parsing, and layer specifications.
 - [ATLAS Documentation](ATLAS/README.md): ATLAS Run 4 geometry, GeoModel SQLite import, and frozen showers.
 - [Visualizer Documentation](visualizer/README.md): Interactive WebGL 3D viewer, CAD extraction, and vector PDF drawings.
-- [Flags Reference Guide](../doc/flags.md): Complete steering flags manual for `AtlasGeometryFlags` and `DetectorFlags`.
+- [Flags Reference Guide](../docs/flags.md): Complete steering flags manual for `AtlasGeometryFlags` and `DetectorFlags`.

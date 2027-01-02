@@ -85,11 +85,11 @@ source build/lzt_setup.sh
 
 ## 💻 Basic Commands
 
-### ⚡ Complete End-to-End Pipeline
-Run the fully automated simulation, pileup overlay, digitization, reconstruction, and Parquet export pipeline with a single command:
+### ⚡ Complete End-to-End Validation Pipeline
+Run the full simulation, pileup overlay, digitization, reconstruction, NTUPLE, and Parquet validation sequence with a single command:
 
 ```bash
-python3 examples/run_reco_sequence.py
+make rtest
 ```
 
 ### 🔄 Step-by-Step CLI Transforms
@@ -213,18 +213,49 @@ simu_trf.py -i input.EVT.root -o output.HITS.root --detector atlas \
   --free-running-hits --free-running-atlas-format
 ```
 
-### 🎨 Interactive 3D/2D Visualization, Event Display & Vector Export (`geoview.py`)
-Inspect calorimeter geometries in 3D WebGL (Three.js) and 2D SVG (`R-Z` / `X-Y`), overlay `HIT`/`ESD` events, or export publication-ready PDF/SVG/PNG figures:
+### 🚀 SLURM Production & Web Viewers (`prod_manager.py`, `geoview.py`, `prodview.py`)
+
+#### 1. SLURM Production Orchestrator (`prod_manager.py`)
+Run large-scale HPC campaigns natively on the SLURM host (outside Singularity) while worker jobs execute inside the container:
 
 ```bash
-# Launch GeoView Web UI (geometry only):
-geoview.py -i build/data/GALTIC/galtic_v2_geometry.json --port 8050
+# One-time host environment setup:
+make prod_env
+source build/lzt_prod_setup.sh
 
-# Launch GeoView with HIT / ESD Event Display:
-geoview.py -i build/data/GALTIC/galtic_v2_geometry.json -e output.HIT.root --port 8050
+# Create or submit a campaign (see ready-to-run YAMLs in examples/productions/):
+prod_manager.py init campaign.yaml --preset full
+prod_manager.py submit examples/productions/zee_100ev_10jobs.yaml
+
+# Check status, diagnose failures, or retry failed tasks:
+prod_manager.py status   /path/to/campaign_out
+prod_manager.py diagnose /path/to/campaign_out
+prod_manager.py retry    /path/to/campaign_out
+```
+
+#### 2. GeoView — Interactive 3D/2D Detector & Event Visualizer (`geoview.py`)
+Launch GeoView directly without passing a file and pick any geometry JSON from the built-in browser:
+
+```bash
+# Launch GeoView without a file (select geometry JSON in the UI):
+geoview.py --port 8050
+
+# Or load geometry and HIT/ESD events directly:
+geoview.py -i build/data/GALTIC/galtic_v3_geometry.json -e output.HIT.root --port 8050
 
 # Headless vector PDF/SVG/PNG export:
-geoview.py -i build/data/GALTIC/galtic_v2_geometry.json --export-pdf rz_cut.pdf --view rz
+geoview.py -i build/data/GALTIC/galtic_v3_geometry.json --export-pdf rz_cut.pdf --view rz
+```
+
+#### 3. ProdView — BigPanDA-lite Production Monitor (`prodview.py`)
+Launch ProdView without passing a directory and navigate to your campaigns folder in the UI:
+
+```bash
+# Launch ProdView without a directory (select campaign folder in the UI):
+prodview.py --port 8060
+
+# Equivalent via prod_manager.py (or passing a campaigns root folder):
+prod_manager.py monitor --port 8060
 ```
 
 ---
@@ -243,34 +274,14 @@ make rtest
 # 3. Physics Validation — 500 Zee events (matches physval_zee.yml):
 make ztest
 
-# 4. Physics Validation — 500 JF17 events (matches physval_jf17.yml):
+# 4. Physics Validation — 100 JF17 events (matches physval_jf17.yml):
 make jtest
 
 # 5. GeoView visualizer unit tests:
-python3 visualizer/tests/test_clean_architecture.py -v
+python3 viewers/geoview/tests/test_clean_architecture.py -v
 ```
 
 See [tests/README.md](tests/README.md) for the complete stage DAG, individual stage commands, and reference management guide.
-
----
-
-## 📦 Architecture & Packages
-
-```
-lorenzetti/
-├── kernel/                  # GaugiKernel (event loop, StoreGate, JobFlags), G4Kernel, GenKernel
-├── geometry/                # Modular Geometry Subsystem
-│   ├── GALTIC/              # Parametric 4π calorimeter model (JSON-driven, direct C++ parsing)
-│   └── ATLAS/               # High-fidelity ATLAS Run 4 geometry (GeoModel SQLite, FCal)
-├── visualizer/              # GeoView: Interactive 3D/2D WebGL+SVG viewer, Event Display & Vector Export
-├── magfield/                # Magnetic field subsystem (MagField, MagFieldElements)
-├── events/                  # Relational EDM (CaloHit, CaloCell, CaloCluster, CaloRings, Egamma)
-├── reconstruction/          # Digitization, clustering, Ringer extraction & CLI transforms
-├── generator/               # Primary event generation (Pythia8, minbias, kinematic filters)
-├── tools/                   # Reusable calorimeter & Ringer Gaugi::Tool components
-├── tests/                   # Unit, reconstruction & physics validation test suites
-└── examples/                # End-to-end execution scripts and workflows
-```
 
 ---
 
@@ -279,10 +290,11 @@ lorenzetti/
 - **📖 [Official Documentation (GitHub Pages)](https://lorenzetti-ufrj-br.github.io/lorenzetti/)**: Full installation, pipeline, lifecycle hooks, testing, and C++/Python API reference (`docs/`).
 - **[CHANGE_NOTES.md](CHANGE_NOTES.md)**: Comprehensive architectural guide and detailed changelog.
 - **[docs/flags.md](docs/flags.md)**: Complete reference manual for all `@dataclass` configuration flags.
+- **[docs/PRODUCTION.md](docs/PRODUCTION.md)**: SLURM production manager (`prod_manager.py`) and Auto-Scout campaigns.
 - **[geometry/README.md](geometry/README.md)**: Detailed geometry architecture (`GALTIC`, `ATLAS`).
 - **[geometry/GALTIC/README.md](geometry/GALTIC/README.md)**: GALTIC parametric calorimeter design and JSON specifications.
 - **[geometry/ATLAS/README.md](geometry/ATLAS/README.md)**: ATLAS Run 4 geometry, GeoModel, and frozen showers.
-- **[visualizer/README.md](visualizer/README.md)**: GeoView 3D/2D visualizer, Event Display, and vector export.
+- **[viewers/README.md](viewers/README.md)**: Web viewers — **GeoView** (`viewers/geoview/`) and **ProdView** (`viewers/prodview/`).
 - **[magfield/README.md](magfield/README.md)**: Tabulated magnetic field service and steppers.
 - **[tests/README.md](tests/README.md)**: Unit, reconstruction, and physics validation test suite.
 

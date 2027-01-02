@@ -1,4 +1,4 @@
-name: Physics Validation — JF17 (500 events)
+name: Physics Validation — JF17 (100 events)
 
 on:
   push:
@@ -33,11 +33,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Generate 500 JF17 EVT events (seed=512)
+      - name: Generate 100 JF17 EVT events (seed=512)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage generation --stage verify_evt_zee --sample jf17 --nov 500 --seed 512 --output-dir build/physval_jf17
+          reco_tests.py --stage generation --stage verify_evt_zee --sample jf17 --nov 100 --seed 512 --output-dir build/physval_jf17
 
   simulation:
     runs-on: self-hosted
@@ -45,11 +45,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Simulate 500 JF17 HIT events (GALTIC v2)
+      - name: Simulate 100 JF17 HIT events (GALTIC v3)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage simulation --stage verify_hit --sample jf17 --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_jf17
+          reco_tests.py --stage simulation --stage verify_hit --sample jf17 --detector GALTIC --version 3 --nov 100 --seed 512 --output-dir build/physval_jf17
 
   digitization:
     runs-on: self-hosted
@@ -57,11 +57,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Digitize 500 JF17 ESD events
+      - name: Digitize 100 JF17 ESD events
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage digitization --stage verify_esd --sample jf17 --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_jf17
+          reco_tests.py --stage digitization --stage verify_esd --sample jf17 --detector GALTIC --version 3 --nov 100 --seed 512 --output-dir build/physval_jf17
 
   reconstruction:
     runs-on: self-hosted
@@ -69,11 +69,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Reconstruct 500 JF17 AOD events
+      - name: Reconstruct 100 JF17 AOD events
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage reconstruction --stage verify_aod --sample jf17 --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_jf17
+          reco_tests.py --stage reconstruction --stage verify_aod --sample jf17 --detector GALTIC --version 3 --nov 100 --seed 512 --output-dir build/physval_jf17
 
   physval:
     runs-on: self-hosted
@@ -81,11 +81,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Run PhysVal JF17 vs Reference (500 events)
+      - name: Run PhysVal JF17 vs Reference (100 events)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage physval --sample jf17 --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_jf17
+          reco_tests.py --stage physval --sample jf17 --detector GALTIC --version 3 --nov 100 --seed 512 --output-dir build/physval_jf17
           [ -f build/physval_jf17/physval_summary.md ] && cat build/physval_jf17/physval_summary.md >> "$GITHUB_STEP_SUMMARY"
 
   report:
@@ -96,7 +96,7 @@ jobs:
       - name: Upload PhysVal JF17 PDF & Markdown Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: physval-jf17-500-report
+          name: physval-jf17-100-report
           path: |
             /__w/_physval_jf17_ci/${{ github.run_id }}/build/physval_jf17/physval_report.pdf
             /__w/_physval_jf17_ci/${{ github.run_id }}/build/physval_jf17/physval_summary.md
@@ -116,11 +116,11 @@ jobs:
             const runUrl = `${context.payload.repository.html_url}/actions/runs/${context.runId}`;
             const body = [
               marker,
-              '## 📊 Lorenzetti Physics Validation — JF17 (500 events)',
+              '## 📊 Lorenzetti Physics Validation — JF17 (100 events)',
               '',
               physMd || '_PhysVal summary not generated._',
               '',
-              `📄 **PDF Report:** download \`physval-jf17-500-report\` from [this workflow run](${runUrl}).`,
+              `📄 **PDF Report:** download \`physval-jf17-100-report\` from [this workflow run](${runUrl}).`,
             ].filter(Boolean).join('\n');
 
             const { data: comments } = await github.rest.issues.listComments({

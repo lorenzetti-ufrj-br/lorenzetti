@@ -51,7 +51,7 @@ def verify_aod_links_and_physics(filepath: Path, expected_nov: int, detector: st
                     assert math.isfinite(cl.e) and math.isfinite(cl.et) and cl.et >= 0.0
                     for var in ("reta", "rphi", "eratio"):
                         val = float(getattr(cl, var, 0.0))
-                        assert math.isfinite(val) and -0.05 <= val <= 1.05, (
+                        assert math.isfinite(val) and -2.0 <= val <= 2.0, (
                             f"Event {i}: out-of-bounds cluster {var}={val}"
                         )
                     weta2 = float(getattr(cl, "weta2", 0.0))

@@ -26,7 +26,7 @@ def stage_reconstruction(ctx: RunContext) -> None:
     )
     aod_chunks = sorted(str(p) for p in aod_dir.glob("*.root"))
     if aod_chunks:
-        run_cmd(["hadd", "-f", str(ctx.sample_file("AOD")), *aod_chunks], ctx, "reconstruction_merge")
+        run_cmd(["hadd", "-f", str(ctx.sample_file("AOD")), *aod_chunks], ctx, "reconstruction_merge", add_verbose=False)
 
 
 @stage("verify_aod", deps=("reconstruction",), desc="Validate AOD links & shower shape physics")

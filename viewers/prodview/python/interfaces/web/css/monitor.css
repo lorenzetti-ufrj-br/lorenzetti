@@ -1,0 +1,189 @@
+/* Lorenzetti ProdView — Default: ProdView Emerald (Light + Dark) + GeoView LAYOUT_SPEC */
+:root,
+[data-bs-theme="light"] {
+  --bg-main: #F4FAF8;
+  --bg-card: #FFFFFF;
+  --bg-glass: rgba(255, 255, 255, .94);
+  --border-light: #D1E7E0;
+  --text-main: #0F2922;
+  --text-muted: #4B6B62;
+  --shadow-soft: 0 4px 16px rgba(6, 33, 28, .10);
+  --log-bg: #0b1f1a;
+  --log-text: #d1fae5;
+}
+
+[data-bs-theme="dark"] {
+  --bg-main: #041A16;
+  --bg-card: #0B2B25;
+  --bg-glass: rgba(11, 43, 37, .94);
+  --border-light: #18443B;
+  --text-main: #E6F4F0;
+  --text-muted: #8FB8AD;
+  --shadow-soft: 0 6px 20px rgba(0, 0, 0, .45);
+  --log-bg: #03120F;
+  --log-text: #d1fae5;
+}
+
+:root {
+  --rail-w: 56px;
+  --topbar-h: 48px;
+  --status-h: 28px;
+  --rail-top: #0F3D34;
+  --rail-bot: #06211C;
+  --rail-bg: linear-gradient(180deg, var(--rail-top), var(--rail-bot));
+  --rail-icon: #d1fae5;
+  --rail-active: #10b981;
+  --color-done: #15803D;
+  --color-running: #22C55E;
+  --color-running-bar: #4ADE80;
+  --color-pending: #94A3B8;
+  --color-success: #15803D;
+  --color-secondary: #00A3E0;
+  --color-warning: #94A3B8;
+  --color-danger: #DC2626;
+}
+
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg-main); color: var(--text-main); }
+
+/* Topbar (48px) */
+.gv-topbar {
+  position: fixed; top: 0; left: var(--rail-w); right: 0; height: var(--topbar-h);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 1rem;
+  background: var(--bg-card); border-bottom: 1px solid var(--border-light); z-index: 1040;
+}
+.gv-brand { font-weight: 800; letter-spacing: .06em; font-size: 1rem; color: var(--text-main); }
+.gv-icon-btn {
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border-light);
+  background: var(--bg-main); color: var(--text-main); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+
+/* Slim Icon Rail (56px, customizable gradient) */
+.gv-rail {
+  position: fixed; inset: 0 auto 0 0; width: var(--rail-w);
+  background: var(--rail-bg);
+  display: flex; flex-direction: column; align-items: center; padding: .6rem 0; gap: .35rem; z-index: 1050;
+}
+.rail-btn {
+  width: 40px; height: 40px; border-radius: 10px; border: 0; background: transparent;
+  color: var(--rail-icon); opacity: .82; font-size: 1.15rem; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background .15s, color .15s, opacity .15s;
+}
+.rail-btn:hover { opacity: 1; background: rgba(255, 255, 255, .12); }
+.rail-btn.active { opacity: 1; color: #fff; background: var(--rail-active); box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
+.rail-sep { width: 28px; border-color: rgba(255, 255, 255, .2); margin: .35rem 0; }
+
+/* Stage & Scrollable Workspace */
+.gv-stage {
+  position: fixed; top: var(--topbar-h); left: var(--rail-w); right: 0; bottom: var(--status-h);
+  background: var(--bg-main); overflow: hidden;
+}
+.pv-workspace { height: 100%; overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+
+/* Cards & KPIs */
+.pv-card {
+  background: var(--bg-card); border: 1px solid var(--border-light);
+  border-radius: 10px; padding: 1rem; box-shadow: var(--shadow-soft);
+}
+.pv-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .75rem; }
+.pv-kpi {
+  background: var(--bg-card); border: 1px solid var(--border-light);
+  border-radius: 10px; padding: .8rem 1rem;
+}
+.pv-kpi-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); font-weight: 600; }
+.pv-kpi-val { font-size: 1.55rem; font-weight: 700; margin-top: 2px; }
+.val-done { color: var(--color-done); }
+.val-run { color: var(--color-running); }
+.val-pend { color: var(--color-warning); }
+.val-fail { color: var(--color-danger); }
+
+/* Overlay Drawers (GeoView glass style) */
+.gv-drawer {
+  position: absolute; top: 12px; bottom: 12px;
+  background: var(--bg-glass); backdrop-filter: blur(12px);
+  border: 1px solid var(--border-light); border-radius: 12px; box-shadow: var(--shadow-soft);
+  display: flex; flex-direction: column; z-index: 40;
+}
+.gv-drawer-left { left: 12px; width: 300px; }
+.gv-drawer-right { right: 12px; width: min(500px, 90vw); }
+.drawer-header {
+  padding: .75rem 1rem; border-bottom: 1px solid var(--border-light);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.drawer-body { padding: .9rem 1rem; overflow-y: auto; flex: 1; }
+
+/* Badges (BigPanDA color scheme) */
+.sensor-badge { display: inline-flex; align-items: center; gap: 5px; padding: .22rem .6rem; border-radius: 999px; font-size: .76rem; font-weight: 600; }
+.sensor-badge-healthy { background: color-mix(in srgb, var(--color-done) 16%, transparent); color: var(--color-done); }
+.sensor-badge-running { background: color-mix(in srgb, var(--color-running-bar) 22%, transparent); color: var(--color-running); }
+.sensor-badge-neutral { background: color-mix(in srgb, var(--color-secondary) 15%, transparent); color: var(--color-secondary); }
+.sensor-badge-warn { background: color-mix(in srgb, var(--color-warning) 18%, transparent); color: var(--color-warning); }
+.sensor-badge-danger { background: color-mix(in srgb, var(--color-danger) 16%, transparent); color: var(--color-danger); }
+
+/* Progress bar & Log viewer */
+.pv-bar { height: 8px; background: var(--border-light); border-radius: 999px; overflow: hidden; display: flex; min-width: 100px; }
+.pv-bar-done { background: var(--color-done); }
+.pv-bar-run { background: var(--color-running-bar); }
+.pv-bar-fail { background: var(--color-danger); }
+pre.pv-log {
+  background: var(--log-bg); color: var(--log-text); padding: .85rem; border-radius: 8px;
+  max-height: 420px; overflow: auto; font-size: .76rem; line-height: 1.45; margin: 0;
+}
+tr.pv-clickable:hover { cursor: pointer; background: color-mix(in srgb, var(--color-secondary) 8%, transparent); }
+
+/* BigPanDA colored table columns */
+.col-rem   { background-color: color-mix(in srgb, #64748B 18%, transparent) !important; text-align: center; }
+.col-scout { background-color: color-mix(in srgb, var(--color-secondary) 14%, transparent) !important; text-align: center; }
+.col-run   { background-color: color-mix(in srgb, var(--color-running-bar) 26%, transparent) !important; color: var(--color-running) !important; font-weight: 700; text-align: center; }
+.col-fail  { background-color: color-mix(in srgb, var(--color-danger) 20%, transparent) !important; color: var(--color-danger) !important; font-weight: 700; text-align: center; }
+.col-done  { background-color: color-mix(in srgb, var(--color-done) 24%, transparent) !important; color: var(--color-done) !important; font-weight: 700; text-align: center; }
+th.col-rem  { background-color: #64748B !important; color: #ffffff !important; }
+th.col-run  { background-color: #4ADE80 !important; color: #052e16 !important; }
+th.col-fail { background-color: #DC2626 !important; color: #ffffff !important; }
+th.col-done { background-color: #15803D !important; color: #ffffff !important; }
+
+/* Continuous Segmented Pipeline Bar (Inspector + Compact Jobs Table) */
+.pv-segbar {
+  display: flex; gap: 2px; width: 100%; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border-light); background: var(--bg-main);
+}
+.pv-seg {
+  flex: 1; padding: .42rem .5rem; text-align: center; min-width: 68px;
+  display: flex; flex-direction: column; justify-content: center;
+  font-size: .72rem; font-weight: 600; color: var(--text-muted);
+  background: color-mix(in srgb, #94a3b8 14%, transparent);
+}
+.pv-seg.done    { background: var(--color-done); color: #ffffff; }
+.pv-seg.running { background: var(--color-running-bar); color: #052e16; }
+.pv-seg.failed  { background: var(--color-danger); color: #ffffff; }
+.pv-seg.pending { background: color-mix(in srgb, var(--color-pending) 16%, transparent); color: var(--color-pending); }
+.pv-seg-time    { font-size: .64rem; opacity: .88; font-weight: 500; }
+
+/* Compact continuous bar for Jobs table */
+.pv-mini-bar {
+  display: inline-flex; gap: 2px; border-radius: 5px; overflow: hidden;
+  vertical-align: middle;
+}
+.pv-mini-seg { width: 18px; height: 10px; background: color-mix(in srgb, #94a3b8 28%, transparent); }
+.pv-mini-seg.done    { background: var(--color-done); }
+.pv-mini-seg.running { background: var(--color-running-bar); }
+.pv-mini-seg.failed  { background: var(--color-danger); }
+.pv-mini-seg.pending { background: color-mix(in srgb, var(--color-pending) 30%, transparent); }
+
+/* Floating Inspector Modal */
+.pv-modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0, 28, 51, .55); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; z-index: 2000;
+}
+.pv-modal-card {
+  width: min(960px, 94vw); max-height: 90vh; display: flex; flex-direction: column;
+  background: var(--bg-card); border: 1px solid var(--border-light);
+  border-radius: 12px; box-shadow: var(--shadow-soft); overflow: hidden;
+}
+
+/* Slim Status Bar (28px) */
+.gv-statusbar {
+  position: fixed; bottom: 0; left: var(--rail-w); right: 0; height: var(--status-h);
+  background: var(--bg-card); border-top: 1px solid var(--border-light);
+  padding: 0 1rem; font-size: .75rem; color: var(--text-muted);
+  display: flex; align-items: center; justify-content: space-between; z-index: 1040;
+}

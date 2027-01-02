@@ -11,41 +11,9 @@ Each specific ring set definition is self-contained directly inside its respecti
 - `CustomRingsTool.{h,cxx}`: encapsulates `RingSetCustom` (arbitrary custom shifts)
 
 ---
-
 ## Architecture Overview
 
-```
-                               ┌─────────────────────────────────┐
-                               │         CaloRingsMaker          │
-                               │        (Gaugi::Algorithm)       │
-                               └────────────────┬────────────────┘
-                                                │
-                                                │ invokes tool->execute(ctx, rings)
-                                                ▼
-                               ┌─────────────────────────────────┐
-                               │       CaloRingsBaseTool         │
-                               │          (Gaugi::Tool)          │
-                               └────────────────┬────────────────┘
-                                                │
-       ┌──────────────────┬─────────────────────┼─────────────────────┬──────────────────┐
-       ▼                  ▼                     ▼                     ▼                  ▼
-┌──────────────┐   ┌─────────────┐       ┌─────────────┐       ┌─────────────┐    ┌─────────────┐
-│StandardRings │   │AsymRingsTool│       │CrossRings   │       │CornerRings  │    │StripsRings  │
-│     Tool     │   │(4 quadrants)│       │    Tool     │       │    Tool     │    │    Tool     │
-└──────┬───────┘   └──────┬──────┘       └──────┬──────┘       └──────┬──────┘    └──────┬──────┘
-       │                  │                     │                     │                  │
-       └──────────────────┴─────────────────────┴─────────────────────┴──────────────────┘
-                                                │
-                                                │ sets decorated rings:
-                                                ▼
-                               ┌─────────────────────────────────┐
-                               │        xAOD::CaloRings          │
-                               │     rings->setRings(...)        │
-                               └─────────────────────────────────┘
-```
-
 ---
-
 ## Available Tools
 
 | Tool Class | Python Configurator | Description | Output Size / Topology |
@@ -58,7 +26,6 @@ Each specific ring set definition is self-contained directly inside its respecti
 | `Gaugi::CustomRingsTool` | `CustomRingsToolCfg` | Arbitrary spatial shifts configured via `RingsShiftEta` and `RingsShiftPhi`. | $n \times n_{\text{shifts}}$ rings per layer. |
 
 ---
-
 ## Python Configuration
 
 All configurator functions provide explicit signatures without `**kwargs` and have all calorimeter layer groupings, ring segmentation sizes, and geometry shifts pre-established with sensible defaults:
@@ -87,7 +54,6 @@ tool_strips = StripsRingsToolCfg("StripsRingsTool", Axis=0)
 ```
 
 ---
-
 ## Integration with `CaloRingsMaker`
 
 In the Lorenzetti reconstruction sequence, a `CaloRingsTool` is coupled to a `CaloRingsMaker` using the `+=` operator:

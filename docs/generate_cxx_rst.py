@@ -2,8 +2,10 @@ import os
 import glob
 
 # Top-level directories to scan
-SOURCE_DIRS = ['kernel', 'events', 'generator', 'geometry', 'reconstruction']
-OUTPUT_DIR = 'doc/source/cxx'
+SOURCE_DIRS = ['kernel', 'events', 'generator', 'geometry', 'magfield', 'reconstruction', 'tools']
+OUTPUT_DIR = 'docs/source/cxx'
+SKIP_DIRS = {'legacy', 'tests', 'test', 'python', 'build', 'data', 'scripts', '__pycache__'}
+SKIP_FILES = {'LinkDef.h', 'json.hpp', 'geomodel_compat_format.h'}
 
 def generate_rst():
     base_path = os.getcwd()
@@ -21,14 +23,7 @@ def generate_rst():
             
         print(f"Checking {top_dir}...")
         
-        # Look for direct headers in top_dir/filename.h
-        # But usually headers are in subdirectories or src/include
-        # We will walk recursively
-        
-        # We'll group by immediate subdirectory if it contains headers recursively
-        # e.g. core/GaugiKernel -> gather all headers from there
-        
-        subdirs = [d for d in os.listdir(top_path) if os.path.isdir(os.path.join(top_path, d))]
+        subdirs = [d for d in os.listdir(top_path) if os.path.isdir(os.path.join(top_path, d)) and d not in SKIP_DIRS]
         subdirs.sort()
         
         # Prepare content for top_dir.rst
@@ -37,11 +32,14 @@ def generate_rst():
         for subdir in subdirs:
             subdir_path = os.path.join(top_path, subdir)
             headers = []
-            for root, _, files in os.walk(subdir_path):
+            for root, dirs, files in os.walk(subdir_path):
+                dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
                 for f in files:
-                    # check for headers
+                    if f in SKIP_FILES:
+                        continue
                     if f.endswith('.h') or f.endswith('.hpp') or f.endswith('.hh'):
-                        headers.append(f)
+                        rel_path = os.path.relpath(os.path.join(root, f), base_path)
+                        headers.append(rel_path)
             
             if not headers:
                 continue
@@ -60,10 +58,10 @@ def generate_rst():
             with open(subdir_rst_path, 'w') as f:
                 f.write(f"{subdir}\n")
                 f.write("=" * len(subdir) + "\n\n")
-                f.write(f"Contents of {top_dir}/{subdir}\n\n")
+                f.write(f"Contents of ``{top_dir}/{subdir}``\n\n")
                 
                 for header in headers:
-                    # Use doxygenfile for each header
+                    # Use full repo-relative path to avoid ambiguous filename matches in Breathe
                     f.write(f".. doxygenfile:: {header}\n")
                     f.write(f"   :project: Lorenzetti\n\n")
 

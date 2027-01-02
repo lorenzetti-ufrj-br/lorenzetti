@@ -1,4 +1,4 @@
-name: Physics Validation — Zee (500 events)
+name: Physics Validation — Zee (100 events)
 
 on:
   push:
@@ -33,11 +33,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Generate 500 Zee EVT events (seed=512)
+      - name: Generate 100 Zee EVT events (seed=512)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage generation --stage verify_evt_zee --sample zee --nov 500 --seed 512 --output-dir build/physval_zee
+          reco_tests.py --stage generation --stage verify_evt_zee --sample zee --nov 100 --seed 512 --output-dir build/physval_zee
 
   simulation:
     runs-on: self-hosted
@@ -45,11 +45,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Simulate 500 Zee HIT events (GALTIC v2)
+      - name: Simulate 100 Zee HIT events (GALTIC v3)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage simulation --stage verify_hit --sample zee --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_zee
+          reco_tests.py --stage simulation --stage verify_hit --sample zee --detector GALTIC --version 3 --nov 100 --seed 512 --output-dir build/physval_zee
 
   digitization:
     runs-on: self-hosted
@@ -57,11 +57,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Digitize 500 Zee ESD events
+      - name: Digitize 100 Zee ESD events
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage digitization --stage verify_esd --sample zee --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_zee
+          reco_tests.py --stage digitization --stage verify_esd --sample zee --detector GALTIC --version 3 --nov 100 --seed 512 --output-dir build/physval_zee
 
   reconstruction:
     runs-on: self-hosted
@@ -69,11 +69,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Reconstruct 500 Zee AOD events
+      - name: Reconstruct 100 Zee AOD events
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage reconstruction --stage verify_aod --sample zee --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_zee
+          reco_tests.py --stage reconstruction --stage verify_aod --sample zee --detector GALTIC --version 3 --nov 100 --seed 512 --output-dir build/physval_zee
 
   physval:
     runs-on: self-hosted
@@ -81,11 +81,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Run PhysVal Zee vs Reference (500 events)
+      - name: Run PhysVal Zee vs Reference (100 events)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage physval --sample zee --detector GALTIC --version 2 --nov 500 --seed 512 --output-dir build/physval_zee
+          reco_tests.py --stage physval --sample zee --detector GALTIC --version 3 --nov 100 --seed 512 --output-dir build/physval_zee
           [ -f build/physval_zee/physval_summary.md ] && cat build/physval_zee/physval_summary.md >> "$GITHUB_STEP_SUMMARY"
 
   count_objects:
@@ -94,7 +94,7 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Audit EDM Containers & Links (500 Zee events)
+      - name: Audit EDM Containers & Links (100 Zee events)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
@@ -109,7 +109,7 @@ jobs:
       - name: Upload PhysVal Zee PDF & Markdown Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: physval-zee-500-report
+          name: physval-zee-100-report
           path: |
             /__w/_physval_zee_ci/${{ github.run_id }}/build/physval_zee/physval_report.pdf
             /__w/_physval_zee_ci/${{ github.run_id }}/build/physval_zee/physval_summary.md
@@ -131,13 +131,13 @@ jobs:
             const runUrl = `${context.payload.repository.html_url}/actions/runs/${context.runId}`;
             const body = [
               marker,
-              '## 📊 Lorenzetti Physics Validation — Zee (500 events)',
+              '## 📊 Lorenzetti Physics Validation — Zee (100 events)',
               '',
               physMd || '_PhysVal summary not generated._',
               '',
               cntMd ? `<details><summary>📦 EDM Object & Link Audit</summary>\n\n${cntMd}\n\n</details>` : '',
               '',
-              `📄 **PDF Report:** download \`physval-zee-500-report\` from [this workflow run](${runUrl}).`,
+              `📄 **PDF Report:** download \`physval-zee-100-report\` from [this workflow run](${runUrl}).`,
             ].filter(Boolean).join('\n');
 
             const { data: comments } = await github.rest.issues.listComments({

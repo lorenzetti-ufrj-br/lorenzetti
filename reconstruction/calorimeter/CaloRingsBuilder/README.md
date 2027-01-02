@@ -7,42 +7,9 @@ In this refactored architecture, `CaloRingsBuilder` implements the **Maker + Too
 - **Specialist Tools** (`CaloRingsTools`): Specialized tools (e.g. `StandardRingsTool`, `AsymRingsTool`, `CrossRingsTool`, `CornerRingsTool`, `StripsRingsTool`, `CustomRingsTool`) calculate the geometric distributions and decorate the `xAOD::CaloRings` object via `rings->setRings(ref_rings)`.
 
 ---
-
 ## Architecture & Data Flow
 
-```
-                                  ┌─────────────────────────────────────────┐
-                                  │          ComponentAccumulator           │
-                                  └────────────────────┬────────────────────┘
-                                                       │
-                                                       │ acc += rings (list of all 6 makers)
-            ┌─────────────────────┬────────────────────┼────────────────────┬─────────────────────┬─────────────────────┐
-            │                     │                    │                    │                     │                     │
-            ▼                     ▼                    ▼                    ▼                     ▼                     ▼
-┌───────────────────────┐ ┌──────────────────┐ ┌──────────────────┐ ┌───────────────────┐ ┌───────────────────┐ ┌───────────────────┐
-│    CaloRingsMaker     │ │  CaloRingsMaker  │ │  CaloRingsMaker  │ │  CaloRingsMaker   │ │  CaloRingsMaker   │ │  CaloRingsMaker   │
-│      (Standard)       │ │      (Asym)      │ │     (Cross)      │ │     (Corner)      │ │     (Strips)      │ │     (Custom)      │
-│ - Key: "Rings"        │ │ - "Rings_Asym"   │ │ - "Rings_Cross"  │ │ - "Rings_Corner"  │ │ - "Rings_Strips"  │ │ - "Rings_Custom"  │
-│ - Loops over Clusters │ │ - Loops Clusters │ │ - Loops Clusters │ │ - Loops Clusters  │ │ - Loops Clusters  │ │ - Loops Clusters  │
-└───────────┬───────────┘ └────────┬─────────┘ └────────┬─────────┘ └─────────┬─────────┘ └─────────┬─────────┘ └─────────┬─────────┘
-            │                      │                    │                     │                     │                     │
-            │ maker += tool        │ maker += tool      │ maker += tool       │ maker += tool       │ maker += tool       │ maker += tool
-            ▼                      ▼                    ▼                     ▼                     ▼                     ▼
-┌───────────────────────┐ ┌──────────────────┐ ┌──────────────────┐ ┌───────────────────┐ ┌───────────────────┐ ┌───────────────────┐
-│   StandardRingsTool   │ │  AsymRingsTool   │ │  CrossRingsTool  │ │  CornerRingsTool  │ │  StripsRingsTool  │ │  CustomRingsTool  │
-│   (Gaugi::Tool)       │ │  (Gaugi::Tool)   │ │  (Gaugi::Tool)   │ │  (Gaugi::Tool)    │ │  (Gaugi::Tool)    │ │  (Gaugi::Tool)    │
-│  - setRings(...)      │ │ - setRings(...)  │ │ - setRings(...)  │ │ - setRings(...)   │ │ - setRings(...)   │ │ - setRings(...)   │
-└───────────┬───────────┘ └────────┬─────────┘ └────────┬─────────┘ └─────────┬─────────┘ └─────────┬─────────┘ └─────────┬─────────┘
-            │                      │                    │                     │                     │                     │
-            ▼                      ▼                    ▼                     ▼                     ▼                     ▼
-┌───────────────────────┐ ┌──────────────────┐ ┌──────────────────┐ ┌───────────────────┐ ┌───────────────────┐ ┌───────────────────┐
-│ xAOD::CaloRingsCont.  │ │xAOD::CaloRingsCont│ │xAOD::CaloRingsCont│ │xAOD::CaloRingsCont│ │xAOD::CaloRingsCont│ │xAOD::CaloRingsCont│
-│     Key: "Rings"      │ │ Key: "Rings_Asym"│ │Key: "Rings_Cross"│ │Key: "Rings_Corner"│ │Key: "Rings_Strips"│ │Key: "Rings_Custom"│
-└───────────────────────┘ └──────────────────┘ └──────────────────┘ └───────────────────┘ └───────────────────┘ └───────────────────┘
-```
-
 ---
-
 ## Python Configuration
 
 The Python configuration is defined in [CaloRingsBuilder.py](file:///home/joao.pinto/git_repos/lorenzetti/reconstruction/calorimeter/CaloRingsBuilder/python/CaloRingsBuilder.py) without `**kwargs` and without conditional branching (`if/elif`).
@@ -59,7 +26,6 @@ The Python configuration is defined in [CaloRingsBuilder.py](file:///home/joao.p
 * **`CustomRingsMakerCfg(...)`**: Configures a single maker with `CustomRingsTool` attached (container key: `"Rings_Custom"`).
 
 ---
-
 ## Usage Examples
 
 ### 1. Default Pipeline: All Topologies via `acc += rings`

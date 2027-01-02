@@ -35,13 +35,13 @@ class DetectorFlags(JobFlags):
     """Global configuration flags for detector geometry selection."""
 
     Detector: DetectorType = DetectorType.GALTIC
-    Version: int = 1
+    Version: int = 3
 
     @classmethod
     def reset(cls) -> None:
         """Resets detector flags to default."""
         cls.Detector = DetectorType.GALTIC
-        cls.Version = 1
+        cls.Version = 3
 
     @classmethod
     def to_dict(cls) -> Dict[str, Any]:

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    name: Run Lorenzetti Test Suite (GALTIC v2)
+    name: Run Lorenzetti Test Suite (GALTIC v3)
     runs-on: self-hosted
     container:
       image: docker://lorenzetti/lorenzetti:latest
@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           source build/lzt_setup.sh
-          reco_tests.py --stage all --detector GALTIC --version 2 --nov 20 --output-dir build/reco_tests_out
+          reco_tests.py --stage all --detector GALTIC --version 3 --nov 20 --output-dir build/reco_tests_out
 
       - name: Publish Job Summary
         if: always()

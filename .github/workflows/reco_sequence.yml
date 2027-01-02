@@ -52,11 +52,11 @@ jobs:
     container:
       image: docker://lorenzetti/lorenzetti:latest
     steps:
-      - name: Simulate Zee HIT (GALTIC v2, auto-CPU)
+      - name: Simulate Zee HIT (GALTIC v3, auto-CPU)
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage simulation --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
+          reco_tests.py --stage simulation --detector GALTIC --version 3 --nov 10 --output-dir build/reco_tests_out
 
   verify_hit:
     runs-on: self-hosted
@@ -68,7 +68,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_hit --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_hit --detector GALTIC --version 3 --nov 10 --output-dir build/reco_tests_out
 
   gen_minbias:
     runs-on: self-hosted
@@ -104,7 +104,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage merge --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
+          reco_tests.py --stage merge --detector GALTIC --version 3 --nov 10 --output-dir build/reco_tests_out
 
   verify_merge:
     runs-on: self-hosted
@@ -116,7 +116,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_merge --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_merge --detector GALTIC --version 3 --nov 10 --output-dir build/reco_tests_out
 
   digitalization:
     runs-on: self-hosted
@@ -140,7 +140,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_esd --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_esd --detector GALTIC --version 3 --nov 10 --output-dir build/reco_tests_out
 
   reconstruction:
     runs-on: self-hosted
@@ -164,7 +164,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUN_DIR" && source build/lzt_setup.sh
-          reco_tests.py --stage verify_aod --detector GALTIC --version 2 --nov 10 --output-dir build/reco_tests_out
+          reco_tests.py --stage verify_aod --detector GALTIC --version 3 --nov 10 --output-dir build/reco_tests_out
 
   ntuple:
     runs-on: self-hosted
@@ -271,7 +271,7 @@ jobs:
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             const body = [
               marker,
-              '## Lorenzetti Reconstruction Sequence Report (10 events, GALTIC v2)',
+              '## Lorenzetti Reconstruction Sequence Report (10 events, GALTIC v3)',
               countsMd,
               `🔗 [Workflow Run](${runUrl})`,
             ].filter(Boolean).join('\n');

@@ -178,7 +178,7 @@ class TestGeoKernelPrimitives(unittest.TestCase):
 
     def test_detector_type_enum_and_flags(self):
         self.assertEqual(DetectorFlags.Detector, DetectorType.GALTIC)
-        self.assertEqual(DetectorFlags.Version, 1)
+        self.assertEqual(DetectorFlags.Version, 3)
         detectors = get_available_detectors()
         self.assertIn(DetectorType.GALTIC, detectors)
         self.assertIn(DetectorType.ATLAS, detectors)
@@ -193,7 +193,7 @@ class TestGeoKernelPrimitives(unittest.TestCase):
         self.assertEqual(DetectorFlags.to_dict(), {"Detector": "ATLAS", "Version": 2})
         DetectorFlags.reset()
         self.assertEqual(DetectorFlags.Detector, DetectorType.GALTIC)
-        self.assertEqual(DetectorFlags.Version, 1)
+        self.assertEqual(DetectorFlags.Version, 3)
 
     def test_construct_galtic_versions(self):
         """Constructs GALTIC Version=1 and Version=2 via DetectorType enum."""
@@ -205,6 +205,10 @@ class TestGeoKernelPrimitives(unittest.TestCase):
             det2 = DetectorConstructionCfg("TestGalticV2", Detector=DetectorType.GALTIC, Version=2)
             self.assertIsInstance(det2, GalticDetectorConstruction)
             self.assertEqual(det2.Version, 2)
+
+            det3 = DetectorConstructionCfg("TestGalticV3", Detector=DetectorType.GALTIC, Version=3)
+            self.assertIsInstance(det3, GalticDetectorConstruction)
+            self.assertEqual(det3.Version, 3)
 
     def test_magfield_flag_propagation(self):
         """Verifies MagFieldFlags.Enable propagates to GALTIC and ATLAS_MAP is rejected."""
@@ -240,7 +244,7 @@ class TestGeoKernelPrimitives(unittest.TestCase):
         with self.assertRaises(ValueError):
             DetectorConstructionCfg("TestBoolVer", Detector=DetectorType.GALTIC, Version=True)
         with self.assertRaises(ValueError):
-            DetectorConstructionCfg("TestOutOfRangeVer", Detector=DetectorType.GALTIC, Version=3)
+            DetectorConstructionCfg("TestOutOfRangeVer", Detector=DetectorType.GALTIC, Version=99)
 
     def test_construct_atlas_versions(self):
         """Constructs ATLAS Version=1 via DetectorType enum and rejects unsupported versions."""
