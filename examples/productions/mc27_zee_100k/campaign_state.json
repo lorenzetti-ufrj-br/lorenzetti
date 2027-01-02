@@ -1,0 +1,9 @@
+{
+  "scout_status": "SCOUTING",
+  "scout_job_id": "2099",
+  "gatekeeper_job_id": "2100",
+  "scout_jobs": 2,
+  "scout_total": 2,
+  "min_pass_rate": 0.8,
+  "updated_at": "2027-01-01T21:55:11"
+}

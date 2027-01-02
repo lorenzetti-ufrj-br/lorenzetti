@@ -1,0 +1,23 @@
+{
+  "task_id": 0,
+  "slurm_job_id": "2099",
+  "hostname": "caloba11",
+  "state": "RUNNING",
+  "current_stage": "simu",
+  "stages": {
+    "gen": {
+      "status": "DONE",
+      "duration_s": 20.91,
+      "reason": "ok (entries=50)",
+      "log": "/home/joao.pinto/git_repos/LORENZETTI/lorenzetti/examples/productions/mc27_zee_100k/logs/tasks/task_0000/gen.log",
+      "output": "/home/joao.pinto/git_repos/LORENZETTI/lorenzetti/examples/productions/mc27_zee_100k/data/evt/Zee.EVT.0000.root"
+    },
+    "simu": {
+      "status": "RUNNING",
+      "cmd": "simu_trf.py -i /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/examples/productions/mc27_zee_100k/data/evt/Zee.EVT.0000.root -o /home/joao.pinto/git_repos/LORENZETTI/lorenzetti/examples/productions/mc27_zee_100k/data/hit/Zee.HIT.0000.root -nt 5 --detector GALTIC --version 3 --enable-magnetic-field -v",
+      "log": "/home/joao.pinto/git_repos/LORENZETTI/lorenzetti/examples/productions/mc27_zee_100k/logs/tasks/task_0000/simu.log"
+    }
+  },
+  "started_at": "2027-01-01T19:55:15",
+  "updated_at": "2027-01-01T19:55:38"
+}
