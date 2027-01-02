@@ -3,8 +3,14 @@
 prodview.py — Standalone launcher for Lorenzetti ProdView (BigPanDA-lite Web Monitor).
 """
 
+import sys
 from pathlib import Path
 from typing import Optional
+
+# Avoid shadowing the `prodview` package with this script (`prodview.py`)
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+sys.path = [p for p in sys.path if p and str(Path(p).resolve()) != _SCRIPT_DIR]
+
 import typer
 
 app = typer.Typer(

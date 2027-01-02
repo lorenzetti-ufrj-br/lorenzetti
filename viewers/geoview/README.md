@@ -31,12 +31,6 @@ geoview.py --port 8050 --dev-theme
 - **GeoView UI:** `http://127.0.0.1:8050`
 - **API Swagger:** `http://127.0.0.1:8050/docs`
 
-### 2. Exportação Vetorial Headless (PDF / SVG / PNG)
-
-```bash
-geoview.py -i build/data/GALTIC/galtic_v3_geometry.json --export-pdf detector_rz.pdf --view rz
-```
-
 ---
 
 ## Testes Unitários

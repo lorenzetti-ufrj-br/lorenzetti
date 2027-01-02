@@ -3,8 +3,14 @@
 geoview.py — CLI Typer + Rich for Lorenzetti GeoView (FastAPI + Three.js WebGL + Vector PDF).
 """
 
+import sys
 from pathlib import Path
 from typing import Optional
+
+# Avoid shadowing the `geoview` package with this script (`geoview.py`)
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+sys.path = [p for p in sys.path if p and str(Path(p).resolve()) != _SCRIPT_DIR]
+
 import typer
 from rich.console import Console
 from rich.panel import Panel
@@ -21,24 +27,13 @@ console = Console()
 def main(
     input_file: Optional[Path] = typer.Option(None, "-i", "--input", help="Geometry JSON file (optional in Web UI mode)"),
     event_file: Optional[Path] = typer.Option(None, "-e", "--event", help="Optional HIT/ESD ROOT file"),
-    export_pdf: Optional[Path] = typer.Option(None, "--export-pdf", help="Headless vector export path (.pdf/.svg/.png)"),
-    view: str = typer.Option("rz", "--view", help="Export view: rz, xy, 3d, report"),
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host"),
     port: int = typer.Option(8050, "--port", help="HTTP server port"),
     dev_theme: bool = typer.Option(False, "--dev-theme", help="Enable Theme Studio tab for live color customization"),
     theme: Optional[Path] = typer.Option(None, "--theme", help="Path to exported theme JSON file"),
     debug: bool = typer.Option(False, "--debug", help="Enable verbose server logs"),
 ) -> None:
-    from geoview import export_vector_pdf, launch_visualizer
-
-    if export_pdf is not None:
-        if input_file is None or not input_file.is_file():
-            console.print("[red]Error:[/red] --input (-i) is required for headless --export-pdf.")
-            raise typer.Exit(code=1)
-        fmt = export_pdf.suffix.lstrip(".").lower() or "pdf"
-        out = export_vector_pdf(str(input_file), str(export_pdf), view=view, fmt=fmt)
-        console.print(Panel.fit(f"[bold green]Exported:[/] {out}", title="Lorenzetti GeoView"))
-        return
+    from geoview import launch_visualizer
 
     console.print(
         Panel.fit(
