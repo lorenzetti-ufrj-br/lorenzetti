@@ -50,6 +50,8 @@ class SlurmConfig:
     mem: str = "8G"
     time: str = "02:00:00"
     max_concurrent: Optional[int] = 100
+    max_array_size: int = 1000
+    chunk_min_pass_rate: float = 0.8
     extra_sbatch: List[str] = field(default_factory=list)
 
 

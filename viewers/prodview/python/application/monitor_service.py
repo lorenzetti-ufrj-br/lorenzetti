@@ -15,6 +15,7 @@ from production.slurm import (
     parse_job_range,
     query_squeue,
     submit_sbatch,
+    submit_task_chunks,
 )
 from production.stages import downstream_stages, enabled_stages, stage_output_path
 from ..domain.models import (
@@ -390,22 +391,37 @@ class MonitorService:
             targets = [j.task_id for j in job_list if j.state in (JobState.FAILED, JobState.NOT_STARTED)]
         if not targets:
             return ActionResponse(ok=True, message="No failed or pending-to-submit jobs to retry.")
-        arr = compress_job_ids(targets)
         sbatch_path = cfg.output_dir / "run_array.sbatch"
         if not sbatch_path.exists():
             sbatch_path = generate_sbatch_script(cfg)
-        jid, cmd = submit_sbatch(
+        res = submit_task_chunks(
+            cfg,
             sbatch_path,
-            array_spec=arr,
+            targets,
+            chunk_size=cfg.slurm.max_array_size,
+            min_pass_rate=cfg.slurm.chunk_min_pass_rate,
             max_concurrent=cfg.slurm.max_concurrent,
             partition=queue,
             mem=mem,
             time_limit=time_limit,
         )
+        n_chunks = len(res["chunks"])
+        msg = (
+            f"Resubmitted {len(targets)} task(s) (chunk 1/{n_chunks}, offset={res['offset']}) "
+            f"as SLURM job {res['job_id']} (--array={res['array_spec']})."
+        )
+        if res["gatekeeper_job_id"]:
+            msg += f" Chained chunk-gatekeeper={res['gatekeeper_job_id']}."
         return ActionResponse(
             ok=True,
-            message=f"Resubmitted {len(targets)} task(s) as SLURM job {jid} (--array={arr}).",
-            details={"job_id": jid, "array": arr, "cmd": " ".join(cmd)},
+            message=msg,
+            details={
+                "job_id": res["job_id"],
+                "gatekeeper_job_id": res["gatekeeper_job_id"],
+                "chunks": n_chunks,
+                "array": res["array_spec"],
+                "cmd": " ".join(res["cmd"]),
+            },
         )
 
     def cancel_campaign(self, name: str, jobs: Optional[str] = None) -> ActionResponse:

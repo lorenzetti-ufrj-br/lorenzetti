@@ -4,6 +4,8 @@ const state = {
   activeTab: "overview",
   browsePath: null,
   jobFilter: "",
+  jobPage: 1,
+  jobPageSize: 25,
   initialLoad: true,
   timer: null,
 };
@@ -343,8 +345,20 @@ async function renderCampaign() {
       <tr><td><strong>${s.name}</strong></td><td class="col-rem">${fmtCountPct(s.remaining, c.total_jobs)}</td><td class="col-run">${fmtCountPct(s.running, c.total_jobs)}</td><td class="col-fail">${fmtCountPct(s.failed, c.total_jobs)}</td><td class="col-done">${fmtCountPct(s.done, c.total_jobs)}</td><td>${s.avg_duration_s ?? "-"} s</td></tr>`).join("");
     tabBody = `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Stage</th><th class="col-rem">Remaining</th><th class="col-run">Running</th><th class="col-fail">Failed</th><th class="col-done">Done</th><th>Avg Time</th></tr></thead><tbody>${srows}</tbody></table></div>`;
   } else if (state.activeTab === "jobs") {
-    const q = state.jobFilter ? `?state=${state.jobFilter}` : "";
-    const data = await api(`/api/campaigns/${encodeURIComponent(name)}/jobs${q}`);
+    const pageSize = state.jobPageSize || 25;
+    const params = new URLSearchParams();
+    if (state.jobFilter) params.set("state", state.jobFilter);
+    params.set("limit", String(pageSize));
+    params.set("offset", String((state.jobPage - 1) * pageSize));
+    let data = await api(`/api/campaigns/${encodeURIComponent(name)}/jobs?${params.toString()}`);
+    const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
+    if (state.jobPage > totalPages) {
+      state.jobPage = totalPages;
+      params.set("offset", String((state.jobPage - 1) * pageSize));
+      data = await api(`/api/campaigns/${encodeURIComponent(name)}/jobs?${params.toString()}`);
+    }
+    const startIdx = data.total === 0 ? 0 : (state.jobPage - 1) * pageSize + 1;
+    const endIdx = Math.min(data.total, (state.jobPage - 1) * pageSize + data.items.length);
     const stageNames = c.stages.map(s => s.name);
     const jrows = data.items.map(j => `
       <tr>
@@ -356,19 +370,47 @@ async function renderCampaign() {
         <td class="small text-muted">${j.updated_at || "-"}</td>
         <td class="text-end"><button class="btn btn-sm btn-outline-primary py-0 px-2" onclick="openJob('${name}', ${j.task_id})"><i class="bi bi-search me-1"></i>Inspect</button></td>
       </tr>`).join("");
+
+    const pageNums = [];
+    const cur = state.jobPage;
+    for (let p = 1; p <= totalPages; p++) {
+      if (p === 1 || p === totalPages || Math.abs(p - cur) <= 2) {
+        pageNums.push(p);
+      } else if (pageNums[pageNums.length - 1] !== "...") {
+        pageNums.push("...");
+      }
+    }
+    const pageButtons = pageNums.map(p => p === "..."
+      ? `<li class="page-item disabled"><span class="page-link">…</span></li>`
+      : `<li class="page-item ${p === cur ? "active" : ""}"><button class="page-link" onclick="setJobPage(${p})">${p}</button></li>`
+    ).join("");
+    const paginationHtml = totalPages > 1 ? `
+      <nav class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2" aria-label="Jobs pagination">
+        <span class="small text-muted">Page ${cur} of ${totalPages} (${pageSize} per page)</span>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item ${cur <= 1 ? "disabled" : ""}"><button class="page-link" onclick="setJobPage(${cur - 1})">&laquo; Prev</button></li>
+          ${pageButtons}
+          <li class="page-item ${cur >= totalPages ? "disabled" : ""}"><button class="page-link" onclick="setJobPage(${cur + 1})">Next &raquo;</button></li>
+        </ul>
+      </nav>` : "";
+
     tabBody = `
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <select class="form-select form-select-sm" style="width:160px" onchange="state.jobFilter=this.value;renderCampaign()">
-          <option value="" ${!state.jobFilter ? "selected" : ""}>All States</option>
-          <option value="SCOUT" ${state.jobFilter==="SCOUT"?"selected":""}>Scout Only</option>
-          <option value="DONE" ${state.jobFilter==="DONE"?"selected":""}>DONE</option>
-          <option value="RUNNING" ${state.jobFilter==="RUNNING"?"selected":""}>RUNNING</option>
-          <option value="PENDING" ${state.jobFilter==="PENDING"?"selected":""}>PENDING</option>
-          <option value="FAILED" ${state.jobFilter==="FAILED"?"selected":""}>FAILED</option>
-        </select>
-        <span class="small text-muted">Showing ${data.items.length} / ${data.total}</span>
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <select class="form-select form-select-sm" style="width:160px" onchange="state.jobFilter=this.value;state.jobPage=1;renderCampaign()">
+            <option value="" ${!state.jobFilter ? "selected" : ""}>All States</option>
+            <option value="SCOUT" ${state.jobFilter==="SCOUT"?"selected":""}>Scout Only</option>
+            <option value="DONE" ${state.jobFilter==="DONE"?"selected":""}>DONE</option>
+            <option value="RUNNING" ${state.jobFilter==="RUNNING"?"selected":""}>RUNNING</option>
+            <option value="PENDING" ${state.jobFilter==="PENDING"?"selected":""}>PENDING</option>
+            <option value="FAILED" ${state.jobFilter==="FAILED"?"selected":""}>FAILED</option>
+          </select>
+          <span class="small text-muted">Showing ${startIdx}–${endIdx} of ${data.total}</span>
+        </div>
+        ${totalPages > 1 ? `<ul class="pagination pagination-sm mb-0"><li class="page-item ${cur <= 1 ? "disabled" : ""}"><button class="page-link" onclick="setJobPage(${cur - 1})">&laquo; Prev</button></li>${pageButtons}<li class="page-item ${cur >= totalPages ? "disabled" : ""}"><button class="page-link" onclick="setJobPage(${cur + 1})">Next &raquo;</button></li></ul>` : ""}
       </div>
-      <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Task</th><th>State</th><th>Stages</th><th>Host</th><th>SLURM ID</th><th>Updated</th><th class="text-end">Action</th></tr></thead><tbody>${jrows}</tbody></table></div>`;
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Task</th><th>State</th><th>Stages</th><th>Host</th><th>SLURM ID</th><th>Updated</th><th class="text-end">Action</th></tr></thead><tbody>${jrows}</tbody></table></div>
+      ${paginationHtml}`;
   } else if (state.activeTab === "errors") {
     const errs = await api(`/api/campaigns/${encodeURIComponent(name)}/errors`);
     tabBody = errs.length === 0 ? `<div class="text-muted">No failed tasks.</div>` : errs.map(e => `
@@ -493,9 +535,16 @@ function confirmCancel(name) {
   }
 }
 
+function setJobPage(p) {
+  if (p < 1) return;
+  state.jobPage = p;
+  renderCampaign();
+}
+
 function selectCampaign(name) {
   state.selectedCampaign = name;
   state.activeTab = "overview";
+  state.jobPage = 1;
   syncTabButtons();
   if (name) renderCampaign(); else renderGlobal();
 }

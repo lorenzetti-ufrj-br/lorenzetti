@@ -314,13 +314,12 @@ def CaloRingsBuilderCfg(
     SigmaCut: float = 2.0,
     HistogramPath: str = "Expert/Rings",
     OutputLevel: int = LoggingLevel.toC("INFO"),
+    include_variants: bool = False,
 ) -> List[Configurable]:
     """
-    Configures and returns all 6 CaloRingsMaker algorithms by default:
-    [Standard, Asym, Cross, Corner, Strips, Custom].
-
-    Instantiates each specialist maker directly with its pre-established configurations
-    without branching (if/elif) and returns the list ready to be appended via `acc += rings`.
+    Configures and returns the Standard CaloRingsMaker by default, or all 6
+    variants [Standard, Asym, Cross, Corner, Strips, Custom] when
+    ``include_variants=True``.
 
     :param name: Base prefix name for maker and tool instances.
     :param InputClusterKey: StoreGate key for input xAOD::CaloClusterContainer.
@@ -329,20 +328,22 @@ def CaloRingsBuilderCfg(
     :param SigmaCut: Multiplicative factor for cell noise sigma threshold.
     :param HistogramPath: Directory path for histogram booking.
     :param OutputLevel: Logging verbosity level.
-    :return: List of all 6 configured CaloRingsMaker instances.
+    :param include_variants: If True, also include Asym, Cross, Corner, Strips, and Custom makers.
+    :return: List of configured CaloRingsMaker instances.
     """
     try:
         from RootStreamBuilder import recordable
         recordable(OutputRingerKey, "CaloRingsContainer")
-        recordable(f"{OutputRingerKey}_Asym", "CaloRingsContainer")
-        recordable(f"{OutputRingerKey}_Cross", "CaloRingsContainer")
-        recordable(f"{OutputRingerKey}_Corner", "CaloRingsContainer")
-        recordable(f"{OutputRingerKey}_Strips", "CaloRingsContainer")
-        recordable(f"{OutputRingerKey}_Custom", "CaloRingsContainer")
+        if include_variants:
+            recordable(f"{OutputRingerKey}_Asym", "CaloRingsContainer")
+            recordable(f"{OutputRingerKey}_Cross", "CaloRingsContainer")
+            recordable(f"{OutputRingerKey}_Corner", "CaloRingsContainer")
+            recordable(f"{OutputRingerKey}_Strips", "CaloRingsContainer")
+            recordable(f"{OutputRingerKey}_Custom", "CaloRingsContainer")
     except Exception:
         pass
 
-    return [
+    makers = [
         StandardRingsMakerCfg(
             f"{name}_Standard",
             InputClusterKey=InputClusterKey,
@@ -352,52 +353,58 @@ def CaloRingsBuilderCfg(
             HistogramPath=f"{HistogramPath}/Standard",
             OutputLevel=OutputLevel,
         ),
-        AsymRingsMakerCfg(
-            f"{name}_Asym",
-            InputClusterKey=InputClusterKey,
-            OutputRingerKey=f"{OutputRingerKey}_Asym",
-            DoSigmaCut=DoSigmaCut,
-            SigmaCut=SigmaCut,
-            HistogramPath=f"{HistogramPath}/Asym",
-            OutputLevel=OutputLevel,
-        ),
-        CrossRingsMakerCfg(
-            f"{name}_Cross",
-            InputClusterKey=InputClusterKey,
-            OutputRingerKey=f"{OutputRingerKey}_Cross",
-            DoSigmaCut=DoSigmaCut,
-            SigmaCut=SigmaCut,
-            HistogramPath=f"{HistogramPath}/Cross",
-            OutputLevel=OutputLevel,
-        ),
-        CornerRingsMakerCfg(
-            f"{name}_Corner",
-            InputClusterKey=InputClusterKey,
-            OutputRingerKey=f"{OutputRingerKey}_Corner",
-            DoSigmaCut=DoSigmaCut,
-            SigmaCut=SigmaCut,
-            HistogramPath=f"{HistogramPath}/Corner",
-            OutputLevel=OutputLevel,
-        ),
-        StripsRingsMakerCfg(
-            f"{name}_Strips",
-            InputClusterKey=InputClusterKey,
-            OutputRingerKey=f"{OutputRingerKey}_Strips",
-            DoSigmaCut=DoSigmaCut,
-            SigmaCut=SigmaCut,
-            HistogramPath=f"{HistogramPath}/Strips",
-            OutputLevel=OutputLevel,
-        ),
-        CustomRingsMakerCfg(
-            f"{name}_Custom",
-            InputClusterKey=InputClusterKey,
-            OutputRingerKey=f"{OutputRingerKey}_Custom",
-            DoSigmaCut=DoSigmaCut,
-            SigmaCut=SigmaCut,
-            HistogramPath=f"{HistogramPath}/Custom",
-            OutputLevel=OutputLevel,
-        ),
     ]
+
+    if include_variants:
+        makers.extend([
+            AsymRingsMakerCfg(
+                f"{name}_Asym",
+                InputClusterKey=InputClusterKey,
+                OutputRingerKey=f"{OutputRingerKey}_Asym",
+                DoSigmaCut=DoSigmaCut,
+                SigmaCut=SigmaCut,
+                HistogramPath=f"{HistogramPath}/Asym",
+                OutputLevel=OutputLevel,
+            ),
+            CrossRingsMakerCfg(
+                f"{name}_Cross",
+                InputClusterKey=InputClusterKey,
+                OutputRingerKey=f"{OutputRingerKey}_Cross",
+                DoSigmaCut=DoSigmaCut,
+                SigmaCut=SigmaCut,
+                HistogramPath=f"{HistogramPath}/Cross",
+                OutputLevel=OutputLevel,
+            ),
+            CornerRingsMakerCfg(
+                f"{name}_Corner",
+                InputClusterKey=InputClusterKey,
+                OutputRingerKey=f"{OutputRingerKey}_Corner",
+                DoSigmaCut=DoSigmaCut,
+                SigmaCut=SigmaCut,
+                HistogramPath=f"{HistogramPath}/Corner",
+                OutputLevel=OutputLevel,
+            ),
+            StripsRingsMakerCfg(
+                f"{name}_Strips",
+                InputClusterKey=InputClusterKey,
+                OutputRingerKey=f"{OutputRingerKey}_Strips",
+                DoSigmaCut=DoSigmaCut,
+                SigmaCut=SigmaCut,
+                HistogramPath=f"{HistogramPath}/Strips",
+                OutputLevel=OutputLevel,
+            ),
+            CustomRingsMakerCfg(
+                f"{name}_Custom",
+                InputClusterKey=InputClusterKey,
+                OutputRingerKey=f"{OutputRingerKey}_Custom",
+                DoSigmaCut=DoSigmaCut,
+                SigmaCut=SigmaCut,
+                HistogramPath=f"{HistogramPath}/Custom",
+                OutputLevel=OutputLevel,
+            ),
+        ])
+
+    return makers
 
 
 CaloRingsBuilder = CaloRingsBuilderCfg

@@ -16,8 +16,14 @@ from CaloRingsBuilder import (
 
 class TestCaloRingsBuilder(unittest.TestCase):
 
-    def test_calo_rings_builder_cfg_all(self):
+    def test_calo_rings_builder_cfg_default(self):
         makers = CaloRingsBuilderCfg("TestBuilder")
+        self.assertEqual(len(makers), 1)
+        self.assertEqual([m.name() for m in makers], ["TestBuilder_Standard"])
+        self.assertEqual([m.OutputRingerKey for m in makers], ["Rings"])
+
+    def test_calo_rings_builder_cfg_all(self):
+        makers = CaloRingsBuilderCfg("TestBuilder", include_variants=True)
         self.assertEqual(len(makers), 6)
         names = [m.name() for m in makers]
         self.assertIn("TestBuilder_Standard", names)

@@ -9,9 +9,12 @@ from production.config import CampaignConfig, render_preset_yaml
 from production.slurm import (
     build_manifest,
     compress_job_ids,
+    generate_chunk_gatekeeper_script,
     generate_gatekeeper_script,
     generate_sbatch_script,
+    group_tasks_by_chunk,
     parse_job_range,
+    submit_task_chunks,
 )
 from production.stages import build_stage_command, enabled_stages, stage_output_path
 from prodview.application.monitor_service import MonitorService
@@ -161,6 +164,91 @@ stages:
 
             with self.assertRaises(PermissionError):
                 svc.cancel_campaign("camp_a")
+
+    def test_chunked_submission_and_gatekeeper(self):
+        """E2E test: 20 jobs split into 2 chunks of 10 jobs + 80% gatekeeper + sparse retry."""
+        import subprocess
+        import sys
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            out_dir = base / "camp_20jobs"
+            out_dir.mkdir(parents=True)
+            yaml_path = out_dir / "campaign.yaml"
+            yaml_path.write_text(
+                f"""name: camp_20jobs
+output_dir: {out_dir}
+sample: Zee
+input:
+  mode: generate
+  nov_total: 20
+  events_per_job: 1
+slurm:
+  partition: cpu
+  max_array_size: 10
+  chunk_min_pass_rate: 0.8
+container:
+  image: ""
+  build_dir: /tmp/build
+stages:
+  gen:  {{ enabled: true }}
+  simu: {{ enabled: false }}
+""",
+                encoding="utf-8",
+            )
+            cfg = CampaignConfig.from_yaml(yaml_path)
+            self.assertEqual(cfg.n_jobs, 20)
+            self.assertEqual(cfg.slurm.max_array_size, 10)
+
+            # 1. Verify 2 chunks of 10 jobs
+            chunks = group_tasks_by_chunk(list(range(20)), chunk_size=10)
+            self.assertEqual(len(chunks), 2)
+            self.assertEqual(chunks[0]["offset"], 0)
+            self.assertEqual(chunks[0]["array_spec"], "0-9")
+            self.assertEqual(chunks[1]["offset"], 10)
+            self.assertEqual(chunks[1]["array_spec"], "0-9")
+
+            # 2. Verify run_array.sbatch uses LZT_TASK_OFFSET
+            sbatch = generate_sbatch_script(cfg)
+            self.assertIn("LZT_TASK_OFFSET", sbatch.read_text(encoding="utf-8"))
+
+            # 3. Dry-run submit_task_chunks -> writes chunk_plan.json + chunk_gatekeeper_0.sbatch
+            res = submit_task_chunks(cfg, sbatch, list(range(20)), chunk_size=10, min_pass_rate=0.8, dry_run=True)
+            self.assertEqual(len(res["chunks"]), 2)
+            self.assertIn("LZT_TASK_OFFSET=0", " ".join(res["cmd"]))
+            self.assertIn("chunk_gatekeeper_0.sbatch", " ".join(res["gate_cmd"]))
+            self.assertTrue((out_dir / "chunk_plan.json").exists())
+
+            # 4. Simulate 7/10 DONE (70% < 80%) -> chunk-gatekeeper must ABORT (rc=1)
+            status_dir = out_dir / "status"
+            status_dir.mkdir(parents=True)
+            for i in range(10):
+                st = "DONE" if i < 7 else "FAILED"
+                (status_dir / f"task_{i:04d}.json").write_text(json.dumps({"task_id": i, "state": st}), encoding="utf-8")
+
+            prod_mgr = Path("reconstruction/reco/scripts/prod_manager.py").resolve()
+            r_fail = subprocess.run(
+                [sys.executable, str(prod_mgr), "chunk-gatekeeper", str(out_dir), "--chunk-index", "0", "--min-pass-rate", "0.8", "--dry-run"],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(r_fail.returncode, 0)
+            self.assertIn("ABORTED", r_fail.stdout)
+
+            # 5. Simulate 8/10 DONE (80% >= 80%) -> chunk-gatekeeper must APPROVE & target offset=10
+            (status_dir / "task_0007.json").write_text(json.dumps({"task_id": 7, "state": "DONE"}), encoding="utf-8")
+            r_ok = subprocess.run(
+                [sys.executable, str(prod_mgr), "chunk-gatekeeper", str(out_dir), "--chunk-index", "0", "--min-pass-rate", "0.8", "--dry-run"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(r_ok.returncode, 0, msg=r_ok.stdout + r_ok.stderr)
+            self.assertIn("APPROVED", r_ok.stdout)
+            self.assertIn("LZT_TASK_OFFSET=10", r_ok.stdout)
+
+            # 6. Sparse retry across both chunks ([2, 7, 13, 19])
+            sparse = group_tasks_by_chunk([2, 7, 13, 19], chunk_size=10)
+            self.assertEqual(len(sparse), 2)
+            self.assertEqual((sparse[0]["offset"], sparse[0]["array_spec"]), (0, "2,7"))
+            self.assertEqual((sparse[1]["offset"], sparse[1]["array_spec"]), (10, "3,9"))
 
 
 if __name__ == "__main__":

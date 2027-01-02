@@ -101,16 +101,18 @@ def generate_sbatch_script(cfg: CampaignConfig) -> Path:
 
     if cfg.container.image:
         exec_block = (
+            f'TASK_ID=$(( SLURM_ARRAY_TASK_ID + ${{LZT_TASK_OFFSET:-0}} ))\n'
             f'singularity exec {bind_flags} "{cfg.container.image}" bash -c "\n'
             f'  set -euo pipefail\n'
             f'  source {cfg.container.build_dir}/lzt_setup.sh\n'
-            f'  prod_worker.py --config {cfg_copy} --task-id ${{SLURM_ARRAY_TASK_ID}}\n'
+            f'  prod_worker.py --config {cfg_copy} --task-id ${{TASK_ID}}\n'
             f'"\n'
         )
     else:
         exec_block = (
+            f'TASK_ID=$(( SLURM_ARRAY_TASK_ID + ${{LZT_TASK_OFFSET:-0}} ))\n'
             f'source {cfg.container.build_dir}/lzt_setup.sh\n'
-            f'prod_worker.py --config {cfg_copy} --task-id ${{SLURM_ARRAY_TASK_ID}}\n'
+            f'prod_worker.py --config {cfg_copy} --task-id ${{TASK_ID}}\n'
         )
 
     script = (
@@ -168,6 +170,76 @@ def generate_gatekeeper_script(
     return gate_path
 
 
+def group_tasks_by_chunk(task_ids: List[int], chunk_size: int = 1000) -> List[Dict[str, object]]:
+    """Group real task IDs into SLURM-safe chunks where relative IDs are in [0, chunk_size - 1]."""
+    if chunk_size < 1:
+        raise ValueError(f"chunk_size must be >= 1, got {chunk_size}")
+    buckets: Dict[int, List[int]] = {}
+    for tid in sorted(set(task_ids)):
+        offset = (tid // chunk_size) * chunk_size
+        buckets.setdefault(offset, []).append(tid)
+    chunks: List[Dict[str, object]] = []
+    for offset in sorted(buckets):
+        real_ids = buckets[offset]
+        rel_ids = [t - offset for t in real_ids]
+        chunks.append({
+            "offset": offset,
+            "real_ids": real_ids,
+            "rel_ids": rel_ids,
+            "array_spec": compress_job_ids(rel_ids),
+        })
+    return chunks
+
+
+def generate_chunk_gatekeeper_script(
+    cfg: CampaignConfig,
+    chunk_index: int,
+    min_pass_rate: float = 0.8,
+    max_concurrent: Optional[int] = None,
+    partition: Optional[str] = None,
+    mem: Optional[str] = None,
+    time_limit: Optional[str] = None,
+    host_python: Optional[str] = None,
+) -> Path:
+    """Generate <output_dir>/chunk_gatekeeper_<idx>.sbatch to promote the next chunk."""
+    import sys
+    slurm_logs = cfg.output_dir / "logs" / "slurm"
+    slurm_logs.mkdir(parents=True, exist_ok=True)
+    py_exe = host_python or sys.executable
+    prod_mgr = f"{cfg.container.build_dir}/scripts/reco/prod_manager.py"
+    flags = [
+        f"--chunk-index {chunk_index}",
+        f"--min-pass-rate {min_pass_rate}",
+    ]
+    if max_concurrent is not None:
+        flags.append(f"--max-concurrent {max_concurrent}")
+    if partition:
+        flags.append(f"--queue {partition}")
+    if mem:
+        flags.append(f"--mem {mem}")
+    if time_limit:
+        flags.append(f"--time {time_limit}")
+
+    part = partition or cfg.slurm.partition
+    script = (
+        f"#!/bin/bash\n"
+        f"#SBATCH --job-name={cfg.name}_cg{chunk_index}\n"
+        f"#SBATCH --partition={part}\n"
+        f"#SBATCH --cpus-per-task=1\n"
+        f"#SBATCH --mem=512M\n"
+        f"#SBATCH --time=00:05:00\n"
+        f"#SBATCH --output={slurm_logs}/chunk_gatekeeper_{chunk_index}_%j.out\n"
+        f"#SBATCH --error={slurm_logs}/chunk_gatekeeper_{chunk_index}_%j.err\n"
+        f"\nset -euo pipefail\n"
+        f"export PYTHONPATH={cfg.container.build_dir}/python:${{PYTHONPATH:-}}\n"
+        f"{py_exe} {prod_mgr} chunk-gatekeeper {cfg.output_dir} {' '.join(flags)}\n"
+    )
+    gate_path = cfg.output_dir / f"chunk_gatekeeper_{chunk_index}.sbatch"
+    gate_path.write_text(script, encoding="utf-8")
+    gate_path.chmod(0o755)
+    return gate_path
+
+
 def submit_sbatch(
     sbatch_path: Path,
     array_spec: Optional[str] = None,
@@ -176,6 +248,7 @@ def submit_sbatch(
     partition: Optional[str] = None,
     mem: Optional[str] = None,
     time_limit: Optional[str] = None,
+    export_env: Optional[Dict[str, str]] = None,
     dry_run: bool = False,
 ) -> Tuple[Optional[str], List[str]]:
     """Invoke sbatch (or return command in dry_run) and return (job_id, cmd)."""
@@ -191,14 +264,92 @@ def submit_sbatch(
         cmd += ["--mem", mem]
     if time_limit:
         cmd += ["--time", time_limit]
+    if export_env:
+        kv = ",".join(f"{k}={v}" for k, v in export_env.items())
+        cmd += ["--export", f"ALL,{kv}"]
     cmd.append(str(sbatch_path))
 
     if dry_run:
         return None, cmd
 
-    res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    except subprocess.CalledProcessError as exc:
+        err_msg = (exc.stderr or exc.stdout or "").strip()
+        raise RuntimeError(
+            f"sbatch failed (rc={exc.returncode}): {err_msg or ' '.join(cmd)}"
+        ) from exc
     job_id = res.stdout.strip().split(";")[0]
     return job_id, cmd
+
+
+def submit_task_chunks(
+    cfg: CampaignConfig,
+    sbatch_path: Path,
+    task_ids: List[int],
+    chunk_size: Optional[int] = None,
+    min_pass_rate: Optional[float] = None,
+    max_concurrent: Optional[int] = None,
+    partition: Optional[str] = None,
+    mem: Optional[str] = None,
+    time_limit: Optional[str] = None,
+    dry_run: bool = False,
+) -> Dict[str, object]:
+    """Submit task_ids in SLURM-safe chunks, chaining chunk gatekeepers when >1 chunk."""
+    eff_chunk = chunk_size if chunk_size is not None else cfg.slurm.max_array_size
+    eff_rate = min_pass_rate if min_pass_rate is not None else cfg.slurm.chunk_min_pass_rate
+    eff_mc = max_concurrent if max_concurrent is not None else cfg.slurm.max_concurrent
+    chunks = group_tasks_by_chunk(task_ids, eff_chunk)
+    if not chunks:
+        return {"chunks": [], "job_id": None, "gatekeeper_job_id": None, "cmd": [], "gate_cmd": []}
+
+    plan_path = cfg.output_dir / "chunk_plan.json"
+    plan_path.write_text(
+        json.dumps({"chunk_size": eff_chunk, "min_pass_rate": eff_rate, "chunks": chunks}, indent=2),
+        encoding="utf-8",
+    )
+
+    first = chunks[0]
+    jid, cmd = submit_sbatch(
+        sbatch_path,
+        array_spec=str(first["array_spec"]),
+        max_concurrent=eff_mc,
+        partition=partition,
+        mem=mem,
+        time_limit=time_limit,
+        export_env={"LZT_TASK_OFFSET": str(first["offset"])},
+        dry_run=dry_run,
+    )
+
+    gate_jid: Optional[str] = None
+    gate_cmd: List[str] = []
+    if len(chunks) > 1:
+        gate_path = generate_chunk_gatekeeper_script(
+            cfg,
+            chunk_index=0,
+            min_pass_rate=eff_rate,
+            max_concurrent=eff_mc,
+            partition=partition,
+            mem=mem,
+            time_limit=time_limit,
+        )
+        dep = f"afterany:{jid or '<CHUNK0_JOBID>'}"
+        gate_jid, gate_cmd = submit_sbatch(
+            gate_path,
+            dependency=dep,
+            partition=partition,
+            dry_run=dry_run,
+        )
+
+    return {
+        "chunks": chunks,
+        "job_id": jid,
+        "gatekeeper_job_id": gate_jid,
+        "cmd": cmd,
+        "gate_cmd": gate_cmd,
+        "array_spec": str(first["array_spec"]),
+        "offset": int(first["offset"]),
+    }
 
 
 def query_squeue(job_name: str) -> Dict[int, Tuple[str, str]]:

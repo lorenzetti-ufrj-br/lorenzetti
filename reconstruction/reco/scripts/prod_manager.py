@@ -31,12 +31,14 @@ from production.slurm import (
     build_manifest,
     cancel_jobs,
     compress_job_ids,
+    generate_chunk_gatekeeper_script,
     generate_gatekeeper_script,
     generate_sbatch_script,
     hold_or_release_jobs,
     parse_job_range,
     query_squeue,
     submit_sbatch,
+    submit_task_chunks,
     validate_build_dir,
 )
 from production.stages import downstream_stages, enabled_stages, stage_output_path
@@ -107,6 +109,7 @@ def submit(
     jobs: Optional[str] = typer.Option(None, "--jobs", "--tasks", help="Explicit job range, e.g. '0-4' or '1,5,10'"),
     queue: Optional[str] = typer.Option(None, "--queue", "--partition", help="Override SLURM partition/queue"),
     max_concurrent: Optional[int] = typer.Option(None, "--max-concurrent", help="Override --array %M throttling"),
+    max_tasks: Optional[int] = typer.Option(None, "--max-tasks", help="Max tasks per SLURM array chunk (default: slurm.max_array_size=1000)"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Generate scripts and print sbatch commands without submitting"),
 ) -> None:
     """Prepare campaign directory and submit SLURM Job Array."""
@@ -172,20 +175,41 @@ def submit(
 
     if scout:
         n_sc = min(eff_scout_jobs, total)
-        arr_spec = f"0-{n_sc - 1}" if n_sc > 1 else "0"
+        target_ids = list(range(n_sc))
     elif jobs:
-        ids = parse_job_range(jobs, total)
-        arr_spec = compress_job_ids(ids)
+        target_ids = parse_job_range(jobs, total)
     else:
-        arr_spec = f"0-{total - 1}" if total > 1 else "0"
+        target_ids = list(range(total))
 
-    jid, cmd = submit_sbatch(sbatch_path, array_spec=arr_spec, max_concurrent=mc, partition=part, dry_run=dry_run)
+    eff_max_tasks = max_tasks if max_tasks is not None else cfg.slurm.max_array_size
+    res = submit_task_chunks(
+        cfg,
+        sbatch_path,
+        target_ids,
+        chunk_size=eff_max_tasks,
+        min_pass_rate=eff_pass_rate,
+        max_concurrent=mc,
+        partition=part,
+        dry_run=dry_run,
+    )
+    chunks = res["chunks"]
     if dry_run:
-        console.print("[yellow][DRY-RUN][/yellow]", " ".join(cmd))
+        console.print(f"[yellow][DRY-RUN ({len(chunks)} chunk(s), max_tasks={eff_max_tasks})][/yellow]")
+        console.print("  Chunk 0:   ", " ".join(res["cmd"]))
+        if res["gate_cmd"]:
+            console.print("  Gatekeeper:", " ".join(res["gate_cmd"]))
         return
 
-    _save_campaign_state(cfg.output_dir, {"last_job_id": jid, "last_array": arr_spec})
-    console.print(f"[green]Submitted[/green] SLURM Job {jid} (--array={arr_spec}, total={total})")
+    _save_campaign_state(cfg.output_dir, {
+        "last_job_id": res["job_id"],
+        "last_array": res["array_spec"],
+        "total_chunks": len(chunks),
+        "chunk_gatekeeper_job_id": res["gatekeeper_job_id"],
+    })
+    msg = f"[green]Submitted[/green] SLURM Job {res['job_id']} (chunk 1/{len(chunks)}, --array={res['array_spec']}, offset={res['offset']}, total={len(target_ids)})"
+    if res["gatekeeper_job_id"]:
+        msg += f" + chunk-gatekeeper={res['gatekeeper_job_id']} (>= {eff_pass_rate:.0%} DONE)"
+    console.print(msg)
 
 
 @app.command()
@@ -221,16 +245,118 @@ def gatekeeper(
         return
 
     sbatch_path = cfg.output_dir / "run_array.sbatch"
-    arr_spec = compress_job_ids(remaining)
     mc = max_concurrent if max_concurrent is not None else cfg.slurm.max_concurrent
-    jid, cmd = submit_sbatch(sbatch_path, array_spec=arr_spec, max_concurrent=mc, dry_run=dry_run)
+    res = submit_task_chunks(
+        cfg,
+        sbatch_path,
+        remaining,
+        chunk_size=cfg.slurm.max_array_size,
+        min_pass_rate=min_pass_rate,
+        max_concurrent=mc,
+        dry_run=dry_run,
+    )
     _save_campaign_state(cfg.output_dir, {
         "scout_status": "AUTO-PROMOTED",
         "scout_passed": n_done,
         "scout_total": n_sc,
-        "promoted_job_id": jid,
+        "promoted_job_id": res["job_id"],
+        "total_chunks": len(res["chunks"]),
+        "chunk_gatekeeper_job_id": res["gatekeeper_job_id"],
     })
-    console.print(f"[green][Gatekeeper] APPROVED[/green] — submitted remaining {len(remaining)} jobs: {' '.join(cmd)}")
+    console.print(
+        f"[green][Gatekeeper] APPROVED[/green] — submitted chunk 1/{len(res['chunks'])} "
+        f"({len(remaining)} remaining jobs): {' '.join(res['cmd'])}"
+    )
+
+
+@app.command("chunk-gatekeeper")
+def chunk_gatekeeper(
+    prod_dir: Path = typer.Argument(..., help="Campaign output directory"),
+    chunk_index: int = typer.Option(0, "--chunk-index", help="Completed chunk index (0-based)"),
+    min_pass_rate: float = typer.Option(0.8, "--min-pass-rate", help="Minimum DONE fraction to promote next chunk"),
+    max_concurrent: Optional[int] = typer.Option(None, "--max-concurrent"),
+    queue: Optional[str] = typer.Option(None, "--queue", "--partition"),
+    mem: Optional[str] = typer.Option(None, "--mem"),
+    time_limit: Optional[str] = typer.Option(None, "--time"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+) -> None:
+    """Evaluate a completed chunk and auto-submit the next chunk if DONE >= min_pass_rate."""
+    cfg = _load_campaign(prod_dir)
+    plan_path = cfg.output_dir / "chunk_plan.json"
+    if not plan_path.exists():
+        console.print(f"[red][ChunkGatekeeper] Missing {plan_path}[/red]")
+        raise typer.Exit(code=1)
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    chunks = plan.get("chunks", [])
+    if chunk_index < 0 or chunk_index >= len(chunks):
+        console.print(f"[red][ChunkGatekeeper] Invalid chunk_index={chunk_index} (total={len(chunks)})[/red]")
+        raise typer.Exit(code=1)
+
+    cur_ids = [int(x) for x in chunks[chunk_index]["real_ids"]]
+    statuses = _read_task_statuses(cfg)
+    n_done = sum(1 for tid in cur_ids if statuses.get(tid, {}).get("state") == "DONE")
+    pass_rate = n_done / max(1, len(cur_ids))
+    console.print(
+        f"[ChunkGatekeeper] Chunk {chunk_index + 1}/{len(chunks)}: "
+        f"{n_done}/{len(cur_ids)} DONE ({pass_rate:.1%}), threshold={min_pass_rate:.1%}"
+    )
+
+    if pass_rate < min_pass_rate:
+        _save_campaign_state(cfg.output_dir, {
+            "chunk_status": f"CHUNK {chunk_index + 1} ABORTED",
+            "chunk_passed": n_done,
+            "chunk_total": len(cur_ids),
+            "chunk_pass_rate": round(pass_rate, 3),
+        })
+        console.print("[red][ChunkGatekeeper] ABORTED[/red] — pass rate below threshold. Next chunk NOT submitted.")
+        raise typer.Exit(code=1)
+
+    next_idx = chunk_index + 1
+    if next_idx >= len(chunks):
+        _save_campaign_state(cfg.output_dir, {"chunk_status": "ALL CHUNKS SUBMITTED"})
+        console.print("[green][ChunkGatekeeper] Final chunk completed.[/green]")
+        return
+
+    nxt = chunks[next_idx]
+    sbatch_path = cfg.output_dir / "run_array.sbatch"
+    if not sbatch_path.exists():
+        sbatch_path = generate_sbatch_script(cfg)
+    eff_mc = max_concurrent if max_concurrent is not None else cfg.slurm.max_concurrent
+    jid, cmd = submit_sbatch(
+        sbatch_path,
+        array_spec=str(nxt["array_spec"]),
+        max_concurrent=eff_mc,
+        partition=queue,
+        mem=mem,
+        time_limit=time_limit,
+        export_env={"LZT_TASK_OFFSET": str(nxt["offset"])},
+        dry_run=dry_run,
+    )
+
+    next_gate_jid: Optional[str] = None
+    if next_idx + 1 < len(chunks):
+        gate_path = generate_chunk_gatekeeper_script(
+            cfg,
+            chunk_index=next_idx,
+            min_pass_rate=min_pass_rate,
+            max_concurrent=eff_mc,
+            partition=queue,
+            mem=mem,
+            time_limit=time_limit,
+        )
+        dep = f"afterany:{jid or f'<CHUNK{next_idx}_JOBID>'}"
+        next_gate_jid, _ = submit_sbatch(gate_path, dependency=dep, partition=queue, dry_run=dry_run)
+
+    _save_campaign_state(cfg.output_dir, {
+        "chunk_status": f"CHUNK {next_idx + 1}/{len(chunks)} SUBMITTED",
+        "last_job_id": jid,
+        "last_array": str(nxt["array_spec"]),
+        "chunk_gatekeeper_job_id": next_gate_jid,
+    })
+    console.print(
+        f"[green][ChunkGatekeeper] APPROVED[/green] — submitted chunk {next_idx + 1}/{len(chunks)} "
+        f"(offset={nxt['offset']}): {' '.join(cmd)}"
+    )
 
 
 @app.command()
@@ -346,6 +472,7 @@ def _retry_impl(
     time_limit: Optional[str],
     queue: Optional[str],
     dry_run: bool,
+    max_tasks: Optional[int] = None,
 ) -> None:
     cfg = _load_campaign(prod_dir)
     total = cfg.n_jobs
@@ -364,14 +491,17 @@ def _retry_impl(
         console.print("[green]Nothing to retry — all tasks are DONE or active in SLURM.[/green]")
         return
 
-    arr_spec = compress_job_ids(targets)
     sbatch_path = cfg.output_dir / "run_array.sbatch"
     if not sbatch_path.exists():
         sbatch_path = generate_sbatch_script(cfg)
 
-    jid, cmd = submit_sbatch(
+    eff_max_tasks = max_tasks if max_tasks is not None else cfg.slurm.max_array_size
+    res = submit_task_chunks(
+        cfg,
         sbatch_path,
-        array_spec=arr_spec,
+        targets,
+        chunk_size=eff_max_tasks,
+        min_pass_rate=cfg.slurm.chunk_min_pass_rate,
         max_concurrent=cfg.slurm.max_concurrent,
         partition=queue,
         mem=mem,
@@ -379,9 +509,14 @@ def _retry_impl(
         dry_run=dry_run,
     )
     if dry_run:
-        console.print(f"[yellow][DRY-RUN Retry ({len(targets)} tasks)][/yellow]", " ".join(cmd))
+        console.print(f"[yellow][DRY-RUN Retry ({len(targets)} tasks, {len(res['chunks'])} chunk(s))][/yellow]", " ".join(res["cmd"]))
+        if res["gate_cmd"]:
+            console.print("  Gatekeeper:", " ".join(res["gate_cmd"]))
         return
-    console.print(f"[green]Resubmitted[/green] {len(targets)} tasks as SLURM Job {jid} (--array={arr_spec})")
+    msg = f"[green]Resubmitted[/green] {len(targets)} tasks (chunk 1/{len(res['chunks'])}) as SLURM Job {res['job_id']} (--array={res['array_spec']}, offset={res['offset']})"
+    if res["gatekeeper_job_id"]:
+        msg += f" + chunk-gatekeeper={res['gatekeeper_job_id']}"
+    console.print(msg)
 
 
 @app.command()
@@ -391,10 +526,11 @@ def retry(
     mem: Optional[str] = typer.Option(None, "--mem", help="Override SLURM --mem"),
     time_limit: Optional[str] = typer.Option(None, "--time", help="Override SLURM --time"),
     queue: Optional[str] = typer.Option(None, "--queue", "--partition", help="Override SLURM partition"),
+    max_tasks: Optional[int] = typer.Option(None, "--max-tasks", help="Max tasks per SLURM array chunk"),
     dry_run: bool = typer.Option(False, "--dry-run"),
 ) -> None:
     """Re-submit FAILED or incomplete tasks."""
-    _retry_impl(prod_dir, jobs, mem, time_limit, queue, dry_run)
+    _retry_impl(prod_dir, jobs, mem, time_limit, queue, dry_run, max_tasks=max_tasks)
 
 
 @app.command()
@@ -404,10 +540,11 @@ def resubmit(
     mem: Optional[str] = typer.Option(None, "--mem"),
     time_limit: Optional[str] = typer.Option(None, "--time"),
     queue: Optional[str] = typer.Option(None, "--queue", "--partition"),
+    max_tasks: Optional[int] = typer.Option(None, "--max-tasks", help="Max tasks per SLURM array chunk"),
     dry_run: bool = typer.Option(False, "--dry-run"),
 ) -> None:
     """Alias for retry."""
-    _retry_impl(prod_dir, jobs, mem, time_limit, queue, dry_run)
+    _retry_impl(prod_dir, jobs, mem, time_limit, queue, dry_run, max_tasks=max_tasks)
 
 
 @app.command()
